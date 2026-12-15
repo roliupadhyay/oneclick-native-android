@@ -283,12 +283,23 @@ class OneClickFirestoreBackend(context: Context) {
                 "bookingType" to request.bookingType,
                 "type" to request.bookingType,
                 "status" to "Pending",
+                "gpsLocation" to request.gpsLocation,
+                "mapsUrl" to request.mapsUrl,
+                "googleMapsUrl" to request.mapsUrl,
+                "kycDocs" to mapOf(
+                    "aadhaar" to request.kycDocs.aadhaar,
+                    "pan" to request.kycDocs.pan,
+                    "lightBill" to request.kycDocs.lightBill,
+                    "voterId" to request.kycDocs.voterId
+                ),
                 "createdAtMillis" to request.createdAtMillis,
                 "createdAt" to FieldValue.serverTimestamp(),
                 "timestamp" to FieldValue.serverTimestamp(),
                 "updatedAt" to FieldValue.serverTimestamp(),
                 "source" to "android_app"
             )
+            request.latitude?.let { payload["latitude"] = it }
+            request.longitude?.let { payload["longitude"] = it }
             docRef.set(payload, SetOptions.merge()).await()
             Result.success(docRef.id)
         } catch (e: Exception) {
@@ -743,6 +754,32 @@ class OneClickFirestoreBackend(context: Context) {
             val mobile = doc.getString("mobileNumber") ?: doc.getString("mobile") ?: doc.getString("phone").orEmpty()
             val plan = doc.getString("selectedPlanName") ?: doc.getString("planName") ?: doc.getString("plan").orEmpty()
             val amount = (doc.get("amount") as? Number)?.toDouble() ?: OneClickCatalog.BOOKING_FEE_AMOUNT
+            val lat = (doc.get("latitude") as? Number)?.toDouble()
+            val lng = (doc.get("longitude") as? Number)?.toDouble()
+            val gpsLocation = doc.getString("gpsLocation")
+                ?: doc.getString("gps_location")
+                ?: if (lat != null && lng != null) String.format(Locale.US, "%.6f, %.6f", lat, lng) else ""
+            val mapsUrl = doc.getString("mapsUrl")
+                ?: doc.getString("googleMapsUrl")
+                ?: doc.getString("maps_url")
+                ?: if (lat != null && lng != null) String.format(Locale.US, "https://maps.google.com/?q=%.6f,%.6f", lat, lng) else ""
+            @Suppress("UNCHECKED_CAST")
+            val rawKyc = (doc.get("kycDocs") ?: doc.get("kyc_docs")) as? Map<String, Any?>
+            val kycDocs = KycDocuments(
+                aadhaar = (rawKyc?.get("aadhaar") as? String)
+                    ?: (rawKyc?.get("aadhaarCard") as? String)
+                    ?: doc.getString("aadhaarPhoto").orEmpty(),
+                pan = (rawKyc?.get("pan") as? String)
+                    ?: (rawKyc?.get("panCard") as? String)
+                    ?: doc.getString("panPhoto").orEmpty(),
+                lightBill = (rawKyc?.get("lightBill") as? String)
+                    ?: (rawKyc?.get("light_bill") as? String)
+                    ?: (rawKyc?.get("electricityBill") as? String)
+                    ?: doc.getString("lightBillPhoto").orEmpty(),
+                voterId = (rawKyc?.get("voterId") as? String)
+                    ?: (rawKyc?.get("voter_id") as? String)
+                    ?: doc.getString("voterIdPhoto").orEmpty()
+            )
             NewConnectionRequest(
                 id = doc.id,
                 fullName = fullName,
@@ -757,6 +794,11 @@ class OneClickFirestoreBackend(context: Context) {
                 upiId = doc.getString("upiId") ?: OneClickCatalog.OFFICIAL_UPI_ID,
                 bookingType = doc.getString("bookingType") ?: doc.getString("type") ?: "New Connection",
                 status = doc.getString("status") ?: "Pending",
+                gpsLocation = gpsLocation,
+                mapsUrl = mapsUrl,
+                latitude = lat,
+                longitude = lng,
+                kycDocs = kycDocs,
                 createdAtMillis = extractMillis(doc)
             )
         } catch (_: Exception) {

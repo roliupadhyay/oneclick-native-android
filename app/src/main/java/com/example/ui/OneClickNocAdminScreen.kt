@@ -1,7 +1,10 @@
 package com.example.ui
 
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
@@ -10,15 +13,20 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.OpenInNew
+import androidx.compose.material.icons.filled.Badge
 import androidx.compose.material.icons.filled.Campaign
+import androidx.compose.material.icons.filled.LocationOn
 import androidx.compose.material.icons.filled.NotificationsActive
 import androidx.compose.material.icons.filled.Save
 import androidx.compose.material.icons.filled.Tune
@@ -45,7 +53,10 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
@@ -71,6 +82,7 @@ import com.example.ui.theme.OneClickRed
 import com.example.ui.theme.OneClickTextMuted
 import com.example.ui.theme.OneClickTextPrimary
 import com.example.ui.theme.OneClickWhite
+import com.example.util.OneClickDeviceUtils
 
 @Composable
 fun NocAdminPortalScreen(
@@ -98,11 +110,13 @@ fun NocAdminPortalScreen(
     ) -> Unit,
     onToggleAdminMode: () -> Unit
 ) {
+    val context = LocalContext.current
     val requests = (requestsState as? UiState.Success)?.data.orEmpty()
     val payments = (paymentsState as? UiState.Success)?.data.orEmpty()
     val tickets = (ticketsState as? UiState.Success)?.data.orEmpty()
 
     var selectedSection by remember { mutableIntStateOf(0) } // 0: Bookings, 1: Plans, 2: Notices/Push, 3: Tickets
+    var previewKycDoc by remember { mutableStateOf<Triple<String, String, String>?>(null) } // (customerName, docLabel, base64)
 
     // Notice / Push state
     var titleEn by remember { mutableStateOf("") }
@@ -249,6 +263,144 @@ fun NocAdminPortalScreen(
                                     color = OneClickOrange,
                                     fontWeight = FontWeight.Bold
                                 )
+
+                                // GPS Coordinates & Clickable Google Maps Link
+                                if (req.mapsUrl.isNotBlank() || req.gpsLocation.isNotBlank()) {
+                                    Surface(
+                                        color = Color(0xFFECFDF5),
+                                        shape = RoundedCornerShape(10.dp),
+                                        border = BorderStroke(1.dp, OneClickGreen.copy(alpha = 0.35f)),
+                                        modifier = Modifier.fillMaxWidth()
+                                    ) {
+                                        Row(
+                                            modifier = Modifier
+                                                .fillMaxWidth()
+                                                .padding(horizontal = 10.dp, vertical = 6.dp),
+                                            verticalAlignment = Alignment.CenterVertically,
+                                            horizontalArrangement = Arrangement.SpaceBetween
+                                        ) {
+                                            Row(
+                                                verticalAlignment = Alignment.CenterVertically,
+                                                horizontalArrangement = Arrangement.spacedBy(6.dp),
+                                                modifier = Modifier.weight(1f)
+                                            ) {
+                                                Icon(
+                                                    imageVector = Icons.Filled.LocationOn,
+                                                    contentDescription = "Customer GPS Location",
+                                                    tint = OneClickGreen,
+                                                    modifier = Modifier.size(16.dp)
+                                                )
+                                                Column {
+                                                    Text(
+                                                        text = "GPS Location",
+                                                        style = MaterialTheme.typography.labelSmall,
+                                                        fontWeight = FontWeight.Bold,
+                                                        color = OneClickGreen
+                                                    )
+                                                    if (req.gpsLocation.isNotBlank()) {
+                                                        Text(
+                                                            text = req.gpsLocation,
+                                                            style = MaterialTheme.typography.labelSmall,
+                                                            color = OneClickTextMuted
+                                                        )
+                                                    }
+                                                }
+                                            }
+                                            if (req.mapsUrl.isNotBlank()) {
+                                                OutlinedButton(
+                                                    onClick = {
+                                                        launchExternalUrl(context, req.mapsUrl) {}
+                                                    },
+                                                    shape = RoundedCornerShape(8.dp),
+                                                    contentPadding = PaddingValues(horizontal = 10.dp, vertical = 4.dp),
+                                                    modifier = Modifier.height(34.dp)
+                                                ) {
+                                                    Icon(
+                                                        imageVector = Icons.AutoMirrored.Filled.OpenInNew,
+                                                        contentDescription = null,
+                                                        modifier = Modifier.size(13.dp)
+                                                    )
+                                                    Spacer(Modifier.width(4.dp))
+                                                    Text("Open Maps", fontSize = 11.sp, fontWeight = FontWeight.Bold)
+                                                }
+                                            }
+                                        }
+                                    }
+                                }
+
+                                // Previewable KYC Document Photos
+                                val kycEntries = remember(req.kycDocs) { req.kycDocs.toOrderedEntries() }
+                                if (kycEntries.isNotEmpty()) {
+                                    Column(
+                                        verticalArrangement = Arrangement.spacedBy(6.dp),
+                                        modifier = Modifier.padding(top = 4.dp)
+                                    ) {
+                                        Row(
+                                            verticalAlignment = Alignment.CenterVertically,
+                                            horizontalArrangement = Arrangement.spacedBy(6.dp)
+                                        ) {
+                                            Icon(
+                                                imageVector = Icons.Filled.Badge,
+                                                contentDescription = null,
+                                                tint = OneClickDeepNavy,
+                                                modifier = Modifier.size(15.dp)
+                                            )
+                                            Text(
+                                                text = "KYC Documents (${kycEntries.size}) • Tap to Preview",
+                                                style = MaterialTheme.typography.labelMedium,
+                                                fontWeight = FontWeight.Bold,
+                                                color = OneClickDeepNavy
+                                            )
+                                        }
+                                        LazyRow(
+                                            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                                            modifier = Modifier.fillMaxWidth()
+                                        ) {
+                                            items(kycEntries, key = { "${req.id}_${it.first}" }) { (docLabel, base64) ->
+                                                val thumb = remember(base64) {
+                                                    OneClickDeviceUtils.decodeBase64ToImageBitmap(base64)
+                                                }
+                                                Surface(
+                                                    color = Color(0xFFF8FAFC),
+                                                    shape = RoundedCornerShape(10.dp),
+                                                    border = BorderStroke(1.dp, OneClickBorderLight),
+                                                    modifier = Modifier
+                                                        .width(108.dp)
+                                                        .clickable {
+                                                            previewKycDoc = Triple(req.fullName, docLabel, base64)
+                                                        }
+                                                ) {
+                                                    Column(
+                                                        modifier = Modifier.padding(6.dp),
+                                                        horizontalAlignment = Alignment.CenterHorizontally,
+                                                        verticalArrangement = Arrangement.spacedBy(4.dp)
+                                                    ) {
+                                                        if (thumb != null) {
+                                                            Image(
+                                                                bitmap = thumb,
+                                                                contentDescription = "$docLabel photo",
+                                                                contentScale = ContentScale.Crop,
+                                                                modifier = Modifier
+                                                                    .fillMaxWidth()
+                                                                    .height(64.dp)
+                                                                    .clip(RoundedCornerShape(7.dp))
+                                                                    .border(1.dp, OneClickBorderLight, RoundedCornerShape(7.dp))
+                                                            )
+                                                        }
+                                                        Text(
+                                                            text = docLabel,
+                                                            style = MaterialTheme.typography.labelSmall,
+                                                            fontWeight = FontWeight.Bold,
+                                                            color = OneClickDeepNavy,
+                                                            maxLines = 1
+                                                        )
+                                                    }
+                                                }
+                                            }
+                                        }
+                                    }
+                                }
+
                                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                                     Button(
                                         onClick = { onUpdateConnectionStatus(req.id, ConnectionStatus.APPROVED) },
@@ -572,6 +724,51 @@ fun NocAdminPortalScreen(
         }
 
         item { Spacer(modifier = Modifier.height(48.dp)) }
+    }
+
+    previewKycDoc?.let { (customerName, docLabel, base64Data) ->
+        val fullBitmap = remember(base64Data) {
+            OneClickDeviceUtils.decodeBase64ToImageBitmap(base64Data)
+        }
+        AlertDialog(
+            onDismissRequest = { previewKycDoc = null },
+            containerColor = OneClickWhite,
+            title = {
+                Column {
+                    Text(docLabel, fontWeight = FontWeight.ExtraBold, color = OneClickDeepNavy)
+                    Text(
+                        text = "Applicant: $customerName",
+                        style = MaterialTheme.typography.labelMedium,
+                        color = OneClickTextMuted
+                    )
+                }
+            },
+            text = {
+                if (fullBitmap != null) {
+                    Image(
+                        bitmap = fullBitmap,
+                        contentDescription = "$docLabel full preview",
+                        contentScale = ContentScale.Fit,
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .heightIn(min = 180.dp, max = 380.dp)
+                            .clip(RoundedCornerShape(12.dp))
+                            .border(1.dp, OneClickBorderLight, RoundedCornerShape(12.dp))
+                    )
+                } else {
+                    Text("Unable to decode KYC image.", color = OneClickRed)
+                }
+            },
+            confirmButton = {
+                Button(
+                    onClick = { previewKycDoc = null },
+                    shape = RoundedCornerShape(10.dp),
+                    colors = ButtonDefaults.buttonColors(containerColor = OneClickDeepNavy)
+                ) {
+                    Text("Close")
+                }
+            }
+        )
     }
 }
 

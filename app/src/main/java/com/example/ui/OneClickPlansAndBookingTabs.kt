@@ -1,8 +1,16 @@
 package com.example.ui
 
+import android.Manifest
+import android.content.pm.PackageManager
+import android.net.Uri
 import android.util.Patterns
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.PickVisualMediaRequest
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -17,14 +25,21 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.OpenInNew
 import androidx.compose.material.icons.filled.AddCircle
+import androidx.compose.material.icons.filled.Badge
+import androidx.compose.material.icons.filled.CameraAlt
 import androidx.compose.material.icons.filled.CheckCircle
+import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.ContentCopy
+import androidx.compose.material.icons.filled.LocationOn
+import androidx.compose.material.icons.filled.MyLocation
 import androidx.compose.material.icons.filled.Payment
+import androidx.compose.material.icons.filled.PhotoLibrary
 import androidx.compose.material.icons.filled.Router
 import androidx.compose.material.icons.filled.Tv
 import androidx.compose.material.icons.filled.Verified
@@ -32,6 +47,7 @@ import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ExposedDropdownMenuBox
@@ -39,6 +55,7 @@ import androidx.compose.material3.ExposedDropdownMenuDefaults
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.FilterChipDefaults
 import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.MenuAnchorType
 import androidx.compose.material3.OutlinedButton
@@ -52,10 +69,13 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalClipboardManager
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
@@ -64,8 +84,10 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.core.content.ContextCompat
 import com.example.data.BroadbandPlan
 import com.example.data.FiberPlanPackage
+import com.example.data.KycDocuments
 import com.example.data.OneClickCatalog
 import com.example.data.SiteSettings
 import com.example.data.UiState
@@ -78,6 +100,8 @@ import com.example.ui.theme.OneClickOrange
 import com.example.ui.theme.OneClickTextMuted
 import com.example.ui.theme.OneClickTextPrimary
 import com.example.ui.theme.OneClickWhite
+import com.example.util.OneClickDeviceUtils
+import kotlinx.coroutines.launch
 
 @Composable
 fun PlansTab(
@@ -397,6 +421,13 @@ private fun FiberPlanCard(
     }
 }
 
+private enum class KycDocSlot(val key: String, val label: String, val subtitle: String) {
+    AADHAAR("aadhaar", "Aadhaar Card Photo", "Front / ID & Address Proof"),
+    PAN("pan", "PAN Card Photo", "Identity Verification"),
+    LIGHT_BILL("lightBill", "Light Bill (Electricity Bill)", "Installation Address Proof"),
+    VOTER_ID("voterId", "Voter ID Photo", "Alternate Government ID")
+}
+
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun BookConnectionTab(
@@ -405,13 +436,26 @@ fun BookConnectionTab(
     pendingBookingId: String?,
     fiberPackages: List<FiberPlanPackage> = OneClickCatalog.fiberPackages,
     siteSettings: SiteSettings = SiteSettings(),
-    onCreateBookingStep1: (name: String, mobile: String, email: String, address: String, pin: String, plan: String) -> Unit,
+    onCreateBookingStep1: (
+        name: String,
+        mobile: String,
+        email: String,
+        address: String,
+        pin: String,
+        plan: String,
+        gpsLocation: String,
+        mapsUrl: String,
+        latitude: Double?,
+        longitude: Double?,
+        kycDocs: KycDocuments
+    ) -> Unit,
     onSubmitBookingUtr: (requestId: String, utr: String) -> Unit,
     onResetBookingStep: () -> Unit,
     onShowMessage: (String) -> Unit
 ) {
     val context = LocalContext.current
     val clipboard = LocalClipboardManager.current
+    val scope = rememberCoroutineScope()
 
     val allPlanDropdownOptions = remember(preselectedPlan, fiberPackages) {
         val base = OneClickCatalog.buildBookingDropdownOptions(fiberPackages)
@@ -429,10 +473,115 @@ fun BookConnectionTab(
     var mobile by remember { mutableStateOf("") }
     var email by remember { mutableStateOf("") }
     var address by remember { mutableStateOf("") }
+    var detectedPin by remember { mutableStateOf("") }
     var errorMsg by remember { mutableStateOf<String?>(null) }
+
+    // GPS location state
+    var isDetectingGps by remember { mutableStateOf(false) }
+    var gpsLocation by remember { mutableStateOf("") }
+    var mapsUrl by remember { mutableStateOf("") }
+    var latitude by remember { mutableStateOf<Double?>(null) }
+    var longitude by remember { mutableStateOf<Double?>(null) }
+
+    // KYC Base64 JPEG document state
+    var kycDocs by remember { mutableStateOf(KycDocuments()) }
+    var activeKycSlot by remember { mutableStateOf<KycDocSlot?>(null) }
+    var compressingSlot by remember { mutableStateOf<KycDocSlot?>(null) }
+    var pendingCameraUri by remember { mutableStateOf<Uri?>(null) }
 
     var bookingUtr by remember { mutableStateOf("") }
     var utrError by remember { mutableStateOf<String?>(null) }
+
+    fun triggerGpsFetch() {
+        isDetectingGps = true
+        scope.launch {
+            val result = OneClickDeviceUtils.detectCurrentGpsLocation(context)
+            isDetectingGps = false
+            result.fold(
+                onSuccess = { gps ->
+                    gpsLocation = gps.gpsLocation
+                    mapsUrl = gps.mapsUrl
+                    latitude = gps.latitude
+                    longitude = gps.longitude
+                    address = gps.resolvedAddress
+                    if (gps.detectedPinCode.length == 6) {
+                        detectedPin = gps.detectedPinCode
+                    }
+                    onShowMessage("GPS detected & address filled! Maps link attached.")
+                },
+                onFailure = { err ->
+                    onShowMessage(err.message ?: "Unable to fetch GPS location. Please enable GPS.")
+                }
+            )
+        }
+    }
+
+    fun processSelectedKycUri(slot: KycDocSlot, uri: Uri) {
+        compressingSlot = slot
+        scope.launch {
+            val result = OneClickDeviceUtils.compressUriToBase64Jpeg(context, uri)
+            compressingSlot = null
+            result.fold(
+                onSuccess = { base64DataUrl ->
+                    kycDocs = when (slot) {
+                        KycDocSlot.AADHAAR -> kycDocs.copy(aadhaar = base64DataUrl)
+                        KycDocSlot.PAN -> kycDocs.copy(pan = base64DataUrl)
+                        KycDocSlot.LIGHT_BILL -> kycDocs.copy(lightBill = base64DataUrl)
+                        KycDocSlot.VOTER_ID -> kycDocs.copy(voterId = base64DataUrl)
+                    }
+                    val kb = OneClickDeviceUtils.approxBase64SizeKb(base64DataUrl)
+                    onShowMessage("${slot.label} attached (${kb} KB).")
+                },
+                onFailure = { err ->
+                    onShowMessage(err.message ?: "Could not process selected photo.")
+                }
+            )
+        }
+    }
+
+    val locationPermissionLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.RequestMultiplePermissions()
+    ) { grants ->
+        val fineGranted = grants[Manifest.permission.ACCESS_FINE_LOCATION] == true
+        val coarseGranted = grants[Manifest.permission.ACCESS_COARSE_LOCATION] == true
+        if (fineGranted || coarseGranted) {
+            triggerGpsFetch()
+        } else {
+            onShowMessage("Location permission is needed to detect your GPS installation address.")
+        }
+    }
+
+    val photoPickerLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.PickVisualMedia()
+    ) { uri ->
+        val slot = activeKycSlot
+        if (uri != null && slot != null) {
+            processSelectedKycUri(slot, uri)
+        }
+    }
+
+    val cameraLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.TakePicture()
+    ) { success ->
+        val slot = activeKycSlot
+        val uri = pendingCameraUri
+        if (success && slot != null && uri != null) {
+            processSelectedKycUri(slot, uri)
+        }
+    }
+
+    val cameraPermissionLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.RequestPermission()
+    ) { granted ->
+        val slot = activeKycSlot
+        if (granted && slot != null) {
+            val uri = OneClickDeviceUtils.createKycCameraImageUri(context, slot.key)
+            pendingCameraUri = uri
+            cameraLauncher.launch(uri)
+        } else {
+            onShowMessage("Camera permission is needed to capture KYC document photos.")
+        }
+    }
 
     LaunchedEffect(preselectedPlan) {
         selectedPlan = preselectedPlan
@@ -463,13 +612,13 @@ fun BookConnectionTab(
                         )
                     }
                     Text(
-                        text = "Book Now Connection @ ₹300",
+                        text = "Book Now Connection @ ₹${siteSettings.bookingFee.toInt()}",
                         style = MaterialTheme.typography.headlineSmall,
                         fontWeight = FontWeight.ExtraBold,
                         color = Color.White
                     )
                     Text(
-                        text = "₹300 adjustable/refundable installation fee. Fill all 5 details to generate your ₹300 UPI QR & confirm installation in Kalyan East.",
+                        text = "₹${siteSettings.bookingFee.toInt()} adjustable/refundable installation fee. Fill details, detect GPS & upload KYC photos for fast installation in Kalyan East.",
                         style = MaterialTheme.typography.bodySmall,
                         color = Color(0xFFCBD5E1)
                     )
@@ -478,7 +627,7 @@ fun BookConnectionTab(
         }
 
         if (pendingBookingId == null) {
-            // Step 1: Strictly Required 5-Field Booking Form
+            // Step 1: Booking Form + GPS Location + KYC Document Upload
             item {
                 Card(
                     shape = RoundedCornerShape(20.dp),
@@ -534,7 +683,7 @@ fun BookConnectionTab(
                             modifier = Modifier.fillMaxWidth()
                         ) {
                             Text(
-                                text = "Selected Plan: $selectedPlan\nBooking Fee Today: ₹300 (adjustable in your selected plan)",
+                                text = "Selected Plan: $selectedPlan\nBooking Fee Today: ₹${siteSettings.bookingFee.toInt()} (adjustable in your selected plan)",
                                 style = MaterialTheme.typography.labelSmall,
                                 color = OneClickDeepNavy,
                                 fontWeight = FontWeight.SemiBold,
@@ -574,6 +723,115 @@ fun BookConnectionTab(
                             modifier = Modifier.fillMaxWidth()
                         )
 
+                        // Detect Current GPS Location button + live Maps link badge
+                        OutlinedButton(
+                            onClick = {
+                                val fineGranted = ContextCompat.checkSelfPermission(
+                                    context,
+                                    Manifest.permission.ACCESS_FINE_LOCATION
+                                ) == PackageManager.PERMISSION_GRANTED
+                                val coarseGranted = ContextCompat.checkSelfPermission(
+                                    context,
+                                    Manifest.permission.ACCESS_COARSE_LOCATION
+                                ) == PackageManager.PERMISSION_GRANTED
+                                if (fineGranted || coarseGranted) {
+                                    triggerGpsFetch()
+                                } else {
+                                    locationPermissionLauncher.launch(
+                                        arrayOf(
+                                            Manifest.permission.ACCESS_FINE_LOCATION,
+                                            Manifest.permission.ACCESS_COARSE_LOCATION
+                                        )
+                                    )
+                                }
+                            },
+                            enabled = !isDetectingGps,
+                            shape = RoundedCornerShape(12.dp),
+                            border = BorderStroke(1.5.dp, OneClickDeepNavy),
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .height(48.dp)
+                                .testTag("detect_gps_location_btn")
+                        ) {
+                            if (isDetectingGps) {
+                                CircularProgressIndicator(
+                                    strokeWidth = 2.dp,
+                                    color = OneClickDeepNavy,
+                                    modifier = Modifier.size(18.dp)
+                                )
+                                Spacer(Modifier.width(8.dp))
+                                Text(
+                                    text = "Detecting Current GPS Location...",
+                                    color = OneClickDeepNavy,
+                                    fontWeight = FontWeight.Bold
+                                )
+                            } else {
+                                Icon(
+                                    imageVector = Icons.Filled.MyLocation,
+                                    contentDescription = "Detect Current GPS Location",
+                                    tint = OneClickOrange,
+                                    modifier = Modifier.size(18.dp)
+                                )
+                                Spacer(Modifier.width(8.dp))
+                                Text(
+                                    text = "Detect Current GPS Location",
+                                    color = OneClickDeepNavy,
+                                    fontWeight = FontWeight.Bold
+                                )
+                            }
+                        }
+
+                        if (mapsUrl.isNotBlank()) {
+                            Surface(
+                                color = Color(0xFFECFDF5),
+                                shape = RoundedCornerShape(12.dp),
+                                border = BorderStroke(1.dp, OneClickGreen.copy(alpha = 0.4f)),
+                                modifier = Modifier.fillMaxWidth()
+                            ) {
+                                Row(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .padding(horizontal = 12.dp, vertical = 8.dp),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.SpaceBetween
+                                ) {
+                                    Row(
+                                        verticalAlignment = Alignment.CenterVertically,
+                                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                                        modifier = Modifier.weight(1f)
+                                    ) {
+                                        Icon(
+                                            imageVector = Icons.Filled.LocationOn,
+                                            contentDescription = null,
+                                            tint = OneClickGreen,
+                                            modifier = Modifier.size(18.dp)
+                                        )
+                                        Column {
+                                            Text(
+                                                text = "GPS Pin Attached ($gpsLocation)",
+                                                style = MaterialTheme.typography.labelMedium,
+                                                fontWeight = FontWeight.Bold,
+                                                color = OneClickGreen
+                                            )
+                                            Text(
+                                                text = mapsUrl,
+                                                style = MaterialTheme.typography.labelSmall,
+                                                color = OneClickTextMuted,
+                                                maxLines = 1
+                                            )
+                                        }
+                                    }
+                                    TextButton(
+                                        onClick = {
+                                            launchExternalUrl(context, mapsUrl, onShowMessage)
+                                        }
+                                    ) {
+                                        Text("Maps", fontWeight = FontWeight.Bold, color = OneClickDeepNavy)
+                                    }
+                                }
+                            }
+                        }
+
                         // 5. Full Installation Address (Required)
                         OutlinedTextField(
                             value = address,
@@ -583,6 +841,102 @@ fun BookConnectionTab(
                             minLines = 3,
                             modifier = Modifier.fillMaxWidth()
                         )
+
+                        // KYC Document Photo Upload Section (Aadhaar, PAN, Light Bill, Voter ID)
+                        Surface(
+                            color = Color(0xFFF8FAFC),
+                            shape = RoundedCornerShape(14.dp),
+                            border = BorderStroke(1.dp, OneClickBorderLight),
+                            modifier = Modifier.fillMaxWidth()
+                        ) {
+                            Column(
+                                modifier = Modifier.padding(12.dp),
+                                verticalArrangement = Arrangement.spacedBy(10.dp)
+                            ) {
+                                Row(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    horizontalArrangement = Arrangement.SpaceBetween,
+                                    verticalAlignment = Alignment.CenterVertically
+                                ) {
+                                    Row(
+                                        verticalAlignment = Alignment.CenterVertically,
+                                        horizontalArrangement = Arrangement.spacedBy(6.dp)
+                                    ) {
+                                        Icon(
+                                            imageVector = Icons.Filled.Badge,
+                                            contentDescription = null,
+                                            tint = OneClickOrange,
+                                            modifier = Modifier.size(18.dp)
+                                        )
+                                        Text(
+                                            text = "KYC Document Photos",
+                                            style = MaterialTheme.typography.titleSmall,
+                                            fontWeight = FontWeight.ExtraBold,
+                                            color = OneClickDeepNavy
+                                        )
+                                    }
+                                    Surface(
+                                        color = if (kycDocs.hasAny) Color(0xFFDCFCE7) else Color(0xFFE2E8F0),
+                                        shape = RoundedCornerShape(50)
+                                    ) {
+                                        Text(
+                                            text = "${kycDocs.uploadedCount}/4 Uploaded",
+                                            style = MaterialTheme.typography.labelSmall,
+                                            fontWeight = FontWeight.Bold,
+                                            color = if (kycDocs.hasAny) OneClickGreen else OneClickTextMuted,
+                                            modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp)
+                                        )
+                                    }
+                                }
+                                Text(
+                                    text = "Upload from Gallery or Camera for instant eKYC verification. Photos are auto-compressed (~150KB) & synced securely.",
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = OneClickTextMuted
+                                )
+
+                                KycDocSlot.entries.forEach { slot ->
+                                    val base64Value = when (slot) {
+                                        KycDocSlot.AADHAAR -> kycDocs.aadhaar
+                                        KycDocSlot.PAN -> kycDocs.pan
+                                        KycDocSlot.LIGHT_BILL -> kycDocs.lightBill
+                                        KycDocSlot.VOTER_ID -> kycDocs.voterId
+                                    }
+                                    KycUploadTile(
+                                        slot = slot,
+                                        base64Data = base64Value,
+                                        isCompressing = compressingSlot == slot,
+                                        onPickGallery = {
+                                            activeKycSlot = slot
+                                            photoPickerLauncher.launch(
+                                                PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)
+                                            )
+                                        },
+                                        onCaptureCamera = {
+                                            activeKycSlot = slot
+                                            val granted = ContextCompat.checkSelfPermission(
+                                                context,
+                                                Manifest.permission.CAMERA
+                                            ) == PackageManager.PERMISSION_GRANTED
+                                            if (granted) {
+                                                val uri = OneClickDeviceUtils.createKycCameraImageUri(context, slot.key)
+                                                pendingCameraUri = uri
+                                                cameraLauncher.launch(uri)
+                                            } else {
+                                                cameraPermissionLauncher.launch(Manifest.permission.CAMERA)
+                                            }
+                                        },
+                                        onClear = {
+                                            kycDocs = when (slot) {
+                                                KycDocSlot.AADHAAR -> kycDocs.copy(aadhaar = "")
+                                                KycDocSlot.PAN -> kycDocs.copy(pan = "")
+                                                KycDocSlot.LIGHT_BILL -> kycDocs.copy(lightBill = "")
+                                                KycDocSlot.VOTER_ID -> kycDocs.copy(voterId = "")
+                                            }
+                                        }
+                                    )
+                                }
+                            }
+                        }
 
                         if (errorMsg != null) {
                             Text(errorMsg.orEmpty(), color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall)
@@ -598,15 +952,22 @@ fun BookConnectionTab(
                                     !isIndianMobile -> errorMsg = "Enter a valid 10-digit Indian mobile number (starting with 6–9)."
                                     !isValidEmail -> errorMsg = "Enter a valid email address."
                                     address.trim().length < 6 -> errorMsg = "Enter your full installation address (Flat/Building, Landmark, PIN)."
+                                    compressingSlot != null -> errorMsg = "Please wait a moment while your KYC photo finishes compressing."
                                     else -> {
                                         errorMsg = null
+                                        val finalPin = detectedPin.ifBlank { defaultPin.ifBlank { OneClickCatalog.DEFAULT_PIN_CODE } }
                                         onCreateBookingStep1(
                                             fullName.trim(),
                                             mobile.trim(),
                                             email.trim(),
                                             address.trim(),
-                                            defaultPin.ifBlank { OneClickCatalog.DEFAULT_PIN_CODE },
-                                            selectedPlan
+                                            finalPin,
+                                            selectedPlan,
+                                            gpsLocation,
+                                            mapsUrl,
+                                            latitude,
+                                            longitude,
+                                            kycDocs
                                         )
                                     }
                                 }
@@ -620,7 +981,7 @@ fun BookConnectionTab(
                         ) {
                             Icon(Icons.Filled.Router, contentDescription = null, modifier = Modifier.size(18.dp))
                             Spacer(Modifier.width(8.dp))
-                            Text("Proceed to Pay ₹300", fontWeight = FontWeight.ExtraBold)
+                            Text("Proceed to Pay ₹${siteSettings.bookingFee.toInt()}", fontWeight = FontWeight.ExtraBold)
                         }
                     }
                 }
@@ -639,9 +1000,10 @@ fun BookConnectionTab(
                         horizontalAlignment = Alignment.CenterHorizontally,
                         verticalArrangement = Arrangement.spacedBy(12.dp)
                     ) {
+                        val feeInt = siteSettings.bookingFee.toInt()
                         Surface(color = Color(0xFFDCFCE7), shape = RoundedCornerShape(10.dp), modifier = Modifier.fillMaxWidth()) {
                             Text(
-                                text = "Booking Saved to Admin Portal! Complete ₹300 UPI Payment below.",
+                                text = "Booking Saved to Admin Portal! Complete ₹$feeInt UPI Payment below.",
                                 style = MaterialTheme.typography.bodySmall,
                                 color = OneClickGreen,
                                 fontWeight = FontWeight.Bold,
@@ -649,7 +1011,6 @@ fun BookConnectionTab(
                             )
                         }
 
-                        val feeInt = siteSettings.bookingFee.toInt()
                         Text("Step 2: Scan or Pay ₹$feeInt via UPI", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold, color = OneClickDeepNavy)
 
                         UpiQrGraphic(seedText = "${siteSettings.upiId}:$feeInt:$pendingBookingId")
@@ -723,6 +1084,11 @@ fun BookConnectionTab(
                                     mobile = ""
                                     email = ""
                                     address = ""
+                                    gpsLocation = ""
+                                    mapsUrl = ""
+                                    latitude = null
+                                    longitude = null
+                                    kycDocs = KycDocuments()
                                 }
                             },
                             shape = RoundedCornerShape(12.dp),
@@ -731,7 +1097,7 @@ fun BookConnectionTab(
                         ) {
                             Icon(Icons.Filled.Verified, contentDescription = null, modifier = Modifier.size(18.dp))
                             Spacer(Modifier.width(8.dp))
-                            Text("Submit ₹300 UTR & Confirm", fontWeight = FontWeight.Bold)
+                            Text("Submit ₹$feeInt UTR & Confirm", fontWeight = FontWeight.Bold)
                         }
 
                         TextButton(onClick = onResetBookingStep) {
@@ -743,5 +1109,124 @@ fun BookConnectionTab(
         }
 
         item { Spacer(modifier = Modifier.height(48.dp)) }
+    }
+}
+
+@Composable
+private fun KycUploadTile(
+    slot: KycDocSlot,
+    base64Data: String,
+    isCompressing: Boolean,
+    onPickGallery: () -> Unit,
+    onCaptureCamera: () -> Unit,
+    onClear: () -> Unit
+) {
+    val previewBitmap = remember(base64Data) {
+        if (base64Data.isNotBlank()) OneClickDeviceUtils.decodeBase64ToImageBitmap(base64Data) else null
+    }
+    val sizeKb = remember(base64Data) { OneClickDeviceUtils.approxBase64SizeKb(base64Data) }
+
+    Surface(
+        color = OneClickWhite,
+        shape = RoundedCornerShape(12.dp),
+        border = BorderStroke(
+            width = 1.dp,
+            color = if (base64Data.isNotBlank()) OneClickGreen.copy(alpha = 0.6f) else OneClickBorderLight
+        ),
+        modifier = Modifier.fillMaxWidth()
+    ) {
+        Column(
+            modifier = Modifier.padding(10.dp),
+            verticalArrangement = Arrangement.spacedBy(8.dp)
+        ) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(10.dp)
+            ) {
+                if (previewBitmap != null) {
+                    Box(modifier = Modifier.size(54.dp)) {
+                        Image(
+                            bitmap = previewBitmap,
+                            contentDescription = "${slot.label} preview",
+                            contentScale = ContentScale.Crop,
+                            modifier = Modifier
+                                .fillMaxSize()
+                                .clip(RoundedCornerShape(8.dp))
+                                .border(1.dp, OneClickGreen, RoundedCornerShape(8.dp))
+                        )
+                        IconButton(
+                            onClick = onClear,
+                            modifier = Modifier
+                                .align(Alignment.TopEnd)
+                                .size(22.dp)
+                                .background(Color.Black.copy(alpha = 0.68f), CircleShape)
+                        ) {
+                            Icon(
+                                imageVector = Icons.Filled.Close,
+                                contentDescription = "Remove ${slot.label}",
+                                tint = Color.White,
+                                modifier = Modifier.size(13.dp)
+                            )
+                        }
+                    }
+                }
+                Column(modifier = Modifier.weight(1f)) {
+                    Text(
+                        text = slot.label,
+                        style = MaterialTheme.typography.bodyMedium,
+                        fontWeight = FontWeight.Bold,
+                        color = OneClickDeepNavy
+                    )
+                    Text(
+                        text = if (base64Data.isNotBlank()) "Attached • ~${sizeKb} KB compressed JPEG" else slot.subtitle,
+                        style = MaterialTheme.typography.labelSmall,
+                        color = if (base64Data.isNotBlank()) OneClickGreen else OneClickTextMuted
+                    )
+                }
+                if (isCompressing) {
+                    CircularProgressIndicator(
+                        strokeWidth = 2.dp,
+                        color = OneClickOrange,
+                        modifier = Modifier.size(18.dp)
+                    )
+                }
+            }
+
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                OutlinedButton(
+                    onClick = onPickGallery,
+                    enabled = !isCompressing,
+                    shape = RoundedCornerShape(10.dp),
+                    contentPadding = PaddingValues(horizontal = 10.dp, vertical = 6.dp),
+                    modifier = Modifier
+                        .weight(1f)
+                        .height(40.dp)
+                        .testTag("kyc_gallery_${slot.key}")
+                ) {
+                    Icon(Icons.Filled.PhotoLibrary, contentDescription = null, modifier = Modifier.size(15.dp))
+                    Spacer(Modifier.width(5.dp))
+                    Text("Gallery", fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
+                }
+                OutlinedButton(
+                    onClick = onCaptureCamera,
+                    enabled = !isCompressing,
+                    shape = RoundedCornerShape(10.dp),
+                    border = BorderStroke(1.dp, OneClickOrange),
+                    contentPadding = PaddingValues(horizontal = 10.dp, vertical = 6.dp),
+                    modifier = Modifier
+                        .weight(1f)
+                        .height(40.dp)
+                        .testTag("kyc_camera_${slot.key}")
+                ) {
+                    Icon(Icons.Filled.CameraAlt, contentDescription = null, tint = OneClickOrange, modifier = Modifier.size(15.dp))
+                    Spacer(Modifier.width(5.dp))
+                    Text("Camera", fontSize = 12.sp, fontWeight = FontWeight.SemiBold, color = OneClickOrange)
+                }
+            }
+        }
     }
 }

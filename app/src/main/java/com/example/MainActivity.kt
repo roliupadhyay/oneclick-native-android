@@ -109,8 +109,29 @@ import com.example.viewmodel.OneClickViewModel
 import kotlinx.coroutines.delay
 
 class MainActivity : ComponentActivity() {
+
+    private val notificationPermissionLauncher = registerForActivityResult(
+        ActivityResultContracts.RequestPermission()
+    ) { _ ->
+        OneClickFirebaseMessagingService.initFcmAndSubscribe(this)
+    }
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+
+        // Create high-importance lock-screen notification channel, subscribe to 'all_customers', and save FCM token
+        OneClickFirebaseMessagingService.initFcmAndSubscribe(this)
+
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+            val granted = ContextCompat.checkSelfPermission(
+                this,
+                Manifest.permission.POST_NOTIFICATIONS
+            ) == PackageManager.PERMISSION_GRANTED
+            if (!granted) {
+                notificationPermissionLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
+            }
+        }
+
         enableEdgeToEdge(
             statusBarStyle = SystemBarStyle.dark(android.graphics.Color.parseColor("#0C1228"))
         )
@@ -144,28 +165,8 @@ fun AppContent() {
         }
     )
 
-    // Android 13+ POST_NOTIFICATIONS runtime permission request
-    val notificationPermissionLauncher = rememberLauncherForActivityResult(
-        contract = ActivityResultContracts.RequestPermission()
-    ) { _ ->
-        OneClickFirebaseMessagingService.initFcmAndSubscribe(context)
-    }
-
     var showSplash by remember { mutableStateOf(true) }
     LaunchedEffect(Unit) {
-        // Initialize FCM high-importance channel, subscribe to 'all_customers', save token to 'device_tokens'
-        OneClickFirebaseMessagingService.initFcmAndSubscribe(context)
-
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
-            val granted = ContextCompat.checkSelfPermission(
-                context,
-                Manifest.permission.POST_NOTIFICATIONS
-            ) == PackageManager.PERMISSION_GRANTED
-            if (!granted) {
-                notificationPermissionLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
-            }
-        }
-
         // Check GitHub Releases for newer APK version on startup
         val currentVersion = OneClickFirebaseMessagingService.getAppVersionName(context)
         val releasesUrl = context.getString(R.string.github_releases_api_url)
@@ -430,8 +431,20 @@ private fun OneClickMainHost(viewModel: OneClickViewModel) {
                                 pendingBookingId = pendingBookingId,
                                 fiberPackages = fiberPackages,
                                 siteSettings = siteSettings,
-                                onCreateBookingStep1 = { name, mob, email, addr, pin, plan ->
-                                    viewModel.createBookingStep1(name, mob, email, addr, pin, plan)
+                                onCreateBookingStep1 = { name, mob, email, addr, pin, plan, gpsLoc, mapsUrl, lat, lng, kycDocs ->
+                                    viewModel.createBookingStep1(
+                                        fullName = name,
+                                        mobile = mob,
+                                        email = email,
+                                        address = addr,
+                                        pinCode = pin,
+                                        planName = plan,
+                                        gpsLocation = gpsLoc,
+                                        mapsUrl = mapsUrl,
+                                        latitude = lat,
+                                        longitude = lng,
+                                        kycDocs = kycDocs
+                                    )
                                 },
                                 onSubmitBookingUtr = { reqId, utr ->
                                     viewModel.submitBookingUtr(reqId, utr)

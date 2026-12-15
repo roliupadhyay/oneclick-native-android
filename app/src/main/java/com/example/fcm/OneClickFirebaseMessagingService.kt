@@ -1,6 +1,7 @@
 package com.example.fcm
 
 import android.Manifest
+import android.app.Notification
 import android.app.NotificationChannel
 import android.app.NotificationManager
 import android.app.PendingIntent
@@ -8,6 +9,8 @@ import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
 import android.graphics.BitmapFactory
+import android.media.AudioAttributes
+import android.media.RingtoneManager
 import android.os.Build
 import android.util.Log
 import androidx.core.app.NotificationCompat
@@ -47,10 +50,10 @@ class OneClickFirebaseMessagingService : FirebaseMessagingService() {
             ?: remoteMessage.data["message"]
             ?: "Tap to view the latest fiber update."
 
-        showHighPriorityNotification(title, body)
+        showLockScreenPriorityNotification(title, body)
     }
 
-    private fun showHighPriorityNotification(title: String, body: String) {
+    private fun showLockScreenPriorityNotification(title: String, body: String) {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
             val granted = ContextCompat.checkSelfPermission(
                 this,
@@ -70,6 +73,7 @@ class OneClickFirebaseMessagingService : FirebaseMessagingService() {
         )
 
         val largeIcon = BitmapFactory.decodeResource(resources, R.drawable.oneclick_logo)
+        val soundUri = RingtoneManager.getDefaultUri(RingtoneManager.TYPE_NOTIFICATION)
 
         val notification = NotificationCompat.Builder(this, CHANNEL_ID)
             .setSmallIcon(R.drawable.ic_stat_oneclick)
@@ -78,7 +82,12 @@ class OneClickFirebaseMessagingService : FirebaseMessagingService() {
             .setContentTitle(title)
             .setContentText(body)
             .setStyle(NotificationCompat.BigTextStyle().bigText(body))
-            .setPriority(NotificationCompat.PRIORITY_HIGH)
+            .setPriority(NotificationCompat.PRIORITY_MAX)
+            .setVisibility(NotificationCompat.VISIBILITY_PUBLIC)
+            .setCategory(NotificationCompat.CATEGORY_MESSAGE)
+            .setSound(soundUri)
+            .setVibrate(VIBRATION_PATTERN)
+            .setDefaults(NotificationCompat.DEFAULT_ALL)
             .setAutoCancel(true)
             .setContentIntent(pendingIntent)
             .build()
@@ -97,20 +106,32 @@ class OneClickFirebaseMessagingService : FirebaseMessagingService() {
     companion object {
         private const val TAG = "OneClickFCM"
         const val CHANNEL_ID = "oneclick_alerts"
-        private const val CHANNEL_NAME = "OneClick Service Alerts & Offers"
+        private const val CHANNEL_NAME = "OneClick Alerts"
         private const val CHANNEL_DESC = "Important fiber outage updates, renewals, and Kalyan East offers."
+        private val VIBRATION_PATTERN = longArrayOf(0L, 350L, 150L, 350L)
 
         fun ensureHighImportanceChannel(context: Context) {
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
                 val manager = context.getSystemService(Context.NOTIFICATION_SERVICE) as? NotificationManager
                     ?: return
+                val soundUri = RingtoneManager.getDefaultUri(RingtoneManager.TYPE_NOTIFICATION)
+                val audioAttributes = AudioAttributes.Builder()
+                    .setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION)
+                    .setUsage(AudioAttributes.USAGE_NOTIFICATION)
+                    .build()
+
                 val channel = NotificationChannel(
                     CHANNEL_ID,
                     CHANNEL_NAME,
                     NotificationManager.IMPORTANCE_HIGH
                 ).apply {
                     description = CHANNEL_DESC
+                    lockscreenVisibility = Notification.VISIBILITY_PUBLIC
                     enableVibration(true)
+                    vibrationPattern = VIBRATION_PATTERN
+                    enableLights(true)
+                    setShowBadge(true)
+                    setSound(soundUri, audioAttributes)
                 }
                 manager.createNotificationChannel(channel)
             }

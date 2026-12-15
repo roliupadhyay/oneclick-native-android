@@ -31,7 +31,12 @@ class OneClickLocalStore(context: Context) {
         email: String,
         fullAddress: String,
         pinCode: String,
-        selectedPlanName: String
+        selectedPlanName: String,
+        gpsLocation: String = "",
+        mapsUrl: String = "",
+        latitude: Double? = null,
+        longitude: Double? = null,
+        kycDocs: KycDocuments = KycDocuments()
     ): NewConnectionRequest {
         val req = NewConnectionRequest(
             id = "req_${UUID.randomUUID().toString().take(8)}",
@@ -43,6 +48,11 @@ class OneClickLocalStore(context: Context) {
             bookingUtr = "",
             selectedPlanName = selectedPlanName.trim(),
             status = ConnectionStatus.PENDING.name,
+            gpsLocation = gpsLocation,
+            mapsUrl = mapsUrl,
+            latitude = latitude,
+            longitude = longitude,
+            kycDocs = kycDocs,
             createdAtMillis = System.currentTimeMillis()
         )
         val updated = listOf(req) + _requests.value
@@ -159,6 +169,7 @@ class OneClickLocalStore(context: Context) {
             val arr = JSONArray(raw)
             List(arr.length()) { idx ->
                 val o = arr.getJSONObject(idx)
+                val kycObj = o.optJSONObject("kycDocs")
                 NewConnectionRequest(
                     id = o.optString("id"),
                     fullName = o.optString("fullName"),
@@ -169,6 +180,14 @@ class OneClickLocalStore(context: Context) {
                     bookingUtr = o.optString("bookingUtr"),
                     selectedPlanName = o.optString("selectedPlanName"),
                     status = o.optString("status", ConnectionStatus.PENDING.name),
+                    gpsLocation = o.optString("gpsLocation"),
+                    mapsUrl = o.optString("mapsUrl"),
+                    kycDocs = KycDocuments(
+                        aadhaar = kycObj?.optString("aadhaar").orEmpty(),
+                        pan = kycObj?.optString("pan").orEmpty(),
+                        lightBill = kycObj?.optString("lightBill").orEmpty(),
+                        voterId = kycObj?.optString("voterId").orEmpty()
+                    ),
                     createdAtMillis = o.optLong("createdAtMillis", System.currentTimeMillis())
                 )
             }
@@ -179,7 +198,7 @@ class OneClickLocalStore(context: Context) {
 
     private fun saveRequests(list: List<NewConnectionRequest>) {
         val arr = JSONArray()
-        list.forEach { r ->
+        list.take(25).forEach { r ->
             arr.put(
                 JSONObject().apply {
                     put("id", r.id)
@@ -191,6 +210,17 @@ class OneClickLocalStore(context: Context) {
                     put("bookingUtr", r.bookingUtr)
                     put("selectedPlanName", r.selectedPlanName)
                     put("status", r.status)
+                    put("gpsLocation", r.gpsLocation)
+                    put("mapsUrl", r.mapsUrl)
+                    put(
+                        "kycDocs",
+                        JSONObject().apply {
+                            put("aadhaar", r.kycDocs.aadhaar)
+                            put("pan", r.kycDocs.pan)
+                            put("lightBill", r.kycDocs.lightBill)
+                            put("voterId", r.kycDocs.voterId)
+                        }
+                    )
                     put("createdAtMillis", r.createdAtMillis)
                 }
             )

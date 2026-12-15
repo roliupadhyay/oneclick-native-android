@@ -8,6 +8,7 @@ import com.example.data.BroadbandPlan
 import com.example.data.ConnectionStatus
 import com.example.data.CustomerAccountRecord
 import com.example.data.FiberPlanPackage
+import com.example.data.KycDocuments
 import com.example.data.NewConnectionRequest
 import com.example.data.OneClickCatalog
 import com.example.data.OneClickFirestoreBackend
@@ -270,7 +271,12 @@ class OneClickViewModel(
         email: String,
         address: String,
         pinCode: String,
-        planName: String
+        planName: String,
+        gpsLocation: String = "",
+        mapsUrl: String = "",
+        latitude: Double? = null,
+        longitude: Double? = null,
+        kycDocs: KycDocuments = KycDocuments()
     ): String {
         val currentSettings = siteSettings.value
         val created = localStore.addBooking(
@@ -279,7 +285,12 @@ class OneClickViewModel(
             email = email,
             fullAddress = address,
             pinCode = pinCode,
-            selectedPlanName = planName
+            selectedPlanName = planName,
+            gpsLocation = gpsLocation,
+            mapsUrl = mapsUrl,
+            latitude = latitude,
+            longitude = longitude,
+            kycDocs = kycDocs
         ).copy(
             duration = extractDurationLabel(planName),
             amount = currentSettings.bookingFee,
@@ -288,7 +299,8 @@ class OneClickViewModel(
             status = "Pending"
         )
         _lastBookingIdPendingPayment.value = created.id
-        _snackbarMessage.value = "Booking saved! Pay ₹${currentSettings.bookingFee.toInt()} via UPI (${currentSettings.upiId}) & submit UTR."
+        val kycNote = if (kycDocs.hasAny) " (${kycDocs.uploadedCount} KYC docs attached)" else ""
+        _snackbarMessage.value = "Booking saved$kycNote! Pay ₹${currentSettings.bookingFee.toInt()} via UPI (${currentSettings.upiId}) & submit UTR."
 
         viewModelScope.launch {
             firestoreBackend.saveBooking(created)

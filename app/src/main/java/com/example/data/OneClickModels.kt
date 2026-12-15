@@ -72,6 +72,28 @@ data class CustomerProfile(
 
 @Keep
 @IgnoreExtraProperties
+data class KycDocuments(
+    val aadhaar: String = "",
+    val pan: String = "",
+    val lightBill: String = "",
+    val voterId: String = ""
+) {
+    val uploadedCount: Int
+        get() = listOf(aadhaar, pan, lightBill, voterId).count { it.isNotBlank() }
+
+    val hasAny: Boolean
+        get() = uploadedCount > 0
+
+    fun toOrderedEntries(): List<Pair<String, String>> = listOf(
+        "Aadhaar Card" to aadhaar,
+        "PAN Card" to pan,
+        "Light Bill" to lightBill,
+        "Voter ID" to voterId
+    ).filter { it.second.isNotBlank() }
+}
+
+@Keep
+@IgnoreExtraProperties
 data class NewConnectionRequest(
     @DocumentId val id: String = "",
     val fullName: String = "",
@@ -87,6 +109,11 @@ data class NewConnectionRequest(
     val bookingType: String = "New Connection",
     val status: String = ConnectionStatus.PENDING.name,
     val customerUid: String = "",
+    val gpsLocation: String = "",
+    val mapsUrl: String = "",
+    val latitude: Double? = null,
+    val longitude: Double? = null,
+    val kycDocs: KycDocuments = KycDocuments(),
     val createdAtMillis: Long = System.currentTimeMillis(),
     @ServerTimestamp val createdAt: Timestamp? = null,
     @ServerTimestamp val updatedAt: Timestamp? = null
