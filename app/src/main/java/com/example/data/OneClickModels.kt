@@ -73,23 +73,49 @@ data class CustomerProfile(
 @Keep
 @IgnoreExtraProperties
 data class KycDocuments(
-    val aadhaar: String = "",
-    val pan: String = "",
-    val lightBill: String = "",
-    val voterId: String = ""
+    val docType: String = "Aadhaar Card",
+    val frontPhoto: String = "",
+    val backPhoto: String = "",
+    @Deprecated("Legacy field") val aadhaar: String = "",
+    @Deprecated("Legacy field") val pan: String = "",
+    @Deprecated("Legacy field") val lightBill: String = "",
+    @Deprecated("Legacy field") val voterId: String = ""
 ) {
+    val resolvedFront: String get() = frontPhoto.ifBlank {
+        when (docType.lowercase()) {
+            "pan card" -> pan
+            "light bill (electricity bill)", "light bill" -> lightBill
+            "voter id" -> voterId
+            else -> aadhaar
+        }
+    }
+
+    val resolvedBack: String get() = backPhoto.ifBlank {
+        when (docType.lowercase()) {
+            "pan card" -> ""
+            "light bill (electricity bill)", "light bill" -> ""
+            else -> ""
+        }
+    }
+
     val uploadedCount: Int
-        get() = listOf(aadhaar, pan, lightBill, voterId).count { it.isNotBlank() }
+        get() = listOf(resolvedFront, resolvedBack).count { it.isNotBlank() }
 
     val hasAny: Boolean
         get() = uploadedCount > 0
 
-    fun toOrderedEntries(): List<Pair<String, String>> = listOf(
-        "Aadhaar Card" to aadhaar,
-        "PAN Card" to pan,
-        "Light Bill" to lightBill,
-        "Voter ID" to voterId
-    ).filter { it.second.isNotBlank() }
+    fun toOrderedEntries(): List<Pair<String, String>> {
+        val list = mutableListOf<Pair<String, String>>()
+        if (resolvedFront.isNotBlank()) list.add("$docType (Front)" to resolvedFront)
+        if (resolvedBack.isNotBlank()) list.add("$docType (Back)" to resolvedBack)
+        if (list.isEmpty()) {
+            if (aadhaar.isNotBlank()) list.add("Aadhaar Card" to aadhaar)
+            if (pan.isNotBlank()) list.add("PAN Card" to pan)
+            if (lightBill.isNotBlank()) list.add("Light Bill" to lightBill)
+            if (voterId.isNotBlank()) list.add("Voter ID" to voterId)
+        }
+        return list
+    }
 }
 
 @Keep

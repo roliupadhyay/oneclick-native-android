@@ -170,6 +170,9 @@ class OneClickLocalStore(context: Context) {
             List(arr.length()) { idx ->
                 val o = arr.getJSONObject(idx)
                 val kycObj = o.optJSONObject("kycDocs")
+                val docType = o.optString("kycDocType", kycObj?.optString("docType", "Aadhaar Card"))
+                val front = o.optString("kycFrontPhoto", kycObj?.optString("frontPhoto", ""))
+                val back = o.optString("kycBackPhoto", kycObj?.optString("backPhoto", ""))
                 NewConnectionRequest(
                     id = o.optString("id"),
                     fullName = o.optString("fullName"),
@@ -183,6 +186,9 @@ class OneClickLocalStore(context: Context) {
                     gpsLocation = o.optString("gpsLocation"),
                     mapsUrl = o.optString("mapsUrl"),
                     kycDocs = KycDocuments(
+                        docType = docType,
+                        frontPhoto = front,
+                        backPhoto = back,
                         aadhaar = kycObj?.optString("aadhaar").orEmpty(),
                         pan = kycObj?.optString("pan").orEmpty(),
                         lightBill = kycObj?.optString("lightBill").orEmpty(),
@@ -212,9 +218,15 @@ class OneClickLocalStore(context: Context) {
                     put("status", r.status)
                     put("gpsLocation", r.gpsLocation)
                     put("mapsUrl", r.mapsUrl)
+                    put("kycDocType", r.kycDocs.docType)
+                    put("kycFrontPhoto", r.kycDocs.resolvedFront)
+                    put("kycBackPhoto", r.kycDocs.resolvedBack)
                     put(
                         "kycDocs",
                         JSONObject().apply {
+                            put("docType", r.kycDocs.docType)
+                            put("frontPhoto", r.kycDocs.resolvedFront)
+                            put("backPhoto", r.kycDocs.resolvedBack)
                             put("aadhaar", r.kycDocs.aadhaar)
                             put("pan", r.kycDocs.pan)
                             put("lightBill", r.kycDocs.lightBill)

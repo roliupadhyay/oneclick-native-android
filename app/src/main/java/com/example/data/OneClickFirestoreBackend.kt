@@ -286,7 +286,13 @@ class OneClickFirestoreBackend(context: Context) {
                 "gpsLocation" to request.gpsLocation,
                 "mapsUrl" to request.mapsUrl,
                 "googleMapsUrl" to request.mapsUrl,
+                "kycDocType" to request.kycDocs.docType,
+                "kycFrontPhoto" to request.kycDocs.resolvedFront,
+                "kycBackPhoto" to request.kycDocs.resolvedBack,
                 "kycDocs" to mapOf(
+                    "docType" to request.kycDocs.docType,
+                    "frontPhoto" to request.kycDocs.resolvedFront,
+                    "backPhoto" to request.kycDocs.resolvedBack,
                     "aadhaar" to request.kycDocs.aadhaar,
                     "pan" to request.kycDocs.pan,
                     "lightBill" to request.kycDocs.lightBill,
@@ -765,20 +771,26 @@ class OneClickFirestoreBackend(context: Context) {
                 ?: if (lat != null && lng != null) String.format(Locale.US, "https://maps.google.com/?q=%.6f,%.6f", lat, lng) else ""
             @Suppress("UNCHECKED_CAST")
             val rawKyc = (doc.get("kycDocs") ?: doc.get("kyc_docs")) as? Map<String, Any?>
+            val docType = doc.getString("kycDocType")
+                ?: doc.getString("kyc_doc_type")
+                ?: (rawKyc?.get("docType") as? String)
+                ?: "Aadhaar Card"
+            val frontPhoto = doc.getString("kycFrontPhoto")
+                ?: doc.getString("kyc_front_photo")
+                ?: (rawKyc?.get("frontPhoto") as? String)
+                ?: ""
+            val backPhoto = doc.getString("kycBackPhoto")
+                ?: doc.getString("kyc_back_photo")
+                ?: (rawKyc?.get("backPhoto") as? String)
+                ?: ""
             val kycDocs = KycDocuments(
-                aadhaar = (rawKyc?.get("aadhaar") as? String)
-                    ?: (rawKyc?.get("aadhaarCard") as? String)
-                    ?: doc.getString("aadhaarPhoto").orEmpty(),
-                pan = (rawKyc?.get("pan") as? String)
-                    ?: (rawKyc?.get("panCard") as? String)
-                    ?: doc.getString("panPhoto").orEmpty(),
-                lightBill = (rawKyc?.get("lightBill") as? String)
-                    ?: (rawKyc?.get("light_bill") as? String)
-                    ?: (rawKyc?.get("electricityBill") as? String)
-                    ?: doc.getString("lightBillPhoto").orEmpty(),
-                voterId = (rawKyc?.get("voterId") as? String)
-                    ?: (rawKyc?.get("voter_id") as? String)
-                    ?: doc.getString("voterIdPhoto").orEmpty()
+                docType = docType,
+                frontPhoto = frontPhoto,
+                backPhoto = backPhoto,
+                aadhaar = (rawKyc?.get("aadhaar") as? String).orEmpty(),
+                pan = (rawKyc?.get("pan") as? String).orEmpty(),
+                lightBill = (rawKyc?.get("lightBill") as? String).orEmpty(),
+                voterId = (rawKyc?.get("voterId") as? String).orEmpty()
             )
             NewConnectionRequest(
                 id = doc.id,

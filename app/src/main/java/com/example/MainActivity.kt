@@ -99,6 +99,7 @@ import com.example.ui.SupportTab
 import com.example.ui.TrackAndAdminTab
 import com.example.ui.launchExternalUrl
 import com.example.ui.launchWhatsApp
+import com.example.util.OneClickApkUpdater
 import com.example.ui.theme.OneClickOrange
 import com.example.ui.theme.OneClickOrangeBright
 import com.example.ui.theme.OneClickTextMuted
@@ -537,7 +538,7 @@ private fun OneClickMainHost(viewModel: OneClickViewModel) {
             updateInfo = update,
             onUpdateNow = {
                 viewModel.dismissUpdateDialog()
-                launchExternalUrl(context, update.downloadUrl) { msg ->
+                OneClickApkUpdater.downloadAndInstallApk(context, update.downloadUrl) { msg ->
                     viewModel.showMessage(msg)
                 }
             },
