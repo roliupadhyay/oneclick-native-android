@@ -8,8 +8,8 @@ import com.google.firebase.FirebaseApp
 import com.google.firebase.Timestamp
 import com.google.firebase.firestore.DocumentSnapshot
 import com.google.firebase.firestore.FieldValue
+import com.google.firebase.firestore.Filter
 import com.google.firebase.firestore.FirebaseFirestore
-import com.google.firebase.firestore.Query
 import com.google.firebase.firestore.SetOptions
 import kotlinx.coroutines.channels.awaitClose
 import kotlinx.coroutines.flow.Flow
@@ -98,7 +98,13 @@ class OneClickFirestoreBackend(context: Context) {
         }
 
         val registration = firestore.collection(COLLECTION_BOOKINGS)
-            .whereEqualTo("mobileNumber", clean)
+            .where(
+                Filter.or(
+                    Filter.equalTo("mobileNumber", clean),
+                    Filter.equalTo("mobile", clean),
+                    Filter.equalTo("phone", clean)
+                )
+            )
             .addSnapshotListener { snapshot, error ->
                 if (error != null || snapshot == null) {
                     if (error != null) Log.w(TAG, "Track bookings query error", error)
@@ -295,6 +301,16 @@ class OneClickFirestoreBackend(context: Context) {
             Log.w(TAG, "Failed saving plan rates to Firestore", e)
             Result.failure(e)
         }
+    }
+
+    suspend fun seedDefaultPlans(): Result<Int> {
+        var count = 0
+        for (pkg in OneClickCatalog.fiberPackages) {
+            val res = upsertPlanRates(pkg)
+            if (res.isFailure) return Result.failure(res.exceptionOrNull() ?: IllegalStateException("Seed failed"))
+            count++
+        }
+        return Result.success(count)
     }
 
     suspend fun publishNotice(alert: PushAlert): Result<String> {

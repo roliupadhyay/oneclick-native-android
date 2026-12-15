@@ -403,6 +403,16 @@ class OneClickViewModel(
         }
     }
 
+    fun seedDefaultPlansToFirestore() {
+        viewModelScope.launch {
+            val res = firestoreBackend.seedDefaultPlans()
+            _snackbarMessage.value = res.fold(
+                onSuccess = { count -> "Seeded all $count built-in Fiber Plans (50–500 Mbps) to Firestore 'plans'!" },
+                onFailure = { "Unable to seed plans to Firestore right now. Check connection & rules." }
+            )
+        }
+    }
+
     fun publishNoticeAndPush(
         titleEn: String,
         bodyEn: String,

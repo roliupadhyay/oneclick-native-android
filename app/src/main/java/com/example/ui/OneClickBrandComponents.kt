@@ -465,7 +465,7 @@ fun UpiPaymentCheckoutCard(
     planTitle: String,
     amount: Double,
     requireCustomerFields: Boolean = true,
-    onSubmitUtr: (customerName: String, mobile: String, utr: String) -> Unit,
+    onSubmitUtr: (customerName: String, mobile: String, email: String, address: String, utr: String) -> Unit,
     onShowMessage: (String) -> Unit,
     buttonLabel: String = "Submit 12-Digit UTR"
 ) {
@@ -473,6 +473,8 @@ fun UpiPaymentCheckoutCard(
     val clipboard = LocalClipboardManager.current
     var customerName by remember { mutableStateOf("") }
     var mobile by remember { mutableStateOf("") }
+    var email by remember { mutableStateOf("") }
+    var address by remember { mutableStateOf("") }
     var utrInput by remember { mutableStateOf("") }
     var errorMsg by remember { mutableStateOf<String?>(null) }
 
@@ -563,7 +565,7 @@ fun UpiPaymentCheckoutCard(
                 OutlinedTextField(
                     value = customerName,
                     onValueChange = { customerName = it },
-                    label = { Text("Customer Name (Optional)") },
+                    label = { Text("Full Name *") },
                     singleLine = true,
                     modifier = Modifier.fillMaxWidth()
                 )
@@ -573,6 +575,23 @@ fun UpiPaymentCheckoutCard(
                     label = { Text("10-Digit Mobile Number *") },
                     singleLine = true,
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Phone),
+                    modifier = Modifier.fillMaxWidth()
+                )
+                OutlinedTextField(
+                    value = email,
+                    onValueChange = { email = it.trim() },
+                    label = { Text("Email ID") },
+                    placeholder = { Text("e.g. name@gmail.com") },
+                    singleLine = true,
+                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Email),
+                    modifier = Modifier.fillMaxWidth()
+                )
+                OutlinedTextField(
+                    value = address,
+                    onValueChange = { address = it },
+                    label = { Text("Full Address") },
+                    placeholder = { Text("Flat/Building, Landmark, Kalyan East 421306") },
+                    singleLine = true,
                     modifier = Modifier.fillMaxWidth()
                 )
             }
@@ -594,13 +613,21 @@ fun UpiPaymentCheckoutCard(
             Button(
                 onClick = {
                     val cleanUtr = utrInput.trim()
-                    if (requireCustomerFields && mobile.length != 10) {
+                    if (requireCustomerFields && customerName.trim().length < 2) {
+                        errorMsg = "Enter your full name."
+                    } else if (requireCustomerFields && mobile.length != 10) {
                         errorMsg = "Enter a valid 10-digit mobile number."
                     } else if (cleanUtr.length != 12) {
                         errorMsg = "Enter the exact 12-digit UTR number from your UPI app."
                     } else {
                         errorMsg = null
-                        onSubmitUtr(customerName.ifBlank { "Customer ($mobile)" }, mobile, cleanUtr)
+                        onSubmitUtr(
+                            customerName.trim().ifBlank { "Customer ($mobile)" },
+                            mobile,
+                            email.trim(),
+                            address.trim().ifBlank { "Kalyan East (421306)" },
+                            cleanUtr
+                        )
                         utrInput = ""
                     }
                 },

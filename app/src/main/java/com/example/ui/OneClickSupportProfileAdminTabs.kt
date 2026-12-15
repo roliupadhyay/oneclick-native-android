@@ -1043,7 +1043,15 @@ fun PayBillDialog(
     checkout: PlanCheckoutRequest,
     fiberPackages: List<FiberPlanPackage> = OneClickCatalog.fiberPackages,
     onDismiss: () -> Unit,
-    onSubmitUtr: (planName: String, amount: Double, customerName: String, mobile: String, utr: String) -> Unit,
+    onSubmitUtr: (
+        planName: String,
+        amount: Double,
+        customerName: String,
+        mobile: String,
+        email: String,
+        address: String,
+        utr: String
+    ) -> Unit,
     onShowMessage: (String) -> Unit
 ) {
     val isIptvCheckout = remember(checkout.planName) { checkout.planName.contains("IPTV", ignoreCase = true) }
@@ -1190,8 +1198,8 @@ fun PayBillDialog(
                     planTitle = activePlanTitle,
                     amount = activeAmount,
                     requireCustomerFields = true,
-                    onSubmitUtr = { name, mob, utr ->
-                        onSubmitUtr(activePlanTitle, activeAmount, name, mob, utr)
+                    onSubmitUtr = { name, mob, email, addr, utr ->
+                        onSubmitUtr(activePlanTitle, activeAmount, name, mob, email, addr, utr)
                     },
                     onShowMessage = onShowMessage,
                     buttonLabel = "Submit UTR & Renew (${OneClickCatalog.formatInr(activeAmount.toInt())})"

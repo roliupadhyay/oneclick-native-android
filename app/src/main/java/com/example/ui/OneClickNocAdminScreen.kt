@@ -81,6 +81,7 @@ fun NocAdminPortalScreen(
     onUpdatePaymentStatus: (String, PaymentStatus) -> Unit,
     onUpdateTicketStatus: (String, TicketStatus) -> Unit,
     onUpdatePlanRates: (speedMbps: Int, m1: Int, m6: Int, m12: Int, m24: Int) -> Unit,
+    onSeedDefaultPlans: () -> Unit = {},
     onPublishNoticeAndPush: (
         titleEn: String,
         bodyEn: String,
@@ -307,14 +308,30 @@ fun NocAdminPortalScreen(
 
             1 -> {
                 item {
-                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        Icon(Icons.Filled.Tune, contentDescription = null, tint = OneClickOrange)
-                        Text(
-                            text = "Edit Fiber Plan Rates (Firestore 'plans')",
-                            style = MaterialTheme.typography.titleMedium,
-                            fontWeight = FontWeight.Bold,
-                            color = OneClickDeepNavy
-                        )
+                    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            Icon(Icons.Filled.Tune, contentDescription = null, tint = OneClickOrange)
+                            Text(
+                                text = "Edit Fiber Plan Rates (Firestore 'plans')",
+                                style = MaterialTheme.typography.titleMedium,
+                                fontWeight = FontWeight.Bold,
+                                color = OneClickDeepNavy
+                            )
+                        }
+                        OutlinedButton(
+                            onClick = onSeedDefaultPlans,
+                            shape = RoundedCornerShape(10.dp),
+                            border = BorderStroke(1.dp, OneClickDeepNavy),
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .testTag("noc_seed_plans_btn")
+                        ) {
+                            Text(
+                                text = "Seed Built-In 50–500 Mbps Catalog to Firestore",
+                                color = OneClickDeepNavy,
+                                fontWeight = FontWeight.Bold
+                            )
+                        }
                     }
                 }
                 items(fiberPackages, key = { it.id }) { pkg ->

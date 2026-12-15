@@ -388,6 +388,7 @@ private fun OneClickMainHost(viewModel: OneClickViewModel) {
                             onUpdatePlanRates = { speed, m1, m6, m12, m24 ->
                                 viewModel.updatePlanRates(speed, m1, m6, m12, m24)
                             },
+                            onSeedDefaultPlans = { viewModel.seedDefaultPlansToFirestore() },
                             onPublishNoticeAndPush = { tEn, bEn, tHi, bHi, tMr, bMr, cat, push ->
                                 viewModel.publishNoticeAndPush(tEn, bEn, tHi, bHi, tMr, bMr, cat, push)
                             },
@@ -527,8 +528,16 @@ private fun OneClickMainHost(viewModel: OneClickViewModel) {
             checkout = checkout,
             fiberPackages = fiberPackages,
             onDismiss = { viewModel.dismissCheckout() },
-            onSubmitUtr = { chosenPlan, chosenAmount, customerName, mobile, utr ->
-                viewModel.submitUtrPayment(customerName, mobile, chosenPlan, chosenAmount, utr)
+            onSubmitUtr = { chosenPlan, chosenAmount, customerName, mobile, email, address, utr ->
+                viewModel.submitUtrPayment(
+                    customerName = customerName,
+                    mobileNumber = mobile,
+                    planName = chosenPlan,
+                    amount = chosenAmount,
+                    utrNumber = utr,
+                    email = email,
+                    address = address
+                )
                 viewModel.dismissCheckout()
             },
             onShowMessage = { msg -> viewModel.showMessage(msg) }
