@@ -464,6 +464,7 @@ fun UpiQrGraphic(
 fun UpiPaymentCheckoutCard(
     planTitle: String,
     amount: Double,
+    upiId: String = OneClickCatalog.OFFICIAL_UPI_ID,
     requireCustomerFields: Boolean = true,
     onSubmitUtr: (customerName: String, mobile: String, email: String, address: String, utr: String) -> Unit,
     onShowMessage: (String) -> Unit,
@@ -512,10 +513,10 @@ fun UpiPaymentCheckoutCard(
                 }
             }
 
-            UpiQrGraphic(seedText = "${OneClickCatalog.OFFICIAL_UPI_ID}:$amount:$planTitle")
+            UpiQrGraphic(seedText = "$upiId:$amount:$planTitle")
 
             Text(
-                text = OneClickCatalog.OFFICIAL_UPI_ID,
+                text = upiId,
                 style = MaterialTheme.typography.titleMedium.copy(fontFamily = MonoFontFamily),
                 fontWeight = FontWeight.Bold,
                 color = OneClickOrange
@@ -527,8 +528,8 @@ fun UpiPaymentCheckoutCard(
             ) {
                 OutlinedButton(
                     onClick = {
-                        clipboard.setText(AnnotatedString(OneClickCatalog.OFFICIAL_UPI_ID))
-                        onShowMessage("UPI ID ${OneClickCatalog.OFFICIAL_UPI_ID} copied!")
+                        clipboard.setText(AnnotatedString(upiId))
+                        onShowMessage("UPI ID $upiId copied!")
                     },
                     shape = RoundedCornerShape(10.dp),
                     modifier = Modifier.weight(1f)
@@ -542,11 +543,11 @@ fun UpiPaymentCheckoutCard(
                     onClick = {
                         launchUpiPayment(
                             context = context,
-                            upiId = OneClickCatalog.OFFICIAL_UPI_ID,
+                            upiId = upiId,
                             amount = amount,
                             note = planTitle,
                             onFallback = {
-                                clipboard.setText(AnnotatedString(OneClickCatalog.OFFICIAL_UPI_ID))
+                                clipboard.setText(AnnotatedString(upiId))
                                 onShowMessage("UPI ID copied! Open PhonePe / GPay and pay ₹${amount.toInt()}.")
                             }
                         )

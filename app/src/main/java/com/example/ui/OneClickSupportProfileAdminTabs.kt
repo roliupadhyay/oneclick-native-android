@@ -1042,6 +1042,7 @@ fun OperatorLoginDialog(
 fun PayBillDialog(
     checkout: PlanCheckoutRequest,
     fiberPackages: List<FiberPlanPackage> = OneClickCatalog.fiberPackages,
+    upiId: String = OneClickCatalog.OFFICIAL_UPI_ID,
     onDismiss: () -> Unit,
     onSubmitUtr: (
         planName: String,
@@ -1197,6 +1198,7 @@ fun PayBillDialog(
                 UpiPaymentCheckoutCard(
                     planTitle = activePlanTitle,
                     amount = activeAmount,
+                    upiId = upiId,
                     requireCustomerFields = true,
                     onSubmitUtr = { name, mob, email, addr, utr ->
                         onSubmitUtr(activePlanTitle, activeAmount, name, mob, email, addr, utr)

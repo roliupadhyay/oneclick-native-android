@@ -67,6 +67,7 @@ import androidx.compose.ui.unit.sp
 import com.example.data.BroadbandPlan
 import com.example.data.FiberPlanPackage
 import com.example.data.OneClickCatalog
+import com.example.data.SiteSettings
 import com.example.data.UiState
 import com.example.ui.theme.MonoFontFamily
 import com.example.ui.theme.OneClickBorderLight
@@ -403,6 +404,7 @@ fun BookConnectionTab(
     preselectedPlan: String,
     pendingBookingId: String?,
     fiberPackages: List<FiberPlanPackage> = OneClickCatalog.fiberPackages,
+    siteSettings: SiteSettings = SiteSettings(),
     onCreateBookingStep1: (name: String, mobile: String, email: String, address: String, pin: String, plan: String) -> Unit,
     onSubmitBookingUtr: (requestId: String, utr: String) -> Unit,
     onResetBookingStep: () -> Unit,
@@ -647,12 +649,13 @@ fun BookConnectionTab(
                             )
                         }
 
-                        Text("Step 2: Scan or Pay ₹300 via UPI", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold, color = OneClickDeepNavy)
+                        val feeInt = siteSettings.bookingFee.toInt()
+                        Text("Step 2: Scan or Pay ₹$feeInt via UPI", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold, color = OneClickDeepNavy)
 
-                        UpiQrGraphic(seedText = "${OneClickCatalog.OFFICIAL_UPI_ID}:300:$pendingBookingId")
+                        UpiQrGraphic(seedText = "${siteSettings.upiId}:$feeInt:$pendingBookingId")
 
                         Text(
-                            text = OneClickCatalog.OFFICIAL_UPI_ID,
+                            text = siteSettings.upiId,
                             style = MaterialTheme.typography.titleLarge.copy(fontFamily = MonoFontFamily),
                             fontWeight = FontWeight.ExtraBold,
                             color = OneClickOrange
@@ -661,8 +664,8 @@ fun BookConnectionTab(
                         Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                             OutlinedButton(
                                 onClick = {
-                                    clipboard.setText(AnnotatedString(OneClickCatalog.OFFICIAL_UPI_ID))
-                                    onShowMessage("UPI ID ${OneClickCatalog.OFFICIAL_UPI_ID} copied!")
+                                    clipboard.setText(AnnotatedString(siteSettings.upiId))
+                                    onShowMessage("UPI ID ${siteSettings.upiId} copied!")
                                 },
                                 shape = RoundedCornerShape(10.dp),
                                 modifier = Modifier.weight(1f)
@@ -675,12 +678,12 @@ fun BookConnectionTab(
                                 onClick = {
                                     launchUpiPayment(
                                         context = context,
-                                        upiId = OneClickCatalog.OFFICIAL_UPI_ID,
-                                        amount = 300.0,
-                                        note = "OneClick ₹300 Booking ($pendingBookingId)",
+                                        upiId = siteSettings.upiId,
+                                        amount = siteSettings.bookingFee,
+                                        note = "OneClick ₹$feeInt Booking ($pendingBookingId)",
                                         onFallback = {
-                                            clipboard.setText(AnnotatedString(OneClickCatalog.OFFICIAL_UPI_ID))
-                                            onShowMessage("UPI ID copied! Pay ₹300 in PhonePe / GPay and submit UTR below.")
+                                            clipboard.setText(AnnotatedString(siteSettings.upiId))
+                                            onShowMessage("UPI ID copied! Pay ₹$feeInt in PhonePe / GPay and submit UTR below.")
                                         }
                                     )
                                 },
@@ -690,7 +693,7 @@ fun BookConnectionTab(
                             ) {
                                 Icon(Icons.AutoMirrored.Filled.OpenInNew, contentDescription = null, modifier = Modifier.size(16.dp))
                                 Spacer(Modifier.width(4.dp))
-                                Text("Pay ₹300 App", fontSize = 12.sp)
+                                Text("Pay ₹$feeInt App", fontSize = 12.sp)
                             }
                         }
 

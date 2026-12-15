@@ -188,3 +188,20 @@ data class AppUpdateInfo(
     val releaseNotes: String,
     val downloadUrl: String
 )
+
+data class SiteSettings(
+    val supportPhone: String = OneClickCatalog.SUPPORT_PHONE,
+    val whatsappNumber: String = OneClickCatalog.SUPPORT_PHONE,
+    val upiId: String = OneClickCatalog.OFFICIAL_UPI_ID,
+    val bookingFee: Double = OneClickCatalog.BOOKING_FEE_AMOUNT,
+    val googleReviewUrl: String = OneClickCatalog.GOOGLE_REVIEW_URL,
+    val defaultPinCode: String = OneClickCatalog.DEFAULT_PIN_CODE,
+    val serviceablePins: Set<String> = OneClickCatalog.serviceablePins,
+    val heroSubtitle: String = "Exclusively for Kalyan East (421306). Confirm your connection with ₹300 (adjustable in plan), renew anytime, and track by mobile.",
+    val promoTrialTitle: String = "1-Month Free Trial",
+    val promoTrialSubtitle: String = "Available on select long-term fiber plans (12M & 24M).",
+    val promoComboTitle: String = "4-in-1 Combo Pack",
+    val promoComboSubtitle: String = "High-Speed Fiber + One IPTV + OTT Apps + Free Wi-Fi Router",
+    val latestAppVersion: String = "",
+    val latestApkUrl: String = ""
+)

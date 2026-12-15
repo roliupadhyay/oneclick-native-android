@@ -40,6 +40,7 @@ class OneClickFirestoreBackend(context: Context) {
         }
     }
 
+    // 1. Real-time snapshot listener for 'plans'
     fun observePlans(): Flow<List<FiberPlanPackage>> = callbackFlow {
         val firestore = db
         if (firestore == null) {
@@ -58,13 +59,13 @@ class OneClickFirestoreBackend(context: Context) {
                     return@addSnapshotListener
                 }
 
-                val merged = mergePlansWithDefaults(snapshot.documents)
-                trySend(merged)
+                trySend(mergePlansWithDefaults(snapshot.documents))
             }
 
         awaitClose { registration.remove() }
     }
 
+    // 2. Real-time snapshot listener for 'bookings'
     fun observeBookings(): Flow<List<NewConnectionRequest>> = callbackFlow {
         val firestore = db
         if (firestore == null) {
@@ -88,8 +89,9 @@ class OneClickFirestoreBackend(context: Context) {
         awaitClose { registration.remove() }
     }
 
+    // Real-time snapshot listener for customer booking tracking by mobile number
     fun observeBookingsByMobile(mobile: String): Flow<List<NewConnectionRequest>> = callbackFlow {
-        val clean = mobile.filter(Char::isDigit)
+        val clean = mobile.filter(Char::isDigit).takeLast(10)
         val firestore = db
         if (firestore == null || clean.length < 10) {
             trySend(emptyList())
@@ -119,6 +121,7 @@ class OneClickFirestoreBackend(context: Context) {
         awaitClose { registration.remove() }
     }
 
+    // 3. Real-time snapshot listener for 'notices' (EN / HI / MR)
     fun observeNotices(): Flow<List<PushAlert>> = callbackFlow {
         val firestore = db
         if (firestore == null) {
@@ -143,6 +146,71 @@ class OneClickFirestoreBackend(context: Context) {
         awaitClose { registration.remove() }
     }
 
+    // 4. Real-time snapshot listener for authenticated customer document in 'customers'
+    fun observeCustomerById(customerDocId: String): Flow<CustomerAccountRecord?> = callbackFlow {
+        val firestore = db
+        if (firestore == null || customerDocId.isBlank()) {
+            trySend(null)
+            close()
+            return@callbackFlow
+        }
+
+        val registration = firestore.collection(COLLECTION_CUSTOMERS)
+            .document(customerDocId)
+            .addSnapshotListener { snapshot, error ->
+                if (error != null) {
+                    Log.w(TAG, "Customer live listener error for $customerDocId", error)
+                    return@addSnapshotListener
+                }
+                if (snapshot != null && snapshot.exists()) {
+                    trySend(parseCustomerDoc(snapshot))
+                }
+            }
+
+        awaitClose { registration.remove() }
+    }
+
+    // Real-time snapshot listener for all 'customers' (used by NOC Command Center count/sync)
+    fun observeCustomersCount(): Flow<Int> = callbackFlow {
+        val firestore = db
+        if (firestore == null) {
+            trySend(0)
+            close()
+            return@callbackFlow
+        }
+
+        val registration = firestore.collection(COLLECTION_CUSTOMERS)
+            .addSnapshotListener { snapshot, error ->
+                if (error != null || snapshot == null) return@addSnapshotListener
+                trySend(snapshot.size())
+            }
+
+        awaitClose { registration.remove() }
+    }
+
+    // 5. Real-time snapshot listener for 'settings' collection
+    fun observeSettings(): Flow<SiteSettings> = callbackFlow {
+        val firestore = db
+        if (firestore == null) {
+            trySend(SiteSettings())
+            close()
+            return@callbackFlow
+        }
+
+        val registration = firestore.collection(COLLECTION_SETTINGS)
+            .addSnapshotListener { snapshot, error ->
+                if (error != null || snapshot == null || snapshot.isEmpty) {
+                    if (error != null) Log.w(TAG, "Settings listener error, using defaults", error)
+                    trySend(SiteSettings())
+                    return@addSnapshotListener
+                }
+                trySend(parseSettingsDocs(snapshot.documents))
+            }
+
+        awaitClose { registration.remove() }
+    }
+
+    // Real-time snapshot listener for 'tickets'
     fun observeTickets(): Flow<List<SupportTicket>> = callbackFlow {
         val firestore = db
         if (firestore == null) {
@@ -180,6 +248,8 @@ class OneClickFirestoreBackend(context: Context) {
         awaitClose { registration.remove() }
     }
 
+    // --- Two-Way Writes matching Website Firestore Schemas ---
+
     suspend fun saveBooking(request: NewConnectionRequest): Result<String> {
         val firestore = db ?: return Result.failure(IllegalStateException("Firestore unavailable"))
         return try {
@@ -188,27 +258,35 @@ class OneClickFirestoreBackend(context: Context) {
             } else {
                 firestore.collection(COLLECTION_BOOKINGS).document()
             }
+            val cleanMobile = request.mobileNumber.filter(Char::isDigit).takeLast(10)
             val payload = hashMapOf<String, Any>(
                 "id" to docRef.id,
                 "plan" to request.selectedPlanName,
+                "planName" to request.selectedPlanName,
                 "selectedPlanName" to request.selectedPlanName,
                 "duration" to request.duration,
                 "amount" to request.amount,
                 "fullName" to request.fullName,
                 "name" to request.fullName,
-                "mobileNumber" to request.mobileNumber,
-                "mobile" to request.mobileNumber,
+                "mobileNumber" to cleanMobile,
+                "mobile" to cleanMobile,
+                "phone" to cleanMobile,
                 "email" to request.email,
                 "fullAddress" to request.fullAddress,
                 "address" to request.fullAddress,
                 "pinCode" to request.pinCode,
+                "pincode" to request.pinCode,
                 "upiId" to request.upiId.ifBlank { OneClickCatalog.OFFICIAL_UPI_ID },
                 "utrNumber" to request.bookingUtr,
                 "bookingUtr" to request.bookingUtr,
+                "utr" to request.bookingUtr,
                 "bookingType" to request.bookingType,
+                "type" to request.bookingType,
                 "status" to "Pending",
                 "createdAtMillis" to request.createdAtMillis,
+                "createdAt" to FieldValue.serverTimestamp(),
                 "timestamp" to FieldValue.serverTimestamp(),
+                "updatedAt" to FieldValue.serverTimestamp(),
                 "source" to "android_app"
             )
             docRef.set(payload, SetOptions.merge()).await()
@@ -219,13 +297,15 @@ class OneClickFirestoreBackend(context: Context) {
         }
     }
 
-    suspend fun attachBookingUtr(bookingId: String, utrNumber: String): Result<Unit> {
+    suspend fun attachBookingUtr(bookingId: String, utrNumber: String, upiId: String = OneClickCatalog.OFFICIAL_UPI_ID): Result<Unit> {
         val firestore = db ?: return Result.failure(IllegalStateException("Firestore unavailable"))
         return try {
+            val cleanUtr = utrNumber.trim()
             val update = mapOf(
-                "utrNumber" to utrNumber.trim(),
-                "bookingUtr" to utrNumber.trim(),
-                "upiId" to OneClickCatalog.OFFICIAL_UPI_ID,
+                "utrNumber" to cleanUtr,
+                "bookingUtr" to cleanUtr,
+                "utr" to cleanUtr,
+                "upiId" to upiId.ifBlank { OneClickCatalog.OFFICIAL_UPI_ID },
                 "updatedAt" to FieldValue.serverTimestamp()
             )
             firestore.collection(COLLECTION_BOOKINGS).document(bookingId)
@@ -282,14 +362,21 @@ class OneClickFirestoreBackend(context: Context) {
             val payload = mapOf(
                 "id" to pkg.id,
                 "speedMbps" to pkg.speedMbps,
+                "speed" to pkg.speedMbps,
                 "title" to pkg.title,
+                "name" to pkg.title,
                 "tagline" to pkg.tagline,
                 "accentHex" to pkg.accentHex,
                 "popular" to pkg.popular,
+                "monthlyPrice" to m1,
                 "price1M" to m1,
+                "price_1m" to m1,
                 "price6M" to m6,
+                "price_6m" to m6,
                 "price12M" to m12,
+                "price_12m" to m12,
                 "price24M" to m24,
+                "price_24m" to m24,
                 "rates" to ratesPayload,
                 "updatedAt" to FieldValue.serverTimestamp()
             )
@@ -320,21 +407,57 @@ class OneClickFirestoreBackend(context: Context) {
             val payload = mapOf(
                 "id" to docRef.id,
                 "title" to alert.title,
+                "title_en" to alert.title,
                 "body" to alert.body,
+                "body_en" to alert.body,
                 "message" to alert.body,
                 "titleHi" to alert.titleHi,
+                "title_hi" to alert.titleHi,
                 "bodyHi" to alert.bodyHi,
+                "body_hi" to alert.bodyHi,
+                "message_hi" to alert.bodyHi,
                 "titleMr" to alert.titleMr,
+                "title_mr" to alert.titleMr,
                 "bodyMr" to alert.bodyMr,
+                "body_mr" to alert.bodyMr,
+                "message_mr" to alert.bodyMr,
                 "category" to alert.category,
+                "type" to alert.category,
                 "active" to true,
+                "isActive" to true,
                 "createdAtMillis" to alert.createdAtMillis,
+                "createdAt" to FieldValue.serverTimestamp(),
                 "timestamp" to FieldValue.serverTimestamp()
             )
             docRef.set(payload, SetOptions.merge()).await()
             Result.success(docRef.id)
         } catch (e: Exception) {
             Log.w(TAG, "Failed publishing notice to Firestore", e)
+            Result.failure(e)
+        }
+    }
+
+    suspend fun updateSiteSettings(settings: SiteSettings): Result<Unit> {
+        val firestore = db ?: return Result.failure(IllegalStateException("Firestore unavailable"))
+        return try {
+            val payload = mapOf(
+                "supportPhone" to settings.supportPhone.trim(),
+                "phone" to settings.supportPhone.trim(),
+                "whatsappNumber" to settings.whatsappNumber.trim(),
+                "whatsapp" to settings.whatsappNumber.trim(),
+                "upiId" to settings.upiId.trim(),
+                "bookingFee" to settings.bookingFee,
+                "googleReviewUrl" to settings.googleReviewUrl.trim(),
+                "defaultPinCode" to settings.defaultPinCode.trim(),
+                "serviceablePins" to settings.serviceablePins.toList(),
+                "updatedAt" to FieldValue.serverTimestamp()
+            )
+            firestore.collection(COLLECTION_SETTINGS).document("general")
+                .set(payload, SetOptions.merge())
+                .await()
+            Result.success(Unit)
+        } catch (e: Exception) {
+            Log.w(TAG, "Failed saving site settings to Firestore", e)
             Result.failure(e)
         }
     }
@@ -352,10 +475,12 @@ class OneClickFirestoreBackend(context: Context) {
                 return Result.success(parseCustomerDoc(directDoc))
             }
 
-            // 2. Query by customerId
-            val byCustomerId = col.whereEqualTo("customerId", clean).limit(1).get().await()
-            if (!byCustomerId.isEmpty) {
-                return Result.success(parseCustomerDoc(byCustomerId.documents.first()))
+            // 2. Query by customerId / username
+            for (field in listOf("customerId", "customer_id", "username")) {
+                val snap = col.whereEqualTo(field, clean).limit(1).get().await()
+                if (!snap.isEmpty) {
+                    return Result.success(parseCustomerDoc(snap.documents.first()))
+                }
             }
 
             // 3. Query by mobileNumber / mobile / phone
@@ -369,12 +494,18 @@ class OneClickFirestoreBackend(context: Context) {
                 }
             }
 
-            // 4. Fallback: check bookings collection for approved/pending customer by mobile
+            // 4. Fallback: check bookings collection for subscriber by mobile
             if (digits.length >= 10) {
                 val tenDigits = digits.takeLast(10)
                 val bookingSnap = firestore.collection(COLLECTION_BOOKINGS)
-                    .whereEqualTo("mobileNumber", tenDigits)
-                    .limit(5)
+                    .where(
+                        Filter.or(
+                            Filter.equalTo("mobileNumber", tenDigits),
+                            Filter.equalTo("mobile", tenDigits),
+                            Filter.equalTo("phone", tenDigits)
+                        )
+                    )
+                    .limit(10)
                     .get()
                     .await()
                 if (!bookingSnap.isEmpty) {
@@ -382,7 +513,7 @@ class OneClickFirestoreBackend(context: Context) {
                         .sortedByDescending { it.createdAtMillis }
                     val latest = docs.firstOrNull()
                     if (latest != null && latest.email.isNotBlank()) {
-                        val bills = docs.mapIndexed { idx, b ->
+                        val bills = docs.map { b ->
                             CustomerBillRecord(
                                 invoiceNumber = "OC-${b.id.takeLast(6).uppercase()}",
                                 planName = b.selectedPlanName,
@@ -394,7 +525,7 @@ class OneClickFirestoreBackend(context: Context) {
                         }
                         return Result.success(
                             CustomerAccountRecord(
-                                id = latest.id,
+                                id = "",
                                 customerId = "OC-${tenDigits.takeLast(4)}",
                                 fullName = latest.fullName,
                                 mobileNumber = latest.mobileNumber,
@@ -426,14 +557,19 @@ class OneClickFirestoreBackend(context: Context) {
             } else {
                 firestore.collection(COLLECTION_TICKETS).document()
             }
+            val cleanMobile = ticket.mobileNumber.filter(Char::isDigit).takeLast(10)
             val payload = mapOf(
                 "id" to docRef.id,
                 "customerName" to ticket.customerName,
-                "mobileNumber" to ticket.mobileNumber,
+                "name" to ticket.customerName,
+                "mobileNumber" to cleanMobile,
+                "mobile" to cleanMobile,
+                "phone" to cleanMobile,
                 "issueType" to ticket.issueType,
                 "description" to ticket.description,
                 "status" to ticket.status,
                 "createdAtMillis" to ticket.createdAtMillis,
+                "createdAt" to FieldValue.serverTimestamp(),
                 "timestamp" to FieldValue.serverTimestamp()
             )
             docRef.set(payload, SetOptions.merge()).await()
@@ -480,6 +616,8 @@ class OneClickFirestoreBackend(context: Context) {
         }
     }
 
+    // --- Resilient Multi-Schema Document Parsers ---
+
     private fun mergePlansWithDefaults(docs: List<DocumentSnapshot>): List<FiberPlanPackage> {
         val bySpeed = OneClickCatalog.fiberPackages.associateBy { it.speedMbps }.toMutableMap()
 
@@ -487,29 +625,27 @@ class OneClickFirestoreBackend(context: Context) {
             try {
                 val speed = (doc.getLong("speedMbps")
                     ?: doc.getLong("speed")
+                    ?: (doc.get("speedMbps") as? Number)?.toLong()
                     ?: doc.id.filter(Char::isDigit).toLongOrNull())?.toInt()
                     ?: return@forEach
 
                 val base = bySpeed[speed] ?: return@forEach
-                val m1 = doc.getLong("price1M")?.toInt()
-                    ?: doc.getLong("monthlyPrice")?.toInt()
-                    ?: doc.getLong("price_1m")?.toInt()
-                val m6 = doc.getLong("price6M")?.toInt()
-                    ?: doc.getLong("price_6m")?.toInt()
-                val m12 = doc.getLong("price12M")?.toInt()
-                    ?: doc.getLong("price_12m")?.toInt()
-                val m24 = doc.getLong("price24M")?.toInt()
-                    ?: doc.getLong("price_24m")?.toInt()
+                val m1 = readIntField(doc, "price1M", "price_1m", "monthlyPrice", "monthly", "m1", "price30")
+                val m6 = readIntField(doc, "price6M", "price_6m", "halfYearlyPrice", "m6", "price180")
+                val m12 = readIntField(doc, "price12M", "price_12m", "yearlyPrice", "annualPrice", "m12", "price365")
+                val m24 = readIntField(doc, "price24M", "price_24m", "twoYearPrice", "m24", "price730")
 
                 val parsedRates = if (m1 != null && m6 != null && m12 != null && m24 != null) {
                     OneClickCatalog.buildTierRates(m1, m6, m12, m24)
                 } else {
                     @Suppress("UNCHECKED_CAST")
-                    val rawRates = doc.get("rates") as? List<Map<String, Any?>>
+                    val rawRates = (doc.get("rates") ?: doc.get("durations")) as? List<Map<String, Any?>>
                     if (!rawRates.isNullOrEmpty() && rawRates.size >= 4) {
                         val mapped = rawRates.mapNotNull { entry ->
                             val days = (entry["days"] as? Number)?.toInt() ?: return@mapNotNull null
-                            val totalPrice = (entry["totalPrice"] as? Number)?.toInt() ?: return@mapNotNull null
+                            val totalPrice = (entry["totalPrice"] as? Number)?.toInt()
+                                ?: (entry["price"] as? Number)?.toInt()
+                                ?: return@mapNotNull null
                             val shortLabel = (entry["shortCycleLabel"] as? String).orEmpty().ifBlank { "${days / 30}M" }
                             val cycleLabel = (entry["cycleLabel"] as? String).orEmpty().ifBlank { "$days Days" }
                             val perMo = (entry["perMonthNote"] as? String).orEmpty()
@@ -523,7 +659,9 @@ class OneClickFirestoreBackend(context: Context) {
                 }
 
                 bySpeed[speed] = base.copy(
-                    title = doc.getString("title")?.takeIf { it.isNotBlank() } ?: base.title,
+                    title = doc.getString("title")?.takeIf { it.isNotBlank() }
+                        ?: doc.getString("name")?.takeIf { it.isNotBlank() }
+                        ?: base.title,
                     tagline = doc.getString("tagline")?.takeIf { it.isNotBlank() } ?: base.tagline,
                     rates = parsedRates
                 )
@@ -535,11 +673,75 @@ class OneClickFirestoreBackend(context: Context) {
         return bySpeed.values.sortedBy { it.speedMbps }
     }
 
+    private fun parseSettingsDocs(docs: List<DocumentSnapshot>): SiteSettings {
+        var result = SiteSettings()
+        // Merge in deterministic order so 'general' or 'config' takes priority
+        val ordered = docs.sortedBy { doc ->
+            when (doc.id.lowercase(Locale.ENGLISH)) {
+                "general", "config", "site", "app" -> 1
+                else -> 0
+            }
+        }
+        ordered.forEach { doc ->
+            try {
+                val supportPhone = doc.getString("supportPhone")
+                    ?: doc.getString("phone")
+                    ?: doc.getString("support_phone")
+                val whatsapp = doc.getString("whatsappNumber")
+                    ?: doc.getString("whatsapp")
+                    ?: supportPhone
+                val upi = doc.getString("upiId")
+                    ?: doc.getString("upi_id")
+                    ?: doc.getString("upi")
+                val fee = (doc.get("bookingFee") as? Number)?.toDouble()
+                    ?: (doc.get("booking_fee") as? Number)?.toDouble()
+                val reviewUrl = doc.getString("googleReviewUrl")
+                    ?: doc.getString("google_review_url")
+                val defaultPin = doc.getString("defaultPinCode")
+                    ?: doc.getString("default_pin")
+                @Suppress("UNCHECKED_CAST")
+                val pinsRaw = (doc.get("serviceablePins") ?: doc.get("serviceable_pins")) as? List<Any?>
+                val parsedPins = pinsRaw?.mapNotNull { it?.toString()?.filter(Char::isDigit)?.takeIf { p -> p.length == 6 } }?.toSet()
+                val heroSub = doc.getString("heroSubtitle") ?: doc.getString("hero_subtitle")
+                val trialTitle = doc.getString("promoTrialTitle")
+                val trialSub = doc.getString("promoTrialSubtitle")
+                val comboTitle = doc.getString("promoComboTitle")
+                val comboSub = doc.getString("promoComboSubtitle")
+                val latestVer = doc.getString("latestAppVersion")
+                    ?: doc.getString("latest_app_version")
+                    ?: doc.getString("androidVersion")
+                val latestUrl = doc.getString("latestApkUrl")
+                    ?: doc.getString("latest_apk_url")
+                    ?: doc.getString("apkDownloadUrl")
+
+                result = result.copy(
+                    supportPhone = supportPhone?.takeIf { it.isNotBlank() } ?: result.supportPhone,
+                    whatsappNumber = whatsapp?.takeIf { it.isNotBlank() } ?: result.whatsappNumber,
+                    upiId = upi?.takeIf { it.isNotBlank() } ?: result.upiId,
+                    bookingFee = fee?.takeIf { it > 0.0 } ?: result.bookingFee,
+                    googleReviewUrl = reviewUrl?.takeIf { it.isNotBlank() } ?: result.googleReviewUrl,
+                    defaultPinCode = defaultPin?.takeIf { it.length == 6 } ?: result.defaultPinCode,
+                    serviceablePins = parsedPins?.takeIf { it.isNotEmpty() } ?: result.serviceablePins,
+                    heroSubtitle = heroSub?.takeIf { it.isNotBlank() } ?: result.heroSubtitle,
+                    promoTrialTitle = trialTitle?.takeIf { it.isNotBlank() } ?: result.promoTrialTitle,
+                    promoTrialSubtitle = trialSub?.takeIf { it.isNotBlank() } ?: result.promoTrialSubtitle,
+                    promoComboTitle = comboTitle?.takeIf { it.isNotBlank() } ?: result.promoComboTitle,
+                    promoComboSubtitle = comboSub?.takeIf { it.isNotBlank() } ?: result.promoComboSubtitle,
+                    latestAppVersion = latestVer?.takeIf { it.isNotBlank() } ?: result.latestAppVersion,
+                    latestApkUrl = latestUrl?.takeIf { it.isNotBlank() } ?: result.latestApkUrl
+                )
+            } catch (e: Exception) {
+                Log.w(TAG, "Skipping malformed settings doc ${doc.id}", e)
+            }
+        }
+        return result
+    }
+
     private fun parseBookingDoc(doc: DocumentSnapshot): NewConnectionRequest? {
         return try {
             val fullName = doc.getString("fullName") ?: doc.getString("name").orEmpty()
             val mobile = doc.getString("mobileNumber") ?: doc.getString("mobile") ?: doc.getString("phone").orEmpty()
-            val plan = doc.getString("selectedPlanName") ?: doc.getString("plan").orEmpty()
+            val plan = doc.getString("selectedPlanName") ?: doc.getString("planName") ?: doc.getString("plan").orEmpty()
             val amount = (doc.get("amount") as? Number)?.toDouble() ?: OneClickCatalog.BOOKING_FEE_AMOUNT
             NewConnectionRequest(
                 id = doc.id,
@@ -564,20 +766,27 @@ class OneClickFirestoreBackend(context: Context) {
 
     private fun parseNoticeDoc(doc: DocumentSnapshot): PushAlert? {
         return try {
-            val active = doc.getBoolean("active") ?: true
+            val active = doc.getBoolean("active") ?: doc.getBoolean("isActive") ?: true
             if (!active) return null
-            val title = doc.getString("title") ?: doc.getString("title_en") ?: return null
-            val body = doc.getString("body") ?: doc.getString("message") ?: doc.getString("body_en").orEmpty()
+            val title = doc.getString("title")
+                ?: doc.getString("title_en")
+                ?: doc.getString("en")
+                ?: return null
+            val body = doc.getString("body")
+                ?: doc.getString("message")
+                ?: doc.getString("text")
+                ?: doc.getString("body_en")
+                .orEmpty()
             val millis = extractMillis(doc)
             PushAlert(
                 id = doc.id,
                 title = title,
                 body = body,
-                titleHi = doc.getString("titleHi") ?: doc.getString("title_hi").orEmpty(),
+                titleHi = doc.getString("titleHi") ?: doc.getString("title_hi") ?: doc.getString("hi").orEmpty(),
                 bodyHi = doc.getString("bodyHi") ?: doc.getString("body_hi") ?: doc.getString("message_hi").orEmpty(),
-                titleMr = doc.getString("titleMr") ?: doc.getString("title_mr").orEmpty(),
+                titleMr = doc.getString("titleMr") ?: doc.getString("title_mr") ?: doc.getString("mr").orEmpty(),
                 bodyMr = doc.getString("bodyMr") ?: doc.getString("body_mr") ?: doc.getString("message_mr").orEmpty(),
-                category = doc.getString("category") ?: "Notice",
+                category = doc.getString("category") ?: doc.getString("type") ?: "Notice",
                 timestampLabel = formatMillisDate(millis),
                 createdAtMillis = millis
             )
@@ -588,15 +797,15 @@ class OneClickFirestoreBackend(context: Context) {
 
     private fun parseCustomerDoc(doc: DocumentSnapshot): CustomerAccountRecord {
         @Suppress("UNCHECKED_CAST")
-        val rawBills = doc.get("bills") as? List<Map<String, Any?>>
+        val rawBills = (doc.get("bills") ?: doc.get("invoices")) as? List<Map<String, Any?>>
         val bills = rawBills.orEmpty().mapIndexed { idx, b ->
             CustomerBillRecord(
-                invoiceNumber = (b["invoiceNumber"] as? String) ?: "OC-${doc.id.takeLast(4).uppercase()}-${idx + 1}",
-                planName = (b["planName"] as? String) ?: (doc.getString("activePlan") ?: "Fiber Plan"),
+                invoiceNumber = (b["invoiceNumber"] as? String) ?: (b["id"] as? String) ?: "OC-${doc.id.takeLast(4).uppercase()}-${idx + 1}",
+                planName = (b["planName"] as? String) ?: (b["plan"] as? String) ?: (doc.getString("activePlan") ?: "Fiber Plan"),
                 amount = (b["amount"] as? Number)?.toDouble() ?: 650.0,
                 billingDate = (b["billingDate"] as? String) ?: (b["date"] as? String) ?: "Recent",
                 status = (b["status"] as? String) ?: "PAID",
-                utrNumber = (b["utrNumber"] as? String).orEmpty()
+                utrNumber = (b["utrNumber"] as? String) ?: (b["utr"] as? String).orEmpty()
             )
         }
         val activePlan = doc.getString("activePlan")
@@ -605,17 +814,25 @@ class OneClickFirestoreBackend(context: Context) {
             ?: "100 Mbps Fiber"
         return CustomerAccountRecord(
             id = doc.id,
-            customerId = doc.getString("customerId") ?: doc.id,
+            customerId = doc.getString("customerId") ?: doc.getString("customer_id") ?: doc.id,
             fullName = doc.getString("fullName") ?: doc.getString("name") ?: "OneClick Subscriber",
             mobileNumber = doc.getString("mobileNumber") ?: doc.getString("mobile") ?: doc.getString("phone").orEmpty(),
             email = doc.getString("email").orEmpty(),
             address = doc.getString("address") ?: doc.getString("fullAddress") ?: "Kalyan East (421306)",
             activePlan = activePlan,
-            speedMbps = (doc.getLong("speedMbps") ?: extractSpeed(activePlan).toLong()).toInt(),
-            expiryDate = doc.getString("expiryDate") ?: doc.getString("expiry") ?: OneClickCatalog.calculateExpiryDate(30),
+            speedMbps = (doc.getLong("speedMbps") ?: doc.getLong("speed") ?: extractSpeed(activePlan).toLong()).toInt(),
+            expiryDate = doc.getString("expiryDate") ?: doc.getString("expiry") ?: doc.getString("expiry_date") ?: OneClickCatalog.calculateExpiryDate(30),
             status = doc.getString("status") ?: "Active",
             bills = bills
         )
+    }
+
+    private fun readIntField(doc: DocumentSnapshot, vararg keys: String): Int? {
+        for (key in keys) {
+            val num = doc.get(key) as? Number
+            if (num != null && num.toInt() > 0) return num.toInt()
+        }
+        return null
     }
 
     private fun extractMillis(doc: DocumentSnapshot): Long {
@@ -650,6 +867,7 @@ class OneClickFirestoreBackend(context: Context) {
         const val COLLECTION_BOOKINGS = "bookings"
         const val COLLECTION_NOTICES = "notices"
         const val COLLECTION_CUSTOMERS = "customers"
+        const val COLLECTION_SETTINGS = "settings"
         const val COLLECTION_DEVICE_TOKENS = "device_tokens"
         const val COLLECTION_TICKETS = "tickets"
     }

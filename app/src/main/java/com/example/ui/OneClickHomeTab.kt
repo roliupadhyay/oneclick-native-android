@@ -79,6 +79,7 @@ import com.example.data.ConnectionStatus
 import com.example.data.FiberPlanPackage
 import com.example.data.NewConnectionRequest
 import com.example.data.OneClickCatalog
+import com.example.data.SiteSettings
 import com.example.data.UiState
 import com.example.ui.theme.MonoFontFamily
 import com.example.ui.theme.OneClickBorderLight
@@ -98,6 +99,7 @@ import com.example.ui.theme.OneClickWhite
 fun HomeTab(
     pinCheckCode: String,
     fiberPackages: List<FiberPlanPackage> = OneClickCatalog.fiberPackages,
+    siteSettings: SiteSettings = SiteSettings(),
     requestsState: UiState<List<NewConnectionRequest>>,
     onPinChange: (String) -> Unit,
     onBookConnectionClick: (String?) -> Unit,
@@ -152,7 +154,7 @@ fun HomeTab(
                     )
 
                     Text(
-                        text = "Exclusively for Kalyan East (421306). Confirm your connection with ₹300 (adjustable in plan), renew anytime, and track by mobile.",
+                        text = siteSettings.heroSubtitle,
                         style = MaterialTheme.typography.bodyMedium,
                         color = Color(0xFFCBD5E1)
                     )
@@ -175,7 +177,7 @@ fun HomeTab(
                                     onPinChange(it)
                                     val digits = it.filter(Char::isDigit).take(6)
                                     if (digits.length == 6) {
-                                        if (digits in OneClickCatalog.serviceablePins) {
+                                        if (digits in siteSettings.serviceablePins) {
                                             pinAvailable = true
                                             pinCheckedMsg = "Serviceable! Fiber + One IPTV ready in $digits"
                                         } else {
@@ -208,8 +210,8 @@ fun HomeTab(
                                 onClick = {
                                     if (pinCheckCode.length < 6) {
                                         pinAvailable = false
-                                        pinCheckedMsg = "Please enter a valid 6-digit PIN (e.g. 421306)"
-                                    } else if (pinCheckCode in OneClickCatalog.serviceablePins) {
+                                        pinCheckedMsg = "Please enter a valid 6-digit PIN (e.g. ${siteSettings.defaultPinCode})"
+                                    } else if (pinCheckCode in siteSettings.serviceablePins) {
                                         pinAvailable = true
                                         pinCheckedMsg = "Serviceable! Same-day Fiber + One IPTV in $pinCheckCode"
                                     } else {
@@ -648,7 +650,7 @@ fun HomeTab(
                 verticalArrangement = Arrangement.spacedBy(12.dp)
             ) {
                 Card(
-                    onClick = { launchExternalUrl(context, OneClickCatalog.GOOGLE_REVIEW_URL, onShowMessage) },
+                    onClick = { launchExternalUrl(context, siteSettings.googleReviewUrl, onShowMessage) },
                     shape = RoundedCornerShape(18.dp),
                     colors = CardDefaults.cardColors(containerColor = OneClickWhite),
                     border = BorderStroke(1.dp, OneClickBorderLight),
@@ -683,7 +685,7 @@ fun HomeTab(
                             )
                         }
                         Button(
-                            onClick = { launchExternalUrl(context, OneClickCatalog.GOOGLE_REVIEW_URL, onShowMessage) },
+                            onClick = { launchExternalUrl(context, siteSettings.googleReviewUrl, onShowMessage) },
                             shape = RoundedCornerShape(10.dp),
                             colors = ButtonDefaults.buttonColors(containerColor = OneClickGreen)
                         ) {
@@ -705,7 +707,7 @@ fun HomeTab(
                     ) {
                         Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
                             Text(
-                                text = "24x7 Kalyan East Support: ${OneClickCatalog.SUPPORT_PHONE}",
+                                text = "24x7 Kalyan East Support: ${siteSettings.supportPhone}",
                                 style = MaterialTheme.typography.titleSmall,
                                 fontWeight = FontWeight.Bold,
                                 color = Color.White
@@ -721,22 +723,22 @@ fun HomeTab(
                             horizontalArrangement = Arrangement.spacedBy(10.dp)
                         ) {
                             Button(
-                                onClick = { launchDialer(context, OneClickCatalog.SUPPORT_PHONE, onShowMessage) },
+                                onClick = { launchDialer(context, siteSettings.supportPhone, onShowMessage) },
                                 shape = RoundedCornerShape(10.dp),
                                 colors = ButtonDefaults.buttonColors(containerColor = OneClickOrange),
                                 modifier = Modifier.weight(1f)
                             ) {
-                                Icon(Icons.Filled.Call, contentDescription = "Call 7208749934", modifier = Modifier.size(16.dp))
+                                Icon(Icons.Filled.Call, contentDescription = "Call ${siteSettings.supportPhone}", modifier = Modifier.size(16.dp))
                                 Spacer(Modifier.width(6.dp))
                                 Text("Call Now", fontWeight = FontWeight.Bold, color = Color.White)
                             }
                             Button(
-                                onClick = { launchWhatsApp(context, OneClickCatalog.SUPPORT_PHONE, onShowMessage) },
+                                onClick = { launchWhatsApp(context, siteSettings.whatsappNumber, onShowMessage) },
                                 shape = RoundedCornerShape(10.dp),
                                 colors = ButtonDefaults.buttonColors(containerColor = OneClickWhatsAppGreen),
                                 modifier = Modifier.weight(1f)
                             ) {
-                                Icon(Icons.Filled.Chat, contentDescription = "WhatsApp 7208749934", modifier = Modifier.size(16.dp))
+                                Icon(Icons.Filled.Chat, contentDescription = "WhatsApp ${siteSettings.whatsappNumber}", modifier = Modifier.size(16.dp))
                                 Spacer(Modifier.width(6.dp))
                                 Text("WhatsApp", fontWeight = FontWeight.Bold, color = Color.White)
                             }

@@ -56,6 +56,7 @@ import com.example.data.ConnectionStatus
 import com.example.data.FiberPlanPackage
 import com.example.data.NewConnectionRequest
 import com.example.data.PaymentStatus
+import com.example.data.SiteSettings
 import com.example.data.SupportTicket
 import com.example.data.TicketStatus
 import com.example.data.UiState
@@ -74,6 +75,8 @@ import com.example.ui.theme.OneClickWhite
 @Composable
 fun NocAdminPortalScreen(
     fiberPackages: List<FiberPlanPackage>,
+    siteSettings: SiteSettings = SiteSettings(),
+    customersCount: Int = 0,
     requestsState: UiState<List<NewConnectionRequest>>,
     paymentsState: UiState<List<UtrPaymentSubmission>>,
     ticketsState: UiState<List<SupportTicket>>,
@@ -82,6 +85,7 @@ fun NocAdminPortalScreen(
     onUpdateTicketStatus: (String, TicketStatus) -> Unit,
     onUpdatePlanRates: (speedMbps: Int, m1: Int, m6: Int, m12: Int, m24: Int) -> Unit,
     onSeedDefaultPlans: () -> Unit = {},
+    onSaveSiteSettings: (phone: String, whatsapp: String, upiId: String, bookingFee: Double) -> Unit = { _, _, _, _ -> },
     onPublishNoticeAndPush: (
         titleEn: String,
         bodyEn: String,
@@ -149,7 +153,7 @@ fun NocAdminPortalScreen(
         item {
             Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 NocMetricCard("Bookings", requests.size.toString(), OneClickOrange, Modifier.weight(1f))
-                NocMetricCard("Plans", fiberPackages.size.toString(), OneClickDeepNavy, Modifier.weight(1f))
+                NocMetricCard("Customers", customersCount.toString(), OneClickDeepNavy, Modifier.weight(1f))
                 NocMetricCard("Tickets", tickets.size.toString(), OneClickGreen, Modifier.weight(1f))
             }
         }
@@ -446,6 +450,80 @@ fun NocAdminPortalScreen(
                                 Icon(Icons.Filled.NotificationsActive, contentDescription = null, modifier = Modifier.size(18.dp))
                                 Spacer(Modifier.width(8.dp))
                                 Text("Publish Notice & Send Push", fontWeight = FontWeight.Bold)
+                            }
+                        }
+                    }
+                }
+
+                item {
+                    var editPhone by remember(siteSettings) { mutableStateOf(siteSettings.supportPhone) }
+                    var editWhatsapp by remember(siteSettings) { mutableStateOf(siteSettings.whatsappNumber) }
+                    var editUpi by remember(siteSettings) { mutableStateOf(siteSettings.upiId) }
+                    var editFee by remember(siteSettings) { mutableStateOf(siteSettings.bookingFee.toInt().toString()) }
+
+                    Card(
+                        shape = RoundedCornerShape(18.dp),
+                        colors = CardDefaults.cardColors(containerColor = OneClickWhite),
+                        border = BorderStroke(1.dp, OneClickBorderLight),
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                            Text(
+                                text = "Live Website & App Settings (Firestore 'settings')",
+                                fontWeight = FontWeight.Bold,
+                                color = OneClickDeepNavy
+                            )
+                            Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                OutlinedTextField(
+                                    value = editPhone,
+                                    onValueChange = { editPhone = it.filter(Char::isDigit).take(10) },
+                                    label = { Text("Support Phone") },
+                                    singleLine = true,
+                                    modifier = Modifier.weight(1f)
+                                )
+                                OutlinedTextField(
+                                    value = editWhatsapp,
+                                    onValueChange = { editWhatsapp = it.filter(Char::isDigit).take(10) },
+                                    label = { Text("WhatsApp") },
+                                    singleLine = true,
+                                    modifier = Modifier.weight(1f)
+                                )
+                            }
+                            Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                OutlinedTextField(
+                                    value = editUpi,
+                                    onValueChange = { editUpi = it.trim() },
+                                    label = { Text("Official UPI ID") },
+                                    singleLine = true,
+                                    modifier = Modifier.weight(1.4f)
+                                )
+                                OutlinedTextField(
+                                    value = editFee,
+                                    onValueChange = { editFee = it.filter(Char::isDigit).take(5) },
+                                    label = { Text("Booking ₹") },
+                                    singleLine = true,
+                                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                                    modifier = Modifier.weight(0.8f)
+                                )
+                            }
+                            Button(
+                                onClick = {
+                                    onSaveSiteSettings(
+                                        editPhone,
+                                        editWhatsapp,
+                                        editUpi,
+                                        editFee.toDoubleOrNull() ?: siteSettings.bookingFee
+                                    )
+                                },
+                                shape = RoundedCornerShape(10.dp),
+                                colors = ButtonDefaults.buttonColors(containerColor = OneClickDeepNavy),
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .testTag("noc_save_settings_btn")
+                            ) {
+                                Icon(Icons.Filled.Save, contentDescription = null, modifier = Modifier.size(16.dp))
+                                Spacer(Modifier.width(6.dp))
+                                Text("Sync Settings to Firestore & Website", fontWeight = FontWeight.Bold)
                             }
                         }
                     }

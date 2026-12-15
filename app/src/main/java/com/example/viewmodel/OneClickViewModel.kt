@@ -14,12 +14,14 @@ import com.example.data.OneClickFirestoreBackend
 import com.example.data.OneClickLocalStore
 import com.example.data.PaymentStatus
 import com.example.data.PushAlert
+import com.example.data.SiteSettings
 import com.example.data.SupportTicket
 import com.example.data.TicketStatus
 import com.example.data.UiState
 import com.example.data.UtrPaymentSubmission
 import com.example.network.OneClickBackendClient
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
@@ -94,8 +96,16 @@ class OneClickViewModel(
     private val _customerPortalState = MutableStateFlow(CustomerPortalUiState())
     val customerPortalState: StateFlow<CustomerPortalUiState> = _customerPortalState.asStateFlow()
 
+    private var liveCustomerJob: Job? = null
+
     private val _availableUpdate = MutableStateFlow<AppUpdateInfo?>(null)
     val availableUpdate: StateFlow<AppUpdateInfo?> = _availableUpdate.asStateFlow()
+
+    val siteSettings: StateFlow<SiteSettings> = firestoreBackend.observeSettings()
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000L), SiteSettings())
+
+    val customersCount: StateFlow<Int> = firestoreBackend.observeCustomersCount()
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000L), 0)
 
     val fiberPackages: StateFlow<List<FiberPlanPackage>> = combine(
         firestoreBackend.observePlans(),
@@ -262,6 +272,7 @@ class OneClickViewModel(
         pinCode: String,
         planName: String
     ): String {
+        val currentSettings = siteSettings.value
         val created = localStore.addBooking(
             fullName = fullName,
             mobileNumber = mobile,
@@ -271,13 +282,13 @@ class OneClickViewModel(
             selectedPlanName = planName
         ).copy(
             duration = extractDurationLabel(planName),
-            amount = OneClickCatalog.BOOKING_FEE_AMOUNT,
-            upiId = OneClickCatalog.OFFICIAL_UPI_ID,
+            amount = currentSettings.bookingFee,
+            upiId = currentSettings.upiId,
             bookingType = "New Connection",
             status = "Pending"
         )
         _lastBookingIdPendingPayment.value = created.id
-        _snackbarMessage.value = "Booking saved! Pay ₹300 via UPI (7208749934@upi) & submit UTR."
+        _snackbarMessage.value = "Booking saved! Pay ₹${currentSettings.bookingFee.toInt()} via UPI (${currentSettings.upiId}) & submit UTR."
 
         viewModelScope.launch {
             firestoreBackend.saveBooking(created)
@@ -288,10 +299,10 @@ class OneClickViewModel(
     fun submitBookingUtr(requestId: String, utrNumber: String) {
         localStore.attachBookingUtr(requestId, utrNumber)
         _lastBookingIdPendingPayment.value = null
-        _snackbarMessage.value = "₹300 UTR submitted & synced! Track status anytime by mobile."
+        _snackbarMessage.value = "Booking UTR submitted & synced live to Firestore!"
 
         viewModelScope.launch {
-            firestoreBackend.attachBookingUtr(requestId, utrNumber)
+            firestoreBackend.attachBookingUtr(requestId, utrNumber, siteSettings.value.upiId)
         }
     }
 
@@ -329,7 +340,7 @@ class OneClickViewModel(
             selectedPlanName = planName,
             duration = durationLabel,
             amount = amount,
-            upiId = OneClickCatalog.OFFICIAL_UPI_ID,
+            upiId = siteSettings.value.upiId,
             bookingType = "Renew Plan",
             status = "Pending",
             createdAtMillis = System.currentTimeMillis()
@@ -410,6 +421,28 @@ class OneClickViewModel(
                 onSuccess = { count -> "Seeded all $count built-in Fiber Plans (50–500 Mbps) to Firestore 'plans'!" },
                 onFailure = { "Unable to seed plans to Firestore right now. Check connection & rules." }
             )
+        }
+    }
+
+    fun saveSiteSettings(
+        supportPhone: String,
+        whatsappNumber: String,
+        upiId: String,
+        bookingFee: Double
+    ) {
+        val updated = siteSettings.value.copy(
+            supportPhone = supportPhone.trim().ifBlank { OneClickCatalog.SUPPORT_PHONE },
+            whatsappNumber = whatsappNumber.trim().ifBlank { OneClickCatalog.SUPPORT_PHONE },
+            upiId = upiId.trim().ifBlank { OneClickCatalog.OFFICIAL_UPI_ID },
+            bookingFee = if (bookingFee > 0.0) bookingFee else OneClickCatalog.BOOKING_FEE_AMOUNT
+        )
+        viewModelScope.launch {
+            val res = firestoreBackend.updateSiteSettings(updated)
+            _snackbarMessage.value = if (res.isSuccess) {
+                "Site settings synced two-way with Firestore 'settings'!"
+            } else {
+                "Unable to update Firestore 'settings' right now."
+            }
         }
     }
 
@@ -590,6 +623,7 @@ class OneClickViewModel(
                         authenticatedCustomer = pending,
                         infoMessage = "Verified! Welcome back, ${pending.fullName}."
                     )
+                    startLiveCustomerSync(pending)
                     _snackbarMessage.value = "Customer Portal unlocked for ${pending.fullName}"
                 },
                 onFailure = { err ->
@@ -602,11 +636,27 @@ class OneClickViewModel(
         }
     }
 
+    private fun startLiveCustomerSync(account: CustomerAccountRecord) {
+        liveCustomerJob?.cancel()
+        if (account.id.isBlank()) return
+        liveCustomerJob = viewModelScope.launch {
+            firestoreBackend.observeCustomerById(account.id).collect { updated ->
+                if (updated != null && _customerPortalState.value.step == CustomerPortalStep.AUTHENTICATED) {
+                    _customerPortalState.value = _customerPortalState.value.copy(
+                        authenticatedCustomer = updated
+                    )
+                }
+            }
+        }
+    }
+
     fun resetCustomerOtpStep() {
+        liveCustomerJob?.cancel()
         _customerPortalState.value = CustomerPortalUiState(step = CustomerPortalStep.LOOKUP)
     }
 
     fun logoutCustomerPortal() {
+        liveCustomerJob?.cancel()
         _customerPortalState.value = CustomerPortalUiState(step = CustomerPortalStep.LOOKUP)
         _snackbarMessage.value = "Logged out of Customer Portal"
     }

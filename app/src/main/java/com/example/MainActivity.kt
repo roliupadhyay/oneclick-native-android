@@ -239,6 +239,8 @@ private fun OneClickMainHost(viewModel: OneClickViewModel) {
     val context = LocalContext.current
     val portalState by viewModel.portalState.collectAsStateWithLifecycle()
     val fiberPackages by viewModel.fiberPackages.collectAsStateWithLifecycle()
+    val siteSettings by viewModel.siteSettings.collectAsStateWithLifecycle()
+    val customersCount by viewModel.customersCount.collectAsStateWithLifecycle()
     val plansState by viewModel.plansState.collectAsStateWithLifecycle()
     val requestsState by viewModel.requestsState.collectAsStateWithLifecycle()
     val paymentsState by viewModel.paymentsState.collectAsStateWithLifecycle()
@@ -379,6 +381,8 @@ private fun OneClickMainHost(viewModel: OneClickViewModel) {
                     if (portalState.isAdminMode) {
                         NocAdminPortalScreen(
                             fiberPackages = fiberPackages,
+                            siteSettings = siteSettings,
+                            customersCount = customersCount,
                             requestsState = requestsState,
                             paymentsState = paymentsState,
                             ticketsState = ticketsState,
@@ -389,6 +393,9 @@ private fun OneClickMainHost(viewModel: OneClickViewModel) {
                                 viewModel.updatePlanRates(speed, m1, m6, m12, m24)
                             },
                             onSeedDefaultPlans = { viewModel.seedDefaultPlansToFirestore() },
+                            onSaveSiteSettings = { phone, wa, upi, fee ->
+                                viewModel.saveSiteSettings(phone, wa, upi, fee)
+                            },
                             onPublishNoticeAndPush = { tEn, bEn, tHi, bHi, tMr, bMr, cat, push ->
                                 viewModel.publishNoticeAndPush(tEn, bEn, tHi, bHi, tMr, bMr, cat, push)
                             },
@@ -399,6 +406,7 @@ private fun OneClickMainHost(viewModel: OneClickViewModel) {
                             0 -> HomeTab(
                                 pinCheckCode = pinCheckCode,
                                 fiberPackages = fiberPackages,
+                                siteSettings = siteSettings,
                                 requestsState = requestsState,
                                 onPinChange = { viewModel.updatePinCheck(it) },
                                 onBookConnectionClick = { planLabel -> viewModel.openBookingWithPlan(planLabel) },
@@ -421,6 +429,7 @@ private fun OneClickMainHost(viewModel: OneClickViewModel) {
                                 preselectedPlan = portalState.preselectedBookingPlan,
                                 pendingBookingId = pendingBookingId,
                                 fiberPackages = fiberPackages,
+                                siteSettings = siteSettings,
                                 onCreateBookingStep1 = { name, mob, email, addr, pin, plan ->
                                     viewModel.createBookingStep1(name, mob, email, addr, pin, plan)
                                 },
@@ -466,7 +475,7 @@ private fun OneClickMainHost(viewModel: OneClickViewModel) {
                     if (!portalState.isAdminMode) {
                         SmallFloatingActionButton(
                             onClick = {
-                                launchWhatsApp(context, OneClickCatalog.SUPPORT_PHONE) { msg ->
+                                launchWhatsApp(context, siteSettings.whatsappNumber) { msg ->
                                     viewModel.showMessage(msg)
                                 }
                             },
@@ -477,7 +486,7 @@ private fun OneClickMainHost(viewModel: OneClickViewModel) {
                                 .padding(end = 12.dp, bottom = 6.dp)
                                 .testTag("whatsapp_fab")
                         ) {
-                            Icon(Icons.Filled.Chat, contentDescription = "WhatsApp Support 7208749934")
+                            Icon(Icons.Filled.Chat, contentDescription = "WhatsApp Support ${siteSettings.whatsappNumber}")
                         }
                     }
                 }
@@ -527,6 +536,7 @@ private fun OneClickMainHost(viewModel: OneClickViewModel) {
         PayBillDialog(
             checkout = checkout,
             fiberPackages = fiberPackages,
+            upiId = siteSettings.upiId,
             onDismiss = { viewModel.dismissCheckout() },
             onSubmitUtr = { chosenPlan, chosenAmount, customerName, mobile, email, address, utr ->
                 viewModel.submitUtrPayment(
