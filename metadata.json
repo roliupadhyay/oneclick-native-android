@@ -1,0 +1,6 @@
+{
+  "name": "OneClick Internet",
+  "description": "High-speed fiber ISP mobile application with customer dashboard, plans catalog, UPI payments, speed test, support tickets, and operator admin portal.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

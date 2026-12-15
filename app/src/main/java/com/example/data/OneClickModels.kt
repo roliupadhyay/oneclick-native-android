@@ -1,0 +1,190 @@
+package com.example.data
+
+import androidx.annotation.Keep
+import com.google.firebase.Timestamp
+import com.google.firebase.firestore.DocumentId
+import com.google.firebase.firestore.IgnoreExtraProperties
+import com.google.firebase.firestore.ServerTimestamp
+
+enum class ConnectionStatus(val label: String) {
+    PENDING("Pending"),
+    APPROVED("Active Fiber"),
+    REJECTED("Rejected");
+
+    companion object {
+        fun fromRaw(raw: String?): ConnectionStatus {
+            val normalized = raw?.trim().orEmpty()
+            return when {
+                normalized.equals("APPROVED", ignoreCase = true) ||
+                    normalized.equals("ACTIVE", ignoreCase = true) ||
+                    normalized.equals("INSTALLED", ignoreCase = true) ||
+                    normalized.equals("COMPLETED", ignoreCase = true) ||
+                    normalized.equals("CONFIRMED", ignoreCase = true) -> APPROVED
+                normalized.equals("REJECTED", ignoreCase = true) ||
+                    normalized.equals("CANCELLED", ignoreCase = true) -> REJECTED
+                else -> PENDING
+            }
+        }
+    }
+}
+
+enum class TicketStatus(val label: String) {
+    OPEN("Open"),
+    IN_PROGRESS("In Progress"),
+    RESOLVED("Resolved");
+
+    companion object {
+        fun fromRaw(raw: String?): TicketStatus =
+            entries.firstOrNull { it.name.equals(raw, ignoreCase = true) } ?: OPEN
+    }
+}
+
+enum class PaymentStatus(val label: String) {
+    PENDING("Verifying UTR"),
+    VERIFIED("Verified & Paid"),
+    REJECTED("Rejected");
+
+    companion object {
+        fun fromRaw(raw: String?): PaymentStatus =
+            entries.firstOrNull { it.name.equals(raw, ignoreCase = true) } ?: PENDING
+    }
+}
+
+@Keep
+@IgnoreExtraProperties
+data class CustomerProfile(
+    @DocumentId val id: String = "",
+    val userId: String = "",
+    val fullName: String = "",
+    val email: String = "",
+    val mobileNumber: String = "",
+    val activePlanName: String = "200 Mbps Fiber HD",
+    val speedMbps: Long = 200L,
+    val dataUsedGB: Double = 42.8,
+    val dataTotalGB: Double = 3300.0,
+    val expiryDate: String = "2027-02-15",
+    val connectionStatus: String = ConnectionStatus.APPROVED.name,
+    @ServerTimestamp val createdAt: Timestamp? = null,
+    @ServerTimestamp val updatedAt: Timestamp? = null
+) {
+    val parsedStatus: ConnectionStatus get() = ConnectionStatus.fromRaw(connectionStatus)
+}
+
+@Keep
+@IgnoreExtraProperties
+data class NewConnectionRequest(
+    @DocumentId val id: String = "",
+    val fullName: String = "",
+    val mobileNumber: String = "",
+    val email: String = "",
+    val fullAddress: String = "",
+    val pinCode: String = "421306",
+    val bookingUtr: String = "",
+    val selectedPlanName: String = "",
+    val duration: String = "30 Days",
+    val amount: Double = 300.0,
+    val upiId: String = "7208749934@upi",
+    val bookingType: String = "New Connection",
+    val status: String = ConnectionStatus.PENDING.name,
+    val customerUid: String = "",
+    val createdAtMillis: Long = System.currentTimeMillis(),
+    @ServerTimestamp val createdAt: Timestamp? = null,
+    @ServerTimestamp val updatedAt: Timestamp? = null
+) {
+    val parsedStatus: ConnectionStatus get() = ConnectionStatus.fromRaw(status)
+}
+
+@Keep
+@IgnoreExtraProperties
+data class BroadbandPlan(
+    @DocumentId val id: String = "",
+    val name: String = "",
+    val speedMbps: Long = 50L,
+    val monthlyPrice: Double = 500.0,
+    val billingCycle: String = "Monthly",
+    val description: String = "",
+    val popular: Boolean = false,
+    @ServerTimestamp val createdAt: Timestamp? = null
+)
+
+@Keep
+@IgnoreExtraProperties
+data class UtrPaymentSubmission(
+    @DocumentId val id: String = "",
+    val customerUid: String = "",
+    val customerName: String = "",
+    val mobileNumber: String = "",
+    val customerEmail: String = "",
+    val planName: String = "",
+    val amount: Double = 500.0,
+    val utrNumber: String = "",
+    val upiIdUsed: String = "7208749934@upi",
+    val status: String = PaymentStatus.PENDING.name,
+    val createdAtMillis: Long = System.currentTimeMillis(),
+    @ServerTimestamp val createdAt: Timestamp? = null,
+    @ServerTimestamp val updatedAt: Timestamp? = null
+) {
+    val parsedStatus: PaymentStatus get() = PaymentStatus.fromRaw(status)
+}
+
+@Keep
+@IgnoreExtraProperties
+data class SupportTicket(
+    @DocumentId val id: String = "",
+    val customerUid: String = "",
+    val customerName: String = "",
+    val mobileNumber: String = "",
+    val issueType: String = "No Internet",
+    val description: String = "",
+    val status: String = TicketStatus.OPEN.name,
+    val createdAtMillis: Long = System.currentTimeMillis(),
+    @ServerTimestamp val createdAt: Timestamp? = null,
+    @ServerTimestamp val updatedAt: Timestamp? = null
+) {
+    val parsedStatus: TicketStatus get() = TicketStatus.fromRaw(status)
+}
+
+@Keep
+@IgnoreExtraProperties
+data class BillingInvoice(
+    @DocumentId val id: String = "",
+    val customerUid: String = "",
+    val invoiceNumber: String = "",
+    val planName: String = "",
+    val amount: Double = 650.0,
+    val taxAmount: Double = 117.0,
+    val totalAmount: Double = 767.0,
+    val billingPeriod: String = "Dec 2026",
+    val status: String = "PAID",
+    @ServerTimestamp val createdAt: Timestamp? = null
+)
+
+data class CustomerBillRecord(
+    val invoiceNumber: String,
+    val planName: String,
+    val amount: Double,
+    val billingDate: String,
+    val status: String,
+    val utrNumber: String = ""
+)
+
+data class CustomerAccountRecord(
+    val id: String,
+    val customerId: String,
+    val fullName: String,
+    val mobileNumber: String,
+    val email: String,
+    val address: String,
+    val activePlan: String,
+    val speedMbps: Int,
+    val expiryDate: String,
+    val status: String,
+    val bills: List<CustomerBillRecord> = emptyList()
+)
+
+data class AppUpdateInfo(
+    val latestVersion: String,
+    val currentVersion: String,
+    val releaseNotes: String,
+    val downloadUrl: String
+)

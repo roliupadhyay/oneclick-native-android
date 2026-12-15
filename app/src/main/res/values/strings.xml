@@ -1,0 +1,19 @@
+<resources>
+    <string name="app_name">OneClick Internet</string>
+    <string name="app_tagline">Fiber Broadband Billing &amp; Invoices</string>
+    <string name="portal_select_title">Choose Your Portal</string>
+    <string name="portal_admin_title">Admin Login</string>
+    <string name="portal_admin_subtitle">Manage subscribers, plans, issue invoices &amp; verify payments</string>
+    <string name="portal_customer_title">Customer Login</string>
+    <string name="portal_customer_subtitle">View internet bills, submit payment references &amp; download PDFs</string>
+    <string name="sign_in_with_google">Continue with Google</string>
+    <string name="signing_in_label">Signing in…</string>
+    <string name="sign_out_label">Sign Out</string>
+    <string name="cd_hero_banner">Fiber optic broadband billing banner</string>
+    <string name="cd_back">Navigate back</string>
+    <string name="cd_share_pdf">Download and share PDF invoice</string>
+    <string name="cd_add_invoice">Create new invoice</string>
+    <string name="cd_add_subscriber">Add new subscriber</string>
+    <string name="cd_copy_email">Copy email address</string>
+    <string name="github_releases_api_url" translatable="false">https://api.github.com/repos/oneclickinternetbroadband/oneclick-android/releases/latest</string>
+</resources>

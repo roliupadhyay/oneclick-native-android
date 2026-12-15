@@ -1,0 +1,753 @@
+package com.example.ui
+
+import android.content.Context
+import android.content.Intent
+import android.graphics.Paint
+import android.graphics.pdf.PdfDocument
+import android.net.Uri
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.Image
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.basicMarquee
+import androidx.compose.foundation.clickable
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.OpenInNew
+import androidx.compose.material.icons.filled.AdminPanelSettings
+import androidx.compose.material.icons.filled.Campaign
+import androidx.compose.material.icons.filled.Chat
+import androidx.compose.material.icons.filled.ContentCopy
+import androidx.compose.material.icons.filled.Notifications
+import androidx.compose.material.icons.filled.Search
+import androidx.compose.material.icons.filled.SystemUpdate
+import androidx.compose.material.icons.filled.Verified
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Badge
+import androidx.compose.material3.BadgedBox
+import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.TextButton
+import androidx.compose.material3.Card
+import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.geometry.CornerRadius
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalClipboardManager
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.text.AnnotatedString
+import androidx.compose.ui.text.SpanStyle
+import androidx.compose.ui.text.buildAnnotatedString
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.text.withStyle
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import androidx.core.content.FileProvider
+import com.example.R
+import com.example.data.AlertLanguage
+import com.example.data.AppUpdateInfo
+import com.example.data.OneClickCatalog
+import com.example.data.PushAlert
+import com.example.ui.theme.MonoFontFamily
+import com.example.ui.theme.OneClickBorderLight
+import com.example.ui.theme.OneClickDeepNavy
+import com.example.ui.theme.OneClickOrange
+import com.example.ui.theme.OneClickOrangeBright
+import com.example.ui.theme.OneClickTextMuted
+import com.example.ui.theme.OneClickWhatsAppGreen
+import com.example.ui.theme.OneClickWhite
+import java.io.File
+import java.io.FileOutputStream
+
+@Composable
+fun OneClickBrandLogo(modifier: Modifier = Modifier) {
+    val shape = RoundedCornerShape(10.dp)
+    Image(
+        painter = painterResource(id = R.drawable.oneclick_logo),
+        contentDescription = "OneClick Internet Hand-Click Logo",
+        contentScale = ContentScale.Crop,
+        modifier = modifier
+            .size(40.dp)
+            .clip(shape)
+            .border(1.dp, Color(0xFF38BDF8).copy(alpha = 0.55f), shape)
+    )
+}
+
+@Composable
+fun OneClickWebsiteTopBar(
+    isAdminMode: Boolean,
+    unreadAlertsCount: Int,
+    onNotificationsClick: () -> Unit,
+    onTrackAdminClick: () -> Unit
+) {
+    Surface(
+        color = Color(0xFF0C1228),
+        shadowElevation = 4.dp,
+        modifier = Modifier.fillMaxWidth()
+    ) {
+        Column(modifier = Modifier.statusBarsPadding()) {
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 14.dp, vertical = 10.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.SpaceBetween
+            ) {
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(10.dp),
+                    modifier = Modifier.weight(1f)
+                ) {
+                    OneClickBrandLogo()
+                    Column {
+                        Text(
+                            text = buildAnnotatedString {
+                                withStyle(SpanStyle(color = Color.White, fontWeight = FontWeight.ExtraBold)) {
+                                    append("ONE")
+                                }
+                                withStyle(SpanStyle(color = OneClickOrangeBright, fontWeight = FontWeight.ExtraBold)) {
+                                    append("CLICK")
+                                }
+                            },
+                            fontSize = 18.sp,
+                            lineHeight = 20.sp,
+                            letterSpacing = 0.5.sp,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                        Text(
+                            text = if (isAdminMode) "OPERATOR ADMIN PORTAL" else "INTERNET BROADBAND",
+                            fontSize = 10.sp,
+                            lineHeight = 12.sp,
+                            fontWeight = FontWeight.Bold,
+                            color = Color(0xFF38BDF8),
+                            letterSpacing = 0.8.sp,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                    }
+                }
+
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(6.dp)
+                ) {
+                    IconButton(
+                        onClick = onNotificationsClick,
+                        modifier = Modifier
+                            .size(48.dp)
+                            .testTag("top_notifications_btn")
+                    ) {
+                        BadgedBox(
+                            badge = {
+                                if (unreadAlertsCount > 0) {
+                                    Badge(containerColor = OneClickOrange) {
+                                        Text(
+                                            text = unreadAlertsCount.toString(),
+                                            color = Color.White,
+                                            fontSize = 10.sp
+                                        )
+                                    }
+                                }
+                            }
+                        ) {
+                            Icon(
+                                imageVector = Icons.Filled.Notifications,
+                                contentDescription = "Notifications & Alerts",
+                                tint = Color.White,
+                                modifier = Modifier.size(22.dp)
+                            )
+                        }
+                    }
+
+                    Surface(
+                        onClick = onTrackAdminClick,
+                        color = if (isAdminMode) OneClickOrange else Color(0xFF16254D),
+                        border = BorderStroke(
+                            1.dp,
+                            if (isAdminMode) OneClickOrange else Color(0xFF38BDF8).copy(alpha = 0.45f)
+                        ),
+                        shape = RoundedCornerShape(50),
+                        modifier = Modifier.testTag("top_track_admin_btn")
+                    ) {
+                        Row(
+                            modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(5.dp)
+                        ) {
+                            Icon(
+                                imageVector = if (isAdminMode) Icons.Filled.AdminPanelSettings else Icons.Filled.Search,
+                                contentDescription = if (isAdminMode) "Exit Admin" else "Track or Admin",
+                                tint = Color.White,
+                                modifier = Modifier.size(15.dp)
+                            )
+                            Text(
+                                text = if (isAdminMode) "Admin" else "Track / Admin",
+                                style = MaterialTheme.typography.labelSmall,
+                                color = Color.White,
+                                fontWeight = FontWeight.Bold,
+                                maxLines = 1
+                            )
+                        }
+                    }
+                }
+            }
+            HorizontalDivider(color = Color(0xFF38BDF8).copy(alpha = 0.28f), thickness = 1.dp)
+        }
+    }
+}
+
+@Composable
+fun OneClickAlertTickerBar(
+    alerts: List<PushAlert>,
+    selectedLanguage: AlertLanguage,
+    onSelectLanguage: (AlertLanguage) -> Unit,
+    onTickerClick: () -> Unit
+) {
+    val tickerText = remember(alerts, selectedLanguage) {
+        if (alerts.isEmpty()) {
+            "OneClick Internet Kalyan East (421306) • 50–500 Mbps 100% Fiber • 24x7 Support: 7208749934"
+        } else {
+            alerts.joinToString("   ★   ") { alert ->
+                "${alert.localizedTitle(selectedLanguage)}: ${alert.localizedBody(selectedLanguage)}"
+            }
+        }
+    }
+
+    Surface(
+        color = Color(0xFF102046),
+        modifier = Modifier.fillMaxWidth()
+    ) {
+        Column {
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 10.dp, vertical = 6.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                Surface(
+                    color = OneClickOrange,
+                    shape = RoundedCornerShape(6.dp)
+                ) {
+                    Row(
+                        modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(3.dp)
+                    ) {
+                        Icon(
+                            imageVector = Icons.Filled.Campaign,
+                            contentDescription = "Live Alert",
+                            tint = Color.White,
+                            modifier = Modifier.size(12.dp)
+                        )
+                        Text(
+                            text = "LIVE",
+                            color = Color.White,
+                            fontSize = 9.sp,
+                            fontWeight = FontWeight.ExtraBold
+                        )
+                    }
+                }
+
+                Text(
+                    text = tickerText,
+                    color = Color(0xFFF8FAFC),
+                    fontSize = 12.sp,
+                    fontWeight = FontWeight.Medium,
+                    maxLines = 1,
+                    modifier = Modifier
+                        .weight(1f)
+                        .clickable(onClick = onTickerClick)
+                        .basicMarquee(iterations = Int.MAX_VALUE)
+                        .testTag("live_alert_ticker")
+                )
+
+                Row(horizontalArrangement = Arrangement.spacedBy(3.dp)) {
+                    AlertLanguage.entries.forEach { lang ->
+                        val active = lang == selectedLanguage
+                        Surface(
+                            onClick = { onSelectLanguage(lang) },
+                            color = if (active) OneClickOrange else Color.White.copy(alpha = 0.12f),
+                            shape = RoundedCornerShape(6.dp),
+                            modifier = Modifier.testTag("lang_toggle_${lang.code}")
+                        ) {
+                            Text(
+                                text = lang.shortLabel,
+                                color = Color.White,
+                                fontSize = 10.sp,
+                                fontWeight = FontWeight.Bold,
+                                modifier = Modifier.padding(horizontal = 6.dp, vertical = 3.dp)
+                            )
+                        }
+                    }
+                }
+            }
+            HorizontalDivider(color = Color(0xFF38BDF8).copy(alpha = 0.2f), thickness = 1.dp)
+        }
+    }
+}
+
+@Composable
+fun AppUpdateAvailableDialog(
+    updateInfo: AppUpdateInfo,
+    onUpdateNow: () -> Unit,
+    onDismiss: () -> Unit
+) {
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        containerColor = OneClickWhite,
+        icon = {
+            Icon(
+                imageVector = Icons.Filled.SystemUpdate,
+                contentDescription = "App Update Available",
+                tint = OneClickOrange,
+                modifier = Modifier.size(34.dp)
+            )
+        },
+        title = {
+            Text(
+                text = "New Update Available",
+                color = OneClickDeepNavy,
+                fontWeight = FontWeight.ExtraBold
+            )
+        },
+        text = {
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Text(
+                    text = "Version ${updateInfo.latestVersion} is ready (Installed: v${updateInfo.currentVersion}).",
+                    style = MaterialTheme.typography.titleSmall,
+                    color = OneClickOrange,
+                    fontWeight = FontWeight.Bold
+                )
+                Text(
+                    text = updateInfo.releaseNotes,
+                    style = MaterialTheme.typography.bodySmall,
+                    color = OneClickTextMuted
+                )
+            }
+        },
+        confirmButton = {
+            Button(
+                onClick = onUpdateNow,
+                shape = RoundedCornerShape(10.dp),
+                colors = ButtonDefaults.buttonColors(containerColor = OneClickOrange),
+                modifier = Modifier.testTag("update_now_btn")
+            ) {
+                Text("Update Now", fontWeight = FontWeight.Bold, color = Color.White)
+            }
+        },
+        dismissButton = {
+            TextButton(onClick = onDismiss) {
+                Text("Later")
+            }
+        }
+    )
+}
+
+@Composable
+fun UpiQrGraphic(
+    seedText: String,
+    modifier: Modifier = Modifier
+) {
+    Surface(
+        color = Color.White,
+        shape = RoundedCornerShape(14.dp),
+        border = BorderStroke(1.dp, OneClickBorderLight),
+        modifier = modifier.size(148.dp)
+    ) {
+        Canvas(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(12.dp)
+        ) {
+            val gridCount = 21
+            val cell = size.width / gridCount
+
+            fun drawFinder(col: Int, row: Int) {
+                drawRect(
+                    color = OneClickDeepNavy,
+                    topLeft = Offset(col * cell, row * cell),
+                    size = Size(cell * 7, cell * 7)
+                )
+                drawRect(
+                    color = Color.White,
+                    topLeft = Offset((col + 1) * cell, (row + 1) * cell),
+                    size = Size(cell * 5, cell * 5)
+                )
+                drawRect(
+                    color = OneClickDeepNavy,
+                    topLeft = Offset((col + 2) * cell, (row + 2) * cell),
+                    size = Size(cell * 3, cell * 3)
+                )
+            }
+
+            drawFinder(0, 0)
+            drawFinder(gridCount - 7, 0)
+            drawFinder(0, gridCount - 7)
+
+            val hash = seedText.hashCode()
+            for (r in 0 until gridCount) {
+                for (c in 0 until gridCount) {
+                    val inTopLeft = r < 8 && c < 8
+                    val inTopRight = r < 8 && c >= gridCount - 8
+                    val inBottomLeft = r >= gridCount - 8 && c < 8
+                    val inCenter = r in 8..12 && c in 8..12
+                    if (!inTopLeft && !inTopRight && !inBottomLeft && !inCenter) {
+                        val bit = ((r * 31 + c * 17 + hash) and 0x7)
+                        if (bit % 2 == 0 || (r == 6 || c == 6)) {
+                            drawRect(
+                                color = OneClickDeepNavy,
+                                topLeft = Offset(c * cell, r * cell),
+                                size = Size(cell * 0.92f, cell * 0.92f)
+                            )
+                        }
+                    }
+                }
+            }
+
+            drawRoundRect(
+                color = OneClickOrange,
+                topLeft = Offset(8 * cell, 8 * cell),
+                size = Size(5 * cell, 5 * cell),
+                cornerRadius = CornerRadius(cell, cell)
+            )
+            drawCircle(
+                color = Color.White,
+                radius = cell * 1.1f,
+                center = Offset(10.5f * cell, 10.5f * cell)
+            )
+        }
+    }
+}
+
+@Composable
+fun UpiPaymentCheckoutCard(
+    planTitle: String,
+    amount: Double,
+    requireCustomerFields: Boolean = true,
+    onSubmitUtr: (customerName: String, mobile: String, utr: String) -> Unit,
+    onShowMessage: (String) -> Unit,
+    buttonLabel: String = "Submit 12-Digit UTR"
+) {
+    val context = LocalContext.current
+    val clipboard = LocalClipboardManager.current
+    var customerName by remember { mutableStateOf("") }
+    var mobile by remember { mutableStateOf("") }
+    var utrInput by remember { mutableStateOf("") }
+    var errorMsg by remember { mutableStateOf<String?>(null) }
+
+    Card(
+        shape = RoundedCornerShape(20.dp),
+        colors = CardDefaults.cardColors(containerColor = OneClickWhite),
+        border = BorderStroke(1.dp, OneClickBorderLight),
+        modifier = Modifier.fillMaxWidth()
+    ) {
+        Column(
+            modifier = Modifier.padding(16.dp),
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.spacedBy(10.dp)
+        ) {
+            Surface(
+                color = OneClickDeepNavy,
+                shape = RoundedCornerShape(10.dp),
+                modifier = Modifier.fillMaxWidth()
+            ) {
+                Row(
+                    modifier = Modifier.padding(horizontal = 14.dp, vertical = 10.dp),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Column(modifier = Modifier.weight(1f)) {
+                        Text("Pay via UPI Only", style = MaterialTheme.typography.labelSmall, color = Color(0xFF93C5FD))
+                        Text(planTitle, style = MaterialTheme.typography.titleSmall, color = Color.White, fontWeight = FontWeight.Bold)
+                    }
+                    Text(
+                        text = OneClickCatalog.formatInr(amount.toInt()),
+                        style = MaterialTheme.typography.headlineSmall.copy(fontFamily = MonoFontFamily),
+                        color = Color(0xFFFF8A00),
+                        fontWeight = FontWeight.ExtraBold
+                    )
+                }
+            }
+
+            UpiQrGraphic(seedText = "${OneClickCatalog.OFFICIAL_UPI_ID}:$amount:$planTitle")
+
+            Text(
+                text = OneClickCatalog.OFFICIAL_UPI_ID,
+                style = MaterialTheme.typography.titleMedium.copy(fontFamily = MonoFontFamily),
+                fontWeight = FontWeight.Bold,
+                color = OneClickOrange
+            )
+
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                OutlinedButton(
+                    onClick = {
+                        clipboard.setText(AnnotatedString(OneClickCatalog.OFFICIAL_UPI_ID))
+                        onShowMessage("UPI ID ${OneClickCatalog.OFFICIAL_UPI_ID} copied!")
+                    },
+                    shape = RoundedCornerShape(10.dp),
+                    modifier = Modifier.weight(1f)
+                ) {
+                    Icon(Icons.Filled.ContentCopy, contentDescription = null, modifier = Modifier.size(16.dp))
+                    Spacer(Modifier.width(4.dp))
+                    Text("Copy UPI ID", fontSize = 12.sp)
+                }
+
+                Button(
+                    onClick = {
+                        launchUpiPayment(
+                            context = context,
+                            upiId = OneClickCatalog.OFFICIAL_UPI_ID,
+                            amount = amount,
+                            note = planTitle,
+                            onFallback = {
+                                clipboard.setText(AnnotatedString(OneClickCatalog.OFFICIAL_UPI_ID))
+                                onShowMessage("UPI ID copied! Open PhonePe / GPay and pay ₹${amount.toInt()}.")
+                            }
+                        )
+                    },
+                    shape = RoundedCornerShape(10.dp),
+                    colors = ButtonDefaults.buttonColors(containerColor = OneClickDeepNavy),
+                    modifier = Modifier.weight(1f)
+                ) {
+                    Icon(Icons.AutoMirrored.Filled.OpenInNew, contentDescription = null, modifier = Modifier.size(16.dp))
+                    Spacer(Modifier.width(4.dp))
+                    Text("Open UPI App", fontSize = 12.sp)
+                }
+            }
+
+            if (requireCustomerFields) {
+                OutlinedTextField(
+                    value = customerName,
+                    onValueChange = { customerName = it },
+                    label = { Text("Customer Name (Optional)") },
+                    singleLine = true,
+                    modifier = Modifier.fillMaxWidth()
+                )
+                OutlinedTextField(
+                    value = mobile,
+                    onValueChange = { mobile = it.filter(Char::isDigit).take(10) },
+                    label = { Text("10-Digit Mobile Number *") },
+                    singleLine = true,
+                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Phone),
+                    modifier = Modifier.fillMaxWidth()
+                )
+            }
+
+            OutlinedTextField(
+                value = utrInput,
+                onValueChange = { utrInput = it.filter(Char::isDigit).take(12) },
+                label = { Text("12-Digit UTR / Transaction ID *") },
+                placeholder = { Text("e.g. 412398765432") },
+                singleLine = true,
+                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                modifier = Modifier.fillMaxWidth()
+            )
+
+            if (errorMsg != null) {
+                Text(errorMsg.orEmpty(), color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall)
+            }
+
+            Button(
+                onClick = {
+                    val cleanUtr = utrInput.trim()
+                    if (requireCustomerFields && mobile.length != 10) {
+                        errorMsg = "Enter a valid 10-digit mobile number."
+                    } else if (cleanUtr.length != 12) {
+                        errorMsg = "Enter the exact 12-digit UTR number from your UPI app."
+                    } else {
+                        errorMsg = null
+                        onSubmitUtr(customerName.ifBlank { "Customer ($mobile)" }, mobile, cleanUtr)
+                        utrInput = ""
+                    }
+                },
+                shape = RoundedCornerShape(12.dp),
+                colors = ButtonDefaults.buttonColors(containerColor = OneClickOrange),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(48.dp)
+                    .testTag("submit_utr_btn")
+            ) {
+                Icon(Icons.Filled.Verified, contentDescription = null, modifier = Modifier.size(18.dp))
+                Spacer(Modifier.width(6.dp))
+                Text(buttonLabel, fontWeight = FontWeight.Bold)
+            }
+        }
+    }
+}
+
+fun launchWhatsApp(context: Context, phone: String = OneClickCatalog.SUPPORT_PHONE, onError: (String) -> Unit) {
+    val msg = Uri.encode("Hello OneClick Internet, I need help with fiber broadband / One IPTV in Kalyan East.")
+    val url = "https://wa.me/91$phone?text=$msg"
+    launchExternalUrl(context, url, onError)
+}
+
+fun launchDialer(context: Context, phone: String = OneClickCatalog.SUPPORT_PHONE, onError: (String) -> Unit) {
+    launchExternalUrl(context, "tel:$phone", onError)
+}
+
+fun launchExternalUrl(context: Context, url: String, onError: (String) -> Unit) {
+    try {
+        val intent = Intent(Intent.ACTION_VIEW, Uri.parse(url)).apply {
+            addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+        }
+        context.startActivity(intent)
+    } catch (_: Exception) {
+        onError("Unable to open link on this device: $url")
+    }
+}
+
+fun launchUpiPayment(
+    context: Context,
+    upiId: String,
+    amount: Double,
+    note: String,
+    onFallback: () -> Unit
+) {
+    try {
+        val uri = Uri.Builder()
+            .scheme("upi")
+            .authority("pay")
+            .appendQueryParameter("pa", upiId)
+            .appendQueryParameter("pn", "OneClick Internet Broadband")
+            .appendQueryParameter("tn", note)
+            .appendQueryParameter("am", String.format(java.util.Locale.US, "%.2f", amount))
+            .appendQueryParameter("cu", "INR")
+            .build()
+        val intent = Intent(Intent.ACTION_VIEW, uri).apply {
+            addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+        }
+        context.startActivity(intent)
+    } catch (_: Exception) {
+        onFallback()
+    }
+}
+
+fun generateAndShareInvoicePdf(
+    context: Context,
+    invoiceNumber: String,
+    customerName: String,
+    planName: String,
+    amount: Double,
+    statusLabel: String,
+    utrOrPeriod: String,
+    onError: (String) -> Unit
+) {
+    try {
+        val doc = PdfDocument()
+        val pageInfo = PdfDocument.PageInfo.Builder(595, 842, 1).create()
+        val page = doc.startPage(pageInfo)
+        val canvas = page.canvas
+
+        val headerPaint = Paint().apply {
+            color = android.graphics.Color.parseColor("#0A1D4E")
+            style = Paint.Style.FILL
+        }
+        canvas.drawRect(0f, 0f, 595f, 110f, headerPaint)
+
+        val titlePaint = Paint().apply {
+            color = android.graphics.Color.WHITE
+            textSize = 24f
+            isFakeBoldText = true
+        }
+        canvas.drawText("ONECLICK INTERNET BROADBAND", 40f, 52f, titlePaint)
+
+        val subPaint = Paint().apply {
+            color = android.graphics.Color.parseColor("#FF8A00")
+            textSize = 13f
+            isFakeBoldText = true
+        }
+        canvas.drawText("Official Tax Invoice & Payment Receipt • Kalyan East (421306)", 40f, 80f, subPaint)
+
+        val bodyPaint = Paint().apply {
+            color = android.graphics.Color.parseColor("#0F172A")
+            textSize = 14f
+        }
+        val boldPaint = Paint().apply {
+            color = android.graphics.Color.parseColor("#0F172A")
+            textSize = 15f
+            isFakeBoldText = true
+        }
+
+        var y = 160f
+        canvas.drawText("Invoice / Receipt No: $invoiceNumber", 40f, y, boldPaint); y += 30f
+        canvas.drawText("Customer Name: ${customerName.ifBlank { "OneClick Subscriber" }}", 40f, y, bodyPaint); y += 26f
+        canvas.drawText("Plan / Service: $planName", 40f, y, bodyPaint); y += 26f
+        canvas.drawText("Reference / Period: $utrOrPeriod", 40f, y, bodyPaint); y += 26f
+        canvas.drawText("Payment Mode: UPI (${OneClickCatalog.OFFICIAL_UPI_ID})", 40f, y, bodyPaint); y += 26f
+        canvas.drawText("Status: $statusLabel", 40f, y, boldPaint); y += 40f
+
+        val totalPaint = Paint().apply {
+            color = android.graphics.Color.parseColor("#FF5A00")
+            textSize = 22f
+            isFakeBoldText = true
+        }
+        canvas.drawText("Total Paid: INR ${amount.toInt()}.00", 40f, y, totalPaint); y += 45f
+
+        val footerPaint = Paint().apply {
+            color = android.graphics.Color.parseColor("#475569")
+            textSize = 11f
+        }
+        canvas.drawText("Support / WhatsApp: +91 7208749934 • oneclickinternetbroadbandservices.com", 40f, y, footerPaint)
+
+        doc.finishPage(page)
+
+        val dir = File(context.cacheDir, "invoices").apply { mkdirs() }
+        val file = File(dir, "OneClick_${invoiceNumber.replace(" ", "_")}.pdf")
+        FileOutputStream(file).use { out -> doc.writeTo(out) }
+        doc.close()
+
+        val uri = FileProvider.getUriForFile(context, "${context.packageName}.fileprovider", file)
+        val shareIntent = Intent(Intent.ACTION_SEND).apply {
+            type = "application/pdf"
+            putExtra(Intent.EXTRA_STREAM, uri)
+            addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+        }
+        context.startActivity(Intent.createChooser(shareIntent, "Download / Share Bill PDF"))
+    } catch (e: Exception) {
+        onError(e.localizedMessage ?: "Failed to generate Bill PDF")
+    }
+}

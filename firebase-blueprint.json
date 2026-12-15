@@ -1,0 +1,456 @@
+{
+  "entities": {
+    "UserProfile": {
+      "title": "UserProfile",
+      "description": "Private profile for an authenticated Google user without client-writable RBAC flags.",
+      "type": "object",
+      "properties": {
+        "userId": {
+          "type": "string",
+          "description": "Authenticated Firebase UID matching the document ID."
+        },
+        "displayName": {
+          "type": "string",
+          "description": "Display name of the signed-in user."
+        },
+        "email": {
+          "type": "string",
+          "format": "email",
+          "description": "Normalized lowercase Google email address."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp set via FieldValue.serverTimestamp()."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp updated via FieldValue.serverTimestamp()."
+        }
+      },
+      "required": ["userId", "displayName", "email", "createdAt", "updatedAt"]
+    },
+    "AdminEntry": {
+      "title": "AdminEntry",
+      "description": "Authoritative delegated ISP administrator record keyed by Firebase UID.",
+      "type": "object",
+      "properties": {
+        "email": {
+          "type": "string",
+          "format": "email",
+          "description": "Lowercase email of the delegated administrator."
+        },
+        "name": {
+          "type": "string",
+          "description": "Display name of the administrator."
+        },
+        "addedBy": {
+          "type": "string",
+          "description": "UID of the administrator who granted access."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp set via FieldValue.serverTimestamp()."
+        }
+      },
+      "required": ["email", "name", "addedBy", "createdAt"]
+    },
+    "IspSettings": {
+      "title": "IspSettings",
+      "description": "ISP business branding, tax rate, and payment details displayed on internet invoices.",
+      "type": "object",
+      "properties": {
+        "companyName": {
+          "type": "string",
+          "description": "ISP company name shown on invoices."
+        },
+        "tagline": {
+          "type": "string",
+          "description": "Short ISP service tagline."
+        },
+        "billingEmail": {
+          "type": "string",
+          "format": "email",
+          "description": "Billing support email address."
+        },
+        "supportPhone": {
+          "type": "string",
+          "description": "Customer support phone number."
+        },
+        "address": {
+          "type": "string",
+          "description": "ISP registered office address."
+        },
+        "taxId": {
+          "type": "string",
+          "description": "GSTIN, VAT, or Tax Registration ID."
+        },
+        "currencySymbol": {
+          "type": "string",
+          "description": "Currency symbol used across invoices."
+        },
+        "defaultTaxRate": {
+          "type": "number",
+          "description": "Default tax percentage applied to new invoices."
+        },
+        "paymentInstructions": {
+          "type": "string",
+          "description": "UPI ID or bank transfer instructions shown on invoices."
+        },
+        "updatedBy": {
+          "type": "string",
+          "description": "UID of the admin who last updated settings."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp set via FieldValue.serverTimestamp()."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp updated via FieldValue.serverTimestamp()."
+        }
+      },
+      "required": [
+        "companyName",
+        "tagline",
+        "billingEmail",
+        "supportPhone",
+        "address",
+        "taxId",
+        "currencySymbol",
+        "defaultTaxRate",
+        "paymentInstructions",
+        "updatedBy",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "InternetPlan": {
+      "title": "InternetPlan",
+      "description": "Broadband internet service plan offered by the ISP.",
+      "type": "object",
+      "properties": {
+        "name": {
+          "type": "string",
+          "description": "Marketing name of the broadband plan."
+        },
+        "speedMbps": {
+          "type": "integer",
+          "description": "Download speed in Mbps."
+        },
+        "uploadMbps": {
+          "type": "integer",
+          "description": "Upload speed in Mbps."
+        },
+        "dataCapLabel": {
+          "type": "string",
+          "description": "Data allowance label such as Unlimited or 3.3 TB FUP."
+        },
+        "monthlyPrice": {
+          "type": "number",
+          "description": "Monthly recurring tariff excluding tax."
+        },
+        "description": {
+          "type": "string",
+          "description": "Summary of plan benefits."
+        },
+        "published": {
+          "type": "boolean",
+          "description": "Whether the plan is visible in the customer catalog."
+        },
+        "createdBy": {
+          "type": "string",
+          "description": "UID of the admin who created the plan."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp set via FieldValue.serverTimestamp()."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp updated via FieldValue.serverTimestamp()."
+        }
+      },
+      "required": [
+        "name",
+        "speedMbps",
+        "uploadMbps",
+        "dataCapLabel",
+        "monthlyPrice",
+        "description",
+        "published",
+        "createdBy",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "Subscriber": {
+      "title": "Subscriber",
+      "description": "Broadband customer account managed by ISP admins and viewable by the matched verified customer.",
+      "type": "object",
+      "properties": {
+        "accountNumber": {
+          "type": "string",
+          "description": "Unique subscriber connection account ID."
+        },
+        "fullName": {
+          "type": "string",
+          "description": "Subscriber full name."
+        },
+        "email": {
+          "type": "string",
+          "format": "email",
+          "description": "Lowercase Google email used to match customer portal login."
+        },
+        "phone": {
+          "type": "string",
+          "description": "Subscriber contact phone number."
+        },
+        "connectionAddress": {
+          "type": "string",
+          "description": "Fiber installation street address."
+        },
+        "planName": {
+          "type": "string",
+          "description": "Assigned broadband plan name."
+        },
+        "speedMbps": {
+          "type": "integer",
+          "description": "Provisioned line speed in Mbps."
+        },
+        "dataCapLabel": {
+          "type": "string",
+          "description": "Data cap label for the subscriber."
+        },
+        "monthlyRate": {
+          "type": "number",
+          "description": "Recurring monthly plan price."
+        },
+        "status": {
+          "type": "string",
+          "enum": ["ACTIVE", "SUSPENDED"],
+          "description": "Connection lifecycle status."
+        },
+        "createdBy": {
+          "type": "string",
+          "description": "UID of the admin who created the subscriber."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp set via FieldValue.serverTimestamp()."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp updated via FieldValue.serverTimestamp()."
+        }
+      },
+      "required": [
+        "accountNumber",
+        "fullName",
+        "email",
+        "phone",
+        "connectionAddress",
+        "planName",
+        "speedMbps",
+        "dataCapLabel",
+        "monthlyRate",
+        "status",
+        "createdBy",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "Invoice": {
+      "title": "Invoice",
+      "description": "Itemized monthly internet billing invoice issued by an admin and viewable/payable by the matched verified customer.",
+      "type": "object",
+      "properties": {
+        "invoiceNumber": {
+          "type": "string",
+          "description": "Immutable invoice identifier such as INV-2026-1001."
+        },
+        "subscriberId": {
+          "type": "string",
+          "description": "Optional reference to the subscriber document ID."
+        },
+        "accountNumber": {
+          "type": "string",
+          "description": "Subscriber account number."
+        },
+        "customerName": {
+          "type": "string",
+          "description": "Billed customer full name."
+        },
+        "customerEmail": {
+          "type": "string",
+          "format": "email",
+          "description": "Lowercase customer email granting verified customer read/payment-reference access."
+        },
+        "customerPhone": {
+          "type": "string",
+          "description": "Customer phone number."
+        },
+        "connectionAddress": {
+          "type": "string",
+          "description": "Service installation address."
+        },
+        "planName": {
+          "type": "string",
+          "description": "Broadband plan name billed on this invoice."
+        },
+        "speedMbps": {
+          "type": "integer",
+          "description": "Broadband speed in Mbps."
+        },
+        "billingPeriodStart": {
+          "type": "string",
+          "description": "Billing cycle start date (YYYY-MM-DD)."
+        },
+        "billingPeriodEnd": {
+          "type": "string",
+          "description": "Billing cycle end date (YYYY-MM-DD)."
+        },
+        "dueDate": {
+          "type": "string",
+          "description": "Payment due date (YYYY-MM-DD)."
+        },
+        "basePlanAmount": {
+          "type": "number",
+          "description": "Base monthly broadband charge."
+        },
+        "routerRentalAmount": {
+          "type": "number",
+          "description": "ONT / Wi-Fi router monthly rental charge."
+        },
+        "addonAmount": {
+          "type": "number",
+          "description": "Static IP, installation, or extra data add-on charge."
+        },
+        "addonLabel": {
+          "type": "string",
+          "description": "Description of the add-on charge."
+        },
+        "discountAmount": {
+          "type": "number",
+          "description": "Promotional or loyalty discount deducted before tax."
+        },
+        "taxRatePercent": {
+          "type": "number",
+          "description": "GST/VAT tax percentage applied."
+        },
+        "taxAmount": {
+          "type": "number",
+          "description": "Calculated tax amount."
+        },
+        "totalAmount": {
+          "type": "number",
+          "description": "Final payable grand total."
+        },
+        "currencySymbol": {
+          "type": "string",
+          "description": "Currency symbol snapshotted on invoice creation."
+        },
+        "status": {
+          "type": "string",
+          "enum": ["UNPAID", "PAYMENT_SUBMITTED", "PAID", "OVERDUE"],
+          "description": "Payment lifecycle state."
+        },
+        "paymentMethod": {
+          "type": "string",
+          "description": "Payment rail used (UPI, Bank Transfer, Card, Cash)."
+        },
+        "paymentReference": {
+          "type": "string",
+          "description": "Transaction ID / UTR reference number."
+        },
+        "notes": {
+          "type": "string",
+          "description": "Additional billing notes or late fee terms."
+        },
+        "paidAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Optional server timestamp recorded when invoice is confirmed paid."
+        },
+        "createdBy": {
+          "type": "string",
+          "description": "UID of the admin who issued the invoice."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp set via FieldValue.serverTimestamp()."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp updated via FieldValue.serverTimestamp()."
+        }
+      },
+      "required": [
+        "invoiceNumber",
+        "subscriberId",
+        "accountNumber",
+        "customerName",
+        "customerEmail",
+        "customerPhone",
+        "connectionAddress",
+        "planName",
+        "speedMbps",
+        "billingPeriodStart",
+        "billingPeriodEnd",
+        "dueDate",
+        "basePlanAmount",
+        "routerRentalAmount",
+        "addonAmount",
+        "addonLabel",
+        "discountAmount",
+        "taxRatePercent",
+        "taxAmount",
+        "totalAmount",
+        "currencySymbol",
+        "status",
+        "paymentMethod",
+        "paymentReference",
+        "notes",
+        "createdBy",
+        "createdAt",
+        "updatedAt"
+      ]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": { "$ref": "#/entities/UserProfile" },
+      "description": "Private profile records for signed-in Google users."
+    },
+    "/admins/{adminUid}": {
+      "schema": { "$ref": "#/entities/AdminEntry" },
+      "description": "Delegated ISP administrator registry."
+    },
+    "/ispSettings/{settingId}": {
+      "schema": { "$ref": "#/entities/IspSettings" },
+      "description": "ISP company branding and default tax settings (document ID: default)."
+    },
+    "/plans/{planId}": {
+      "schema": { "$ref": "#/entities/InternetPlan" },
+      "description": "Broadband speed plans catalog."
+    },
+    "/subscribers/{subscriberId}": {
+      "schema": { "$ref": "#/entities/Subscriber" },
+      "description": "Internet subscribers directory linked to customer Google emails."
+    },
+    "/invoices/{invoiceId}": {
+      "schema": { "$ref": "#/entities/Invoice" },
+      "description": "Monthly internet billing invoices accessible to admins and matched verified customers."
+    }
+  }
+}
