@@ -1,0 +1,685 @@
+package com.example.ui
+
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.Image
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.imePadding
+import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.KeyboardActions
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.Home
+import androidx.compose.material.icons.outlined.Lock
+import androidx.compose.material.icons.outlined.LockOpen
+import androidx.compose.material.icons.outlined.Person
+import androidx.compose.material.icons.outlined.SupportAgent
+import androidx.compose.material.icons.outlined.Visibility
+import androidx.compose.material.icons.outlined.VisibilityOff
+import androidx.compose.material.icons.outlined.VpnKey
+import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.OutlinedTextFieldDefaults
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Text
+import androidx.compose.material3.minimumInteractiveComponentSize
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.text.SpanStyle
+import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.buildAnnotatedString
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.ImeAction
+import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.text.input.PasswordVisualTransformation
+import androidx.compose.ui.text.input.VisualTransformation
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.text.withStyle
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import androidx.compose.ui.window.Dialog
+import androidx.compose.ui.window.DialogProperties
+import com.example.R
+import com.example.data.OneClickCatalog
+import com.example.ui.theme.OneClickOrangeBright
+
+private val LoginBgDark = Color(0xFF080F1E)
+private val LoginBgMid = Color(0xFF0B1221)
+private val LoginCardBg = Color(0xFF131F38)
+private val LoginCardBorder = Color(0xFF233457)
+private val LoginFieldBg = Color(0xFF0A1224)
+private val LoginFieldBorder = Color(0xFF263759)
+private val LoginCyan = Color(0xFF38BDF8)
+private val LoginOrange = Color(0xFFFF8000)
+private val LoginOrangeDeep = Color(0xFFFF6900)
+private val LoginMutedText = Color(0xFF94A3B8)
+private val LoginPlaceholderGray = Color(0xFF64748B)
+private val LoginLabelLight = Color(0xFFCBD5E1)
+
+@Composable
+fun NocOperatorLoginDialog(
+    supportPhone: String = OneClickCatalog.SUPPORT_PHONE,
+    onDismiss: () -> Unit,
+    onLogin: (String, String) -> Boolean,
+    onShowMessage: (String) -> Unit = {}
+) {
+    val context = LocalContext.current
+    var usernameInput by remember { mutableStateOf("") }
+    var passInput by remember { mutableStateOf("") }
+    var passwordVisible by remember { mutableStateOf(false) }
+    var errorMessage by remember { mutableStateOf<String?>(null) }
+    var showForgotHelp by remember { mutableStateOf(false) }
+
+    fun attemptSignIn() {
+        if (usernameInput.isBlank() || passInput.isBlank()) {
+            errorMessage = "Please enter both username and password."
+            return
+        }
+        val ok = onLogin(usernameInput.trim(), passInput.trim())
+        if (!ok) {
+            errorMessage = "Invalid operator credentials. Please verify and try again."
+        } else {
+            errorMessage = null
+        }
+    }
+
+    Dialog(
+        onDismissRequest = onDismiss,
+        properties = DialogProperties(
+            usePlatformDefaultWidth = false,
+            decorFitsSystemWindows = false
+        )
+    ) {
+        Box(
+            modifier = Modifier
+                .fillMaxSize()
+                .background(
+                    brush = Brush.radialGradient(
+                        colors = listOf(
+                            Color(0xFF0F2544),
+                            LoginBgMid,
+                            LoginBgDark
+                        ),
+                        center = Offset(480f, 380f),
+                        radius = 1200f
+                    )
+                )
+                .statusBarsPadding()
+                .navigationBarsPadding()
+                .imePadding()
+        ) {
+            Column(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .verticalScroll(rememberScrollState()),
+                horizontalAlignment = Alignment.CenterHorizontally
+            ) {
+                // Top Brand Strip matching website Operator Login header
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .background(Color(0xFF0A1120).copy(alpha = 0.92f))
+                        .padding(horizontal = 16.dp, vertical = 10.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.SpaceBetween
+                ) {
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        modifier = Modifier.weight(1f)
+                    ) {
+                        OneClickBrandLogo(modifier = Modifier.size(34.dp))
+                        Column {
+                            Text(
+                                text = buildAnnotatedString {
+                                    withStyle(SpanStyle(color = Color.White, fontWeight = FontWeight.ExtraBold)) {
+                                        append("ONE")
+                                    }
+                                    withStyle(SpanStyle(color = OneClickOrangeBright, fontWeight = FontWeight.ExtraBold)) {
+                                        append("CLICK")
+                                    }
+                                },
+                                fontSize = 15.sp,
+                                lineHeight = 17.sp,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis
+                            )
+                            Text(
+                                text = "INTERNET BROADBAND SERVICES",
+                                fontSize = 8.sp,
+                                lineHeight = 10.sp,
+                                fontWeight = FontWeight.Bold,
+                                color = LoginCyan,
+                                letterSpacing = 0.5.sp,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis
+                            )
+                        }
+                    }
+
+                    Surface(
+                        onClick = onDismiss,
+                        color = Color(0xFF111B30),
+                        border = BorderStroke(1.dp, LoginCardBorder),
+                        shape = RoundedCornerShape(10.dp),
+                        modifier = Modifier
+                            .minimumInteractiveComponentSize()
+                            .testTag("noc_top_back_home_btn")
+                    ) {
+                        Row(
+                            modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(5.dp)
+                        ) {
+                            Icon(
+                                imageVector = Icons.Outlined.Home,
+                                contentDescription = "Back to Home",
+                                tint = LoginOrange,
+                                modifier = Modifier.size(15.dp)
+                            )
+                            Text(
+                                text = "Back to Home",
+                                color = Color.White,
+                                fontSize = 12.sp,
+                                fontWeight = FontWeight.SemiBold,
+                                maxLines = 1
+                            )
+                        }
+                    }
+                }
+
+                HorizontalDivider(color = Color.White.copy(alpha = 0.06f))
+
+                // Centered Dark-Navy Operator Login Card
+                Box(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .weight(1f, fill = false)
+                        .padding(horizontal = 20.dp, vertical = 28.dp),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Surface(
+                        color = LoginCardBg,
+                        shape = RoundedCornerShape(24.dp),
+                        border = BorderStroke(1.dp, LoginCardBorder),
+                        shadowElevation = 18.dp,
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .widthIn(max = 420.dp)
+                            .testTag("noc_login_card")
+                    ) {
+                        Column(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(horizontal = 24.dp, vertical = 28.dp),
+                            horizontalAlignment = Alignment.CenterHorizontally
+                        ) {
+                            // Official OneClick hand-click logo inside rounded square
+                            val logoShape = RoundedCornerShape(16.dp)
+                            Box(
+                                modifier = Modifier
+                                    .size(62.dp)
+                                    .clip(logoShape)
+                                    .background(Color(0xFF0D1B36))
+                                    .border(1.5.dp, LoginCyan.copy(alpha = 0.45f), logoShape),
+                                contentAlignment = Alignment.Center
+                            ) {
+                                Image(
+                                    painter = painterResource(id = R.drawable.oneclick_logo),
+                                    contentDescription = "OneClick Official Logo",
+                                    contentScale = ContentScale.Crop,
+                                    modifier = Modifier
+                                        .size(56.dp)
+                                        .clip(RoundedCornerShape(13.dp))
+                                )
+                            }
+
+                            Spacer(modifier = Modifier.height(16.dp))
+
+                            // Pill badge: • ISP ADMIN & NOC PORTAL
+                            Surface(
+                                color = Color(0xFF0E2342),
+                                border = BorderStroke(1.dp, LoginCyan.copy(alpha = 0.35f)),
+                                shape = RoundedCornerShape(50)
+                            ) {
+                                Row(
+                                    modifier = Modifier.padding(horizontal = 12.dp, vertical = 5.dp),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(6.dp)
+                                ) {
+                                    Box(
+                                        modifier = Modifier
+                                            .size(6.dp)
+                                            .clip(CircleShape)
+                                            .background(LoginOrange)
+                                    )
+                                    Text(
+                                        text = "ISP ADMIN & NOC PORTAL",
+                                        color = LoginCyan,
+                                        fontSize = 10.sp,
+                                        fontWeight = FontWeight.ExtraBold,
+                                        letterSpacing = 0.9.sp,
+                                        maxLines = 1
+                                    )
+                                }
+                            }
+
+                            Spacer(modifier = Modifier.height(14.dp))
+
+                            Text(
+                                text = "Operator Login",
+                                color = Color.White,
+                                fontSize = 26.sp,
+                                fontWeight = FontWeight.ExtraBold,
+                                textAlign = TextAlign.Center
+                            )
+
+                            Spacer(modifier = Modifier.height(8.dp))
+
+                            Text(
+                                text = "Sign in with your authorized operator credentials to access OneClick network, billing, and subscriber operations.",
+                                color = LoginMutedText,
+                                fontSize = 13.sp,
+                                lineHeight = 19.sp,
+                                textAlign = TextAlign.Center
+                            )
+
+                            Spacer(modifier = Modifier.height(24.dp))
+
+                            // USERNAME Label + Empty Dark Input Field
+                            Column(
+                                modifier = Modifier.fillMaxWidth(),
+                                verticalArrangement = Arrangement.spacedBy(6.dp)
+                            ) {
+                                Text(
+                                    text = "USERNAME",
+                                    color = LoginLabelLight,
+                                    fontSize = 11.sp,
+                                    fontWeight = FontWeight.Bold,
+                                    letterSpacing = 0.8.sp
+                                )
+                                OutlinedTextField(
+                                    value = usernameInput,
+                                    onValueChange = {
+                                        usernameInput = it
+                                        errorMessage = null
+                                    },
+                                    placeholder = {
+                                        Text(
+                                            text = "Enter username",
+                                            color = LoginPlaceholderGray,
+                                            fontSize = 14.sp
+                                        )
+                                    },
+                                    leadingIcon = {
+                                        Icon(
+                                            imageVector = Icons.Outlined.Person,
+                                            contentDescription = "Username",
+                                            tint = LoginCyan,
+                                            modifier = Modifier.size(19.dp)
+                                        )
+                                    },
+                                    singleLine = true,
+                                    textStyle = TextStyle(
+                                        color = Color.White,
+                                        fontSize = 14.sp,
+                                        fontWeight = FontWeight.Medium
+                                    ),
+                                    shape = RoundedCornerShape(12.dp),
+                                    colors = OutlinedTextFieldDefaults.colors(
+                                        focusedContainerColor = LoginFieldBg,
+                                        unfocusedContainerColor = LoginFieldBg,
+                                        focusedBorderColor = LoginCyan,
+                                        unfocusedBorderColor = LoginFieldBorder,
+                                        cursorColor = LoginOrange,
+                                        focusedTextColor = Color.White,
+                                        unfocusedTextColor = Color.White
+                                    ),
+                                    keyboardOptions = KeyboardOptions(
+                                        keyboardType = KeyboardType.Text,
+                                        imeAction = ImeAction.Next
+                                    ),
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .testTag("noc_username_input")
+                                )
+                            }
+
+                            Spacer(modifier = Modifier.height(16.dp))
+
+                            // PASSWORD Label + Empty Dark Password Field with Eye Toggle
+                            Column(
+                                modifier = Modifier.fillMaxWidth(),
+                                verticalArrangement = Arrangement.spacedBy(6.dp)
+                            ) {
+                                Text(
+                                    text = "PASSWORD",
+                                    color = LoginLabelLight,
+                                    fontSize = 11.sp,
+                                    fontWeight = FontWeight.Bold,
+                                    letterSpacing = 0.8.sp
+                                )
+                                OutlinedTextField(
+                                    value = passInput,
+                                    onValueChange = {
+                                        passInput = it
+                                        errorMessage = null
+                                    },
+                                    placeholder = {
+                                        Text(
+                                            text = "Enter password",
+                                            color = LoginPlaceholderGray,
+                                            fontSize = 14.sp
+                                        )
+                                    },
+                                    leadingIcon = {
+                                        Icon(
+                                            imageVector = Icons.Outlined.VpnKey,
+                                            contentDescription = "Password",
+                                            tint = LoginOrange,
+                                            modifier = Modifier.size(19.dp)
+                                        )
+                                    },
+                                    trailingIcon = {
+                                        IconButton(
+                                            onClick = { passwordVisible = !passwordVisible },
+                                            modifier = Modifier.testTag("noc_password_visibility_btn")
+                                        ) {
+                                            Icon(
+                                                imageVector = if (passwordVisible) {
+                                                    Icons.Outlined.VisibilityOff
+                                                } else {
+                                                    Icons.Outlined.Visibility
+                                                },
+                                                contentDescription = if (passwordVisible) {
+                                                    "Hide password"
+                                                } else {
+                                                    "Show password"
+                                                },
+                                                tint = LoginMutedText,
+                                                modifier = Modifier.size(20.dp)
+                                            )
+                                        }
+                                    },
+                                    singleLine = true,
+                                    visualTransformation = if (passwordVisible) {
+                                        VisualTransformation.None
+                                    } else {
+                                        PasswordVisualTransformation()
+                                    },
+                                    textStyle = TextStyle(
+                                        color = Color.White,
+                                        fontSize = 14.sp,
+                                        fontWeight = FontWeight.Medium
+                                    ),
+                                    shape = RoundedCornerShape(12.dp),
+                                    colors = OutlinedTextFieldDefaults.colors(
+                                        focusedContainerColor = LoginFieldBg,
+                                        unfocusedContainerColor = LoginFieldBg,
+                                        focusedBorderColor = LoginOrange,
+                                        unfocusedBorderColor = LoginFieldBorder,
+                                        cursorColor = LoginOrange,
+                                        focusedTextColor = Color.White,
+                                        unfocusedTextColor = Color.White
+                                    ),
+                                    keyboardOptions = KeyboardOptions(
+                                        keyboardType = KeyboardType.Password,
+                                        imeAction = ImeAction.Done
+                                    ),
+                                    keyboardActions = KeyboardActions(
+                                        onDone = { attemptSignIn() }
+                                    ),
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .testTag("noc_password_input")
+                                )
+                            }
+
+                            AnimatedVisibility(visible = errorMessage != null) {
+                                Surface(
+                                    color = Color(0xFF45121B),
+                                    border = BorderStroke(1.dp, Color(0xFFEF4444).copy(alpha = 0.55f)),
+                                    shape = RoundedCornerShape(10.dp),
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .padding(top = 12.dp)
+                                ) {
+                                    Text(
+                                        text = errorMessage.orEmpty(),
+                                        color = Color(0xFFFCA5A5),
+                                        fontSize = 12.sp,
+                                        fontWeight = FontWeight.Medium,
+                                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp)
+                                    )
+                                }
+                            }
+
+                            Spacer(modifier = Modifier.height(20.dp))
+
+                            // Bright Orange Sign In Button with Lock Icon
+                            Button(
+                                onClick = { attemptSignIn() },
+                                shape = RoundedCornerShape(12.dp),
+                                colors = ButtonDefaults.buttonColors(
+                                    containerColor = Color.Transparent,
+                                    contentColor = Color.White
+                                ),
+                                contentPadding = PaddingValues(0.dp),
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .height(50.dp)
+                                    .testTag("noc_login_submit_btn")
+                            ) {
+                                Box(
+                                    modifier = Modifier
+                                        .fillMaxSize()
+                                        .background(
+                                            brush = Brush.horizontalGradient(
+                                                colors = listOf(LoginOrangeDeep, LoginOrange, Color(0xFFFF9800))
+                                            ),
+                                            shape = RoundedCornerShape(12.dp)
+                                        ),
+                                    contentAlignment = Alignment.Center
+                                ) {
+                                    Row(
+                                        verticalAlignment = Alignment.CenterVertically,
+                                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                                    ) {
+                                        Icon(
+                                            imageVector = Icons.Outlined.LockOpen,
+                                            contentDescription = null,
+                                            tint = Color.White,
+                                            modifier = Modifier.size(18.dp)
+                                        )
+                                        Text(
+                                            text = "Sign In",
+                                            color = Color.White,
+                                            fontSize = 15.sp,
+                                            fontWeight = FontWeight.Bold
+                                        )
+                                    }
+                                }
+                            }
+
+                            Spacer(modifier = Modifier.height(14.dp))
+
+                            // Trouble signing in? / Forgot ID / Password?
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.SpaceBetween
+                            ) {
+                                Text(
+                                    text = "Trouble signing in?",
+                                    color = LoginMutedText,
+                                    fontSize = 12.sp
+                                )
+                                Box(
+                                    modifier = Modifier
+                                        .minimumInteractiveComponentSize()
+                                        .clip(RoundedCornerShape(8.dp))
+                                        .clickable { showForgotHelp = !showForgotHelp }
+                                        .padding(horizontal = 4.dp, vertical = 6.dp)
+                                        .testTag("noc_forgot_credentials_btn"),
+                                    contentAlignment = Alignment.Center
+                                ) {
+                                    Text(
+                                        text = "Forgot ID / Password?",
+                                        color = LoginCyan,
+                                        fontSize = 12.sp,
+                                        fontWeight = FontWeight.SemiBold
+                                    )
+                                }
+                            }
+
+                            AnimatedVisibility(visible = showForgotHelp) {
+                                Surface(
+                                    color = Color(0xFF0D1B35),
+                                    border = BorderStroke(1.dp, LoginCyan.copy(alpha = 0.3f)),
+                                    shape = RoundedCornerShape(12.dp),
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .padding(top = 8.dp)
+                                ) {
+                                    Column(
+                                        modifier = Modifier.padding(12.dp),
+                                        verticalArrangement = Arrangement.spacedBy(8.dp)
+                                    ) {
+                                        Text(
+                                            text = "For NOC credential reset or new operator access, contact OneClick Admin Desk on +91 $supportPhone.",
+                                            color = Color(0xFFCBD5E1),
+                                            fontSize = 12.sp,
+                                            lineHeight = 17.sp
+                                        )
+                                        Surface(
+                                            onClick = {
+                                                launchWhatsApp(context, supportPhone, onShowMessage)
+                                            },
+                                            color = Color(0xFF143154),
+                                            border = BorderStroke(1.dp, LoginCyan.copy(alpha = 0.4f)),
+                                            shape = RoundedCornerShape(10.dp),
+                                            modifier = Modifier
+                                                .fillMaxWidth()
+                                                .heightIn(min = 48.dp)
+                                                .testTag("noc_contact_admin_support_btn")
+                                        ) {
+                                            Row(
+                                                modifier = Modifier
+                                                    .fillMaxWidth()
+                                                    .padding(horizontal = 12.dp, vertical = 10.dp),
+                                                verticalAlignment = Alignment.CenterVertically,
+                                                horizontalArrangement = Arrangement.Center
+                                            ) {
+                                                Icon(
+                                                    imageVector = Icons.Outlined.SupportAgent,
+                                                    contentDescription = null,
+                                                    tint = LoginCyan,
+                                                    modifier = Modifier.size(18.dp)
+                                                )
+                                                Spacer(Modifier.width(6.dp))
+                                                Text(
+                                                    text = "Contact NOC Support Desk",
+                                                    color = Color.White,
+                                                    fontSize = 12.5.sp,
+                                                    fontWeight = FontWeight.Bold
+                                                )
+                                            }
+                                        }
+                                    }
+                                }
+                            }
+
+                            Spacer(modifier = Modifier.height(10.dp))
+                            HorizontalDivider(color = Color.White.copy(alpha = 0.08f))
+                            Spacer(modifier = Modifier.height(10.dp))
+
+                            // Footer Row: Authorized Operators Only & ← Return to Website / Back to Home
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.SpaceBetween
+                            ) {
+                                Row(
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(5.dp),
+                                    modifier = Modifier.weight(1f)
+                                ) {
+                                    Icon(
+                                        imageVector = Icons.Outlined.Lock,
+                                        contentDescription = null,
+                                        tint = LoginCyan,
+                                        modifier = Modifier.size(13.dp)
+                                    )
+                                    Text(
+                                        text = "Authorized OneClick ISP Operators Only",
+                                        color = LoginMutedText,
+                                        fontSize = 10.5.sp,
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis
+                                    )
+                                }
+
+                                Box(
+                                    modifier = Modifier
+                                        .minimumInteractiveComponentSize()
+                                        .clip(RoundedCornerShape(8.dp))
+                                        .clickable(onClick = onDismiss)
+                                        .padding(horizontal = 6.dp, vertical = 6.dp)
+                                        .testTag("noc_return_home_btn"),
+                                    contentAlignment = Alignment.Center
+                                ) {
+                                    Text(
+                                        text = "← Back to Home",
+                                        color = LoginOrange,
+                                        fontSize = 11.5.sp,
+                                        fontWeight = FontWeight.SemiBold,
+                                        maxLines = 1
+                                    )
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+}

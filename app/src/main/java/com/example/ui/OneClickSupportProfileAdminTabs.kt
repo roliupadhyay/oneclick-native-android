@@ -1,5 +1,6 @@
 package com.example.ui
 
+import android.app.Activity
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
@@ -100,6 +101,7 @@ import com.example.ui.theme.OneClickTextMuted
 import com.example.ui.theme.OneClickTextPrimary
 import com.example.ui.theme.OneClickWhatsAppGreen
 import com.example.ui.theme.OneClickWhite
+import com.example.viewmodel.CustomerLoginMode
 import com.example.viewmodel.CustomerPortalUiState
 import com.example.viewmodel.PlanCheckoutRequest
 import kotlinx.coroutines.delay
@@ -347,9 +349,9 @@ fun TrackAndAdminTab(
     hasAdminAccess: Boolean,
     onTrackMobile: (String) -> Unit,
     onSelectLanguage: (AlertLanguage) -> Unit,
-    onLookupCustomerAndSendOtp: (String) -> Unit,
+    onLookupCustomerAndSendOtp: (String, CustomerLoginMode, Activity?) -> Unit,
     onVerifyCustomerOtp: (String) -> Unit,
-    onResendCustomerOtp: () -> Unit,
+    onResendCustomerOtp: (Activity?) -> Unit,
     onResetCustomerOtpStep: () -> Unit,
     onLogoutCustomerPortal: () -> Unit,
     onOpenPayBill: (String, Double, Int, Int) -> Unit,

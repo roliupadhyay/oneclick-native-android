@@ -5,39 +5,60 @@ import android.content.Intent
 import android.graphics.Paint
 import android.graphics.pdf.PdfDocument
 import android.net.Uri
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
+import androidx.compose.foundation.basicMarquee
 import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
-import androidx.compose.foundation.basicMarquee
-import androidx.compose.foundation.clickable
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.OpenInNew
 import androidx.compose.material.icons.filled.AccountCircle
 import androidx.compose.material.icons.filled.AdminPanelSettings
 import androidx.compose.material.icons.filled.Campaign
 import androidx.compose.material.icons.filled.Chat
+import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.ContentCopy
+import androidx.compose.material.icons.filled.Menu
 import androidx.compose.material.icons.filled.Notifications
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.filled.SystemUpdate
 import androidx.compose.material.icons.filled.Verified
+import androidx.compose.material.icons.outlined.AccountCircle
+import androidx.compose.material.icons.outlined.AddCircleOutline
+import androidx.compose.material.icons.outlined.AdminPanelSettings
+import androidx.compose.material.icons.outlined.Autorenew
+import androidx.compose.material.icons.outlined.Home
+import androidx.compose.material.icons.outlined.Router
+import androidx.compose.material.icons.outlined.Search
+import androidx.compose.material.icons.outlined.Share
+import androidx.compose.material.icons.outlined.Tv
+import androidx.compose.material.icons.outlined.Wifi
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Badge
 import androidx.compose.material3.BadgedBox
@@ -120,7 +141,8 @@ fun OneClickWebsiteTopBar(
     onNotificationsClick: () -> Unit,
     onCustomerLoginClick: () -> Unit,
     onOperatorLoginClick: () -> Unit,
-    onTrackAdminClick: () -> Unit
+    onTrackAdminClick: () -> Unit,
+    onMenuClick: () -> Unit
 ) {
     Surface(
         color = Color(0xFF0C1228),
@@ -131,16 +153,27 @@ fun OneClickWebsiteTopBar(
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(horizontal = 12.dp, vertical = 10.dp),
+                    .padding(start = 2.dp, end = 8.dp, top = 6.dp, bottom = 6.dp),
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.SpaceBetween
             ) {
                 Row(
                     verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    horizontalArrangement = Arrangement.spacedBy(4.dp),
                     modifier = Modifier.weight(1f)
                 ) {
-                    OneClickBrandLogo()
+                    IconButton(
+                        onClick = onMenuClick,
+                        modifier = Modifier.testTag("top_menu_hamburger_btn")
+                    ) {
+                        Icon(
+                            imageVector = Icons.Filled.Menu,
+                            contentDescription = "Open Navigation Menu",
+                            tint = Color.White,
+                            modifier = Modifier.size(22.dp)
+                        )
+                    }
+                    OneClickBrandLogo(modifier = Modifier.size(32.dp))
                     Column {
                         Text(
                             text = buildAnnotatedString {
@@ -151,19 +184,19 @@ fun OneClickWebsiteTopBar(
                                     append("CLICK")
                                 }
                             },
-                            fontSize = 17.sp,
-                            lineHeight = 19.sp,
-                            letterSpacing = 0.5.sp,
+                            fontSize = 14.sp,
+                            lineHeight = 16.sp,
+                            letterSpacing = 0.2.sp,
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis
                         )
                         Text(
-                            text = if (isAdminMode) "OPERATOR ADMIN PORTAL" else "INTERNET BROADBAND",
-                            fontSize = 9.sp,
-                            lineHeight = 11.sp,
+                            text = if (isAdminMode) "OPERATOR ADMIN" else "INTERNET",
+                            fontSize = 8.sp,
+                            lineHeight = 10.sp,
                             fontWeight = FontWeight.Bold,
                             color = Color(0xFF38BDF8),
-                            letterSpacing = 0.8.sp,
+                            letterSpacing = 0.5.sp,
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis
                         )
@@ -172,13 +205,11 @@ fun OneClickWebsiteTopBar(
 
                 Row(
                     verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(4.dp)
+                    horizontalArrangement = Arrangement.spacedBy(3.dp)
                 ) {
                     IconButton(
                         onClick = onNotificationsClick,
-                        modifier = Modifier
-                            .size(40.dp)
-                            .testTag("top_notifications_btn")
+                        modifier = Modifier.testTag("top_notifications_btn")
                     ) {
                         BadgedBox(
                             badge = {
@@ -215,7 +246,7 @@ fun OneClickWebsiteTopBar(
                                 horizontalArrangement = Arrangement.spacedBy(4.dp)
                             ) {
                                 Icon(Icons.Filled.AdminPanelSettings, contentDescription = null, tint = Color.White, modifier = Modifier.size(14.dp))
-                                Text("Exit Admin", style = MaterialTheme.typography.labelSmall, color = Color.White, fontWeight = FontWeight.Bold)
+                                Text("Exit Admin", style = MaterialTheme.typography.labelSmall, color = Color.White, fontWeight = FontWeight.Bold, maxLines = 1)
                             }
                         }
                     } else {
@@ -227,12 +258,12 @@ fun OneClickWebsiteTopBar(
                             modifier = Modifier.testTag("top_customer_login_btn")
                         ) {
                             Row(
-                                modifier = Modifier.padding(horizontal = 8.dp, vertical = 5.dp),
+                                modifier = Modifier.padding(horizontal = 7.dp, vertical = 5.dp),
                                 verticalAlignment = Alignment.CenterVertically,
                                 horizontalArrangement = Arrangement.spacedBy(3.dp)
                             ) {
-                                Icon(Icons.Filled.AccountCircle, contentDescription = null, tint = Color.White, modifier = Modifier.size(13.dp))
-                                Text("Customer", style = MaterialTheme.typography.labelSmall, color = Color.White, fontWeight = FontWeight.Bold, fontSize = 11.sp)
+                                Icon(Icons.Filled.AccountCircle, contentDescription = null, tint = Color.White, modifier = Modifier.size(12.dp))
+                                Text("Customer", style = MaterialTheme.typography.labelSmall, color = Color.White, fontWeight = FontWeight.Bold, fontSize = 10.5.sp, maxLines = 1)
                             }
                         }
 
@@ -244,12 +275,12 @@ fun OneClickWebsiteTopBar(
                             modifier = Modifier.testTag("top_operator_login_btn")
                         ) {
                             Row(
-                                modifier = Modifier.padding(horizontal = 8.dp, vertical = 5.dp),
+                                modifier = Modifier.padding(horizontal = 7.dp, vertical = 5.dp),
                                 verticalAlignment = Alignment.CenterVertically,
                                 horizontalArrangement = Arrangement.spacedBy(3.dp)
                             ) {
-                                Icon(Icons.Filled.AdminPanelSettings, contentDescription = null, tint = OneClickOrangeBright, modifier = Modifier.size(13.dp))
-                                Text("Admin/NOC", style = MaterialTheme.typography.labelSmall, color = Color.White, fontWeight = FontWeight.Bold, fontSize = 11.sp)
+                                Icon(Icons.Filled.AdminPanelSettings, contentDescription = null, tint = OneClickOrangeBright, modifier = Modifier.size(12.dp))
+                                Text("Admin/NOC", style = MaterialTheme.typography.labelSmall, color = Color.White, fontWeight = FontWeight.Bold, fontSize = 10.5.sp, maxLines = 1)
                             }
                         }
                     }
@@ -801,5 +832,340 @@ fun generateAndShareInvoicePdf(
         context.startActivity(Intent.createChooser(shareIntent, "Download / Share Bill PDF"))
     } catch (e: Exception) {
         onError(e.localizedMessage ?: "Failed to generate Bill PDF")
+    }
+}
+
+enum class DrawerMenuItemId {
+    HOME,
+    FIBER_PLANS,
+    IPTV_OTT,
+    RENEW_PLAN,
+    BOOK_CONNECTION,
+    TRACK_BOOKING,
+    WIFI_SHIFTING
+}
+
+private data class DrawerNavItem(
+    val id: DrawerMenuItemId,
+    val label: String,
+    val icon: androidx.compose.ui.graphics.vector.ImageVector,
+    val testTag: String
+)
+
+@Composable
+fun OneClickSideDrawerContent(
+    currentTab: Int,
+    plansFilter: String,
+    isCheckoutOpen: Boolean,
+    isAdminMode: Boolean,
+    onSelectMenu: (DrawerMenuItemId) -> Unit,
+    onOpenCustomerLogin: () -> Unit,
+    onOpenOperatorLogin: () -> Unit,
+    onDownloadApk: () -> Unit,
+    onShareApp: () -> Unit,
+    onClose: () -> Unit
+) {
+    val activeItemId: DrawerMenuItemId? = when {
+        isAdminMode -> null
+        isCheckoutOpen -> DrawerMenuItemId.RENEW_PLAN
+        currentTab == 0 -> DrawerMenuItemId.HOME
+        currentTab == 1 && plansFilter.equals("IPTV", ignoreCase = true) -> DrawerMenuItemId.IPTV_OTT
+        currentTab == 1 -> DrawerMenuItemId.FIBER_PLANS
+        currentTab == 2 -> DrawerMenuItemId.BOOK_CONNECTION
+        currentTab == 3 -> DrawerMenuItemId.WIFI_SHIFTING
+        currentTab == 4 -> DrawerMenuItemId.TRACK_BOOKING
+        else -> null
+    }
+
+    val menuItems = remember {
+        listOf(
+            DrawerNavItem(DrawerMenuItemId.HOME, "Home", Icons.Outlined.Home, "drawer_item_home"),
+            DrawerNavItem(DrawerMenuItemId.FIBER_PLANS, "Fiber Plans", Icons.Outlined.Wifi, "drawer_item_fiber_plans"),
+            DrawerNavItem(DrawerMenuItemId.IPTV_OTT, "IPTV & OTT", Icons.Outlined.Tv, "drawer_item_iptv_ott"),
+            DrawerNavItem(DrawerMenuItemId.RENEW_PLAN, "Renew Plan", Icons.Outlined.Autorenew, "drawer_item_renew_plan"),
+            DrawerNavItem(DrawerMenuItemId.BOOK_CONNECTION, "Book Connection @ ₹300", Icons.Outlined.AddCircleOutline, "drawer_item_book_connection"),
+            DrawerNavItem(DrawerMenuItemId.TRACK_BOOKING, "Track Booking", Icons.Outlined.Search, "drawer_item_track_booking"),
+            DrawerNavItem(DrawerMenuItemId.WIFI_SHIFTING, "Wi-Fi & Shifting", Icons.Outlined.Router, "drawer_item_wifi_shifting")
+        )
+    }
+
+    Surface(
+        color = Color(0xFF070F22),
+        modifier = Modifier.fillMaxSize()
+    ) {
+        Column(
+            modifier = Modifier
+                .fillMaxSize()
+                .statusBarsPadding()
+                .navigationBarsPadding()
+        ) {
+            // 1. Header Design (#0B1F46)
+            Surface(
+                color = Color(0xFF0B1F46),
+                modifier = Modifier.fillMaxWidth()
+            ) {
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(start = 16.dp, end = 6.dp, top = 12.dp, bottom = 12.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.SpaceBetween
+                ) {
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(10.dp),
+                        modifier = Modifier.weight(1f)
+                    ) {
+                        OneClickBrandLogo()
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text(
+                                text = buildAnnotatedString {
+                                    withStyle(SpanStyle(color = Color.White, fontWeight = FontWeight.ExtraBold)) {
+                                        append("ONE")
+                                    }
+                                    withStyle(SpanStyle(color = OneClickOrangeBright, fontWeight = FontWeight.ExtraBold)) {
+                                        append("CLICK")
+                                    }
+                                },
+                                fontSize = 17.sp,
+                                lineHeight = 20.sp,
+                                fontWeight = FontWeight.ExtraBold,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis
+                            )
+                            Text(
+                                text = "INTERNET BROADBAND SERVICES",
+                                fontSize = 8.5.sp,
+                                lineHeight = 11.sp,
+                                fontWeight = FontWeight.Bold,
+                                color = Color(0xFF38BDF8),
+                                letterSpacing = 0.5.sp,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis
+                            )
+                        }
+                    }
+                    IconButton(
+                        onClick = onClose,
+                        modifier = Modifier.testTag("drawer_close_btn")
+                    ) {
+                        Icon(
+                            imageVector = Icons.Filled.Close,
+                            contentDescription = "Close Menu",
+                            tint = Color.White,
+                            modifier = Modifier.size(22.dp)
+                        )
+                    }
+                }
+            }
+
+            HorizontalDivider(color = Color.White.copy(alpha = 0.08f))
+
+            // 2. Scrollable Navigation Menu with Smooth Transitions
+            Column(
+                modifier = Modifier
+                    .weight(1f)
+                    .verticalScroll(rememberScrollState())
+                    .padding(horizontal = 12.dp, vertical = 12.dp),
+                verticalArrangement = Arrangement.spacedBy(6.dp)
+            ) {
+                menuItems.forEach { item ->
+                    val isActive = item.id == activeItemId
+                    val bgColor by animateColorAsState(
+                        targetValue = if (isActive) Color(0xFFFF6900) else Color.Transparent,
+                        animationSpec = tween(durationMillis = 220),
+                        label = "drawer_bg_${item.id.name}"
+                    )
+                    val iconTint by animateColorAsState(
+                        targetValue = if (isActive) Color.White else Color(0xFF94A3B8),
+                        animationSpec = tween(durationMillis = 220),
+                        label = "drawer_icon_${item.id.name}"
+                    )
+                    val textColor by animateColorAsState(
+                        targetValue = if (isActive) Color.White else Color(0xFFE2E8F0),
+                        animationSpec = tween(durationMillis = 220),
+                        label = "drawer_text_${item.id.name}"
+                    )
+
+                    Surface(
+                        onClick = {
+                            onClose()
+                            onSelectMenu(item.id)
+                        },
+                        color = bgColor,
+                        shape = RoundedCornerShape(18.dp),
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .heightIn(min = 48.dp)
+                            .testTag(item.testTag)
+                    ) {
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(horizontal = 14.dp, vertical = 12.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(12.dp)
+                        ) {
+                            Icon(
+                                imageVector = item.icon,
+                                contentDescription = item.label,
+                                tint = iconTint,
+                                modifier = Modifier.size(22.dp)
+                            )
+                            Text(
+                                text = item.label,
+                                style = MaterialTheme.typography.bodyMedium,
+                                fontWeight = if (isActive) FontWeight.Bold else FontWeight.SemiBold,
+                                color = textColor,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                                modifier = Modifier.weight(1f)
+                            )
+                        }
+                    }
+                }
+            }
+
+            HorizontalDivider(color = Color.White.copy(alpha = 0.08f))
+
+            // 4. Bottom Fixed Action Buttons
+            Surface(
+                color = Color(0xFF0B1F46),
+                modifier = Modifier.fillMaxWidth()
+            ) {
+                Column(
+                    modifier = Modifier.padding(horizontal = 12.dp, vertical = 12.dp),
+                    verticalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    // A. Customer Login / Sign Up
+                    Button(
+                        onClick = {
+                            onClose()
+                            onOpenCustomerLogin()
+                        },
+                        shape = RoundedCornerShape(14.dp),
+                        colors = ButtonDefaults.buttonColors(containerColor = Color(0xFFFF6900)),
+                        contentPadding = PaddingValues(horizontal = 14.dp, vertical = 10.dp),
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .heightIn(min = 48.dp)
+                            .testTag("drawer_customer_login_btn")
+                    ) {
+                        Icon(
+                            imageVector = Icons.Outlined.AccountCircle,
+                            contentDescription = null,
+                            tint = Color.White,
+                            modifier = Modifier.size(20.dp)
+                        )
+                        Spacer(Modifier.width(8.dp))
+                        Text(
+                            text = "Customer Login / Sign Up",
+                            fontWeight = FontWeight.Bold,
+                            color = Color.White,
+                            fontSize = 13.sp,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                    }
+
+                    // B. Download Official Android APK
+                    Button(
+                        onClick = {
+                            onClose()
+                            onDownloadApk()
+                        },
+                        shape = RoundedCornerShape(14.dp),
+                        colors = ButtonDefaults.buttonColors(containerColor = Color.White),
+                        contentPadding = PaddingValues(horizontal = 14.dp, vertical = 10.dp),
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .heightIn(min = 48.dp)
+                            .testTag("drawer_download_apk_btn")
+                    ) {
+                        Image(
+                            painter = painterResource(id = R.drawable.oneclick_logo),
+                            contentDescription = "OneClick App Icon",
+                            contentScale = ContentScale.Crop,
+                            modifier = Modifier
+                                .size(22.dp)
+                                .clip(RoundedCornerShape(6.dp))
+                        )
+                        Spacer(Modifier.width(8.dp))
+                        Text(
+                            text = "Download Official Android APK",
+                            fontWeight = FontWeight.Bold,
+                            color = Color(0xFF0B1F46),
+                            fontSize = 12.5.sp,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                    }
+
+                    // C. Share App & Refer Friend
+                    Button(
+                        onClick = {
+                            onClose()
+                            onShareApp()
+                        },
+                        shape = RoundedCornerShape(14.dp),
+                        colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF0D3349)),
+                        border = BorderStroke(1.dp, Color(0xFF22D3EE).copy(alpha = 0.35f)),
+                        contentPadding = PaddingValues(horizontal = 14.dp, vertical = 10.dp),
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .heightIn(min = 48.dp)
+                            .testTag("drawer_share_app_btn")
+                    ) {
+                        Icon(
+                            imageVector = Icons.Outlined.Share,
+                            contentDescription = null,
+                            tint = Color(0xFF22D3EE),
+                            modifier = Modifier.size(18.dp)
+                        )
+                        Spacer(Modifier.width(8.dp))
+                        Text(
+                            text = "Share App & Refer Friend",
+                            fontWeight = FontWeight.Bold,
+                            color = Color.White,
+                            fontSize = 13.sp,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                    }
+
+                    // D. Operator / Admin Portal
+                    Button(
+                        onClick = {
+                            onClose()
+                            onOpenOperatorLogin()
+                        },
+                        shape = RoundedCornerShape(14.dp),
+                        colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF142E63)),
+                        border = BorderStroke(1.dp, Color(0xFFFF6900).copy(alpha = 0.45f)),
+                        contentPadding = PaddingValues(horizontal = 14.dp, vertical = 10.dp),
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .heightIn(min = 48.dp)
+                            .testTag("drawer_admin_portal_btn")
+                    ) {
+                        Icon(
+                            imageVector = Icons.Outlined.AdminPanelSettings,
+                            contentDescription = null,
+                            tint = Color(0xFFFF6900),
+                            modifier = Modifier.size(18.dp)
+                        )
+                        Spacer(Modifier.width(8.dp))
+                        Text(
+                            text = "Operator / Admin Portal",
+                            fontWeight = FontWeight.Bold,
+                            color = Color.White,
+                            fontSize = 13.sp,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                    }
+                }
+            }
+        }
     }
 }

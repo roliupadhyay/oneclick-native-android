@@ -1,7 +1,16 @@
 package com.example.viewmodel
 
+import android.app.Activity
+import android.util.Log
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.google.firebase.FirebaseException
+import com.google.firebase.auth.FirebaseAuth
+import com.google.firebase.auth.PhoneAuthCredential
+import com.google.firebase.auth.PhoneAuthOptions
+import com.google.firebase.auth.PhoneAuthProvider
+import kotlinx.coroutines.tasks.await
+import java.util.concurrent.TimeUnit
 import com.example.data.AlertLanguage
 import com.example.data.AppUpdateInfo
 import com.example.data.BroadbandPlan
@@ -10,6 +19,13 @@ import com.example.data.CustomerAccountRecord
 import com.example.data.FiberPlanPackage
 import com.example.data.KycDocuments
 import com.example.data.NewConnectionRequest
+import com.example.data.NocActivityLog
+import com.example.data.NocOperatorAccount
+import com.example.data.NocOwnerVerificationConfig
+import com.example.data.NocPaymentRecord
+import com.example.data.NocPaytmConfig
+import com.example.data.NocTechJob
+import com.example.data.NocVisitorLog
 import com.example.data.OneClickCatalog
 import com.example.data.OneClickFirestoreBackend
 import com.example.data.OneClickLocalStore
@@ -55,13 +71,24 @@ enum class CustomerPortalStep {
     AUTHENTICATED
 }
 
+enum class CustomerLoginMode(val label: String) {
+    USER_ID_BOTH("User ID (Both)"),
+    EMAIL_OTP("Email OTP"),
+    MOBILE_OTP("Mobile OTP")
+}
+
 data class CustomerPortalUiState(
     val step: CustomerPortalStep = CustomerPortalStep.LOOKUP,
+    val loginMode: CustomerLoginMode = CustomerLoginMode.USER_ID_BOTH,
     val isLoading: Boolean = false,
     val errorMessage: String? = null,
     val infoMessage: String? = null,
     val pendingCustomer: CustomerAccountRecord? = null,
-    val authenticatedCustomer: CustomerAccountRecord? = null
+    val authenticatedCustomer: CustomerAccountRecord? = null,
+    val sentEmailChannel: Boolean = false,
+    val sentMobileApiChannel: Boolean = false,
+    val firebaseVerificationId: String? = null,
+    val maskedDeliverySummary: String = ""
 )
 
 @OptIn(ExperimentalCoroutinesApi::class)
@@ -105,11 +132,62 @@ class OneClickViewModel(
     private val _availableUpdate = MutableStateFlow<AppUpdateInfo?>(null)
     val availableUpdate: StateFlow<AppUpdateInfo?> = _availableUpdate.asStateFlow()
 
-    val siteSettings: StateFlow<SiteSettings> = firestoreBackend.observeSettings()
-        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000L), SiteSettings())
+    private val _manualCustomersSnapshot = MutableStateFlow<List<CustomerAccountRecord>>(emptyList())
 
-    val customersCount: StateFlow<Int> = firestoreBackend.observeCustomersCount()
-        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000L), 0)
+    val siteSettings: StateFlow<SiteSettings> = firestoreBackend.observeSettings()
+        .stateIn(viewModelScope, SharingStarted.Eagerly, SiteSettings())
+
+    val paytmConfig: StateFlow<NocPaytmConfig> = firestoreBackend.observePaytmConfig()
+        .stateIn(viewModelScope, SharingStarted.Eagerly, NocPaytmConfig())
+
+    val operatorAccounts: StateFlow<List<NocOperatorAccount>> = firestoreBackend.observeOperatorAccounts()
+        .stateIn(viewModelScope, SharingStarted.Eagerly, emptyList())
+
+    val ownerVerificationConfig: StateFlow<NocOwnerVerificationConfig> = firestoreBackend.observeOwnerVerificationConfig()
+        .stateIn(viewModelScope, SharingStarted.Eagerly, NocOwnerVerificationConfig())
+
+    val adminPassword: StateFlow<String> = firestoreBackend.observeAdminPassword()
+        .stateIn(viewModelScope, SharingStarted.Eagerly, localStore.getAdminPassword("9619"))
+
+    val allCustomers: StateFlow<List<CustomerAccountRecord>> = combine(
+        firestoreBackend.observeAllCustomers(),
+        _manualCustomersSnapshot
+    ) { liveList, manualList ->
+        when {
+            liveList.isNotEmpty() && liveList.size >= manualList.size -> liveList
+            manualList.isEmpty() -> liveList
+            else -> {
+                val merged = LinkedHashMap<String, CustomerAccountRecord>()
+                liveList.forEach { merged[it.id.ifBlank { it.customerId }] = it }
+                manualList.forEach { c ->
+                    val key = c.id.ifBlank { c.customerId }
+                    if (!merged.containsKey(key)) merged[key] = c
+                }
+                merged.values.sortedWith(
+                    compareByDescending<CustomerAccountRecord> { it.updatedAtMillis }
+                        .thenBy { it.fullName.lowercase() }
+                )
+            }
+        }
+    }.stateIn(viewModelScope, SharingStarted.Eagerly, emptyList())
+
+    val customersCount: StateFlow<Int> = allCustomers
+        .map { it.size }
+        .stateIn(viewModelScope, SharingStarted.Eagerly, 0)
+
+    init {
+        refreshCustomersSnapshotSilently()
+    }
+
+    private fun refreshCustomersSnapshotSilently() {
+        viewModelScope.launch {
+            firestoreBackend.fetchAllCustomersNow().onSuccess { fetched ->
+                if (fetched.isNotEmpty()) {
+                    _manualCustomersSnapshot.value = fetched
+                }
+            }
+        }
+    }
 
     val fiberPackages: StateFlow<List<FiberPlanPackage>> = combine(
         firestoreBackend.observePlans(),
@@ -133,7 +211,7 @@ class OneClickViewModel(
             if (!merged.containsKey(req.id)) merged[req.id] = req
         }
         UiState.Success(merged.values.sortedByDescending { it.createdAtMillis }) as UiState<List<NewConnectionRequest>>
-    }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000L), UiState.Success(localStore.requests.value))
+    }.stateIn(viewModelScope, SharingStarted.Eagerly, UiState.Success(localStore.requests.value))
 
     val trackedBookings: StateFlow<List<NewConnectionRequest>> = _trackedMobile
         .flatMapLatest { mobile ->
@@ -161,24 +239,97 @@ class OneClickViewModel(
         .map { UiState.Success(it) as UiState<List<UtrPaymentSubmission>> }
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000L), UiState.Success(localStore.payments.value))
 
+    val nocPayments: StateFlow<List<NocPaymentRecord>> = combine(
+        firestoreBackend.observePayments(),
+        localStore.payments,
+        requestsState
+    ) { remotePayments, localUtrs, reqState ->
+        val merged = LinkedHashMap<String, NocPaymentRecord>()
+        remotePayments.forEach { merged[it.id] = it }
+        val knownUtrs = remotePayments.mapNotNull { it.utr.trim().takeIf(String::isNotBlank) }.toMutableSet()
+        val linkedBookingIds = remotePayments.mapNotNull { it.linkedBookingId.takeIf(String::isNotBlank) }.toMutableSet()
+
+        localUtrs.forEach { localPay ->
+            val key = "local_${localPay.id}"
+            if (localPay.utrNumber.isBlank() || localPay.utrNumber !in knownUtrs) {
+                merged[key] = NocPaymentRecord(
+                    id = key,
+                    customerName = localPay.customerName,
+                    mobile = localPay.mobileNumber,
+                    planName = localPay.planName,
+                    amount = localPay.amount,
+                    method = "UPI",
+                    utr = localPay.utrNumber,
+                    status = when (localPay.parsedStatus) {
+                        PaymentStatus.VERIFIED -> "Verified"
+                        PaymentStatus.REJECTED -> "Rejected"
+                        PaymentStatus.PENDING -> "Pending"
+                    },
+                    source = "Android UPI",
+                    createdAtMillis = localPay.createdAtMillis
+                )
+                if (localPay.utrNumber.isNotBlank()) knownUtrs.add(localPay.utrNumber)
+            }
+        }
+
+        val bookings = (reqState as? UiState.Success)?.data.orEmpty()
+        bookings.filter { it.bookingUtr.isNotBlank() && it.id !in linkedBookingIds && it.bookingUtr !in knownUtrs }
+            .forEach { booking ->
+                val key = "booking_${booking.id}"
+                merged[key] = NocPaymentRecord(
+                    id = key,
+                    customerName = booking.fullName,
+                    mobile = booking.mobileNumber,
+                    planName = booking.selectedPlanName.ifBlank { booking.bookingType },
+                    amount = booking.amount,
+                    method = "UPI",
+                    utr = booking.bookingUtr,
+                    status = when (booking.parsedStatus) {
+                        ConnectionStatus.APPROVED -> "Verified"
+                        ConnectionStatus.REJECTED -> "Rejected"
+                        ConnectionStatus.PENDING -> "Pending"
+                    },
+                    source = booking.bookingType,
+                    linkedBookingId = booking.id,
+                    createdAtMillis = booking.createdAtMillis
+                )
+            }
+        merged.values.sortedByDescending { it.createdAtMillis }
+    }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000L), emptyList())
+
     val ticketsState: StateFlow<UiState<List<SupportTicket>>> = combine(
         firestoreBackend.observeTickets(),
+        firestoreBackend.observeComplaints(),
         localStore.tickets
-    ) { remote, local ->
+    ) { remoteTickets, remoteComplaints, local ->
         val merged = LinkedHashMap<String, SupportTicket>()
-        remote.forEach { merged[it.id] = it }
+        remoteTickets.forEach { merged[it.id] = it }
+        remoteComplaints.forEach { merged[it.id] = it }
         local.forEach { tkt ->
             if (!merged.containsKey(tkt.id)) merged[tkt.id] = tkt
         }
         UiState.Success(merged.values.sortedByDescending { it.createdAtMillis }) as UiState<List<SupportTicket>>
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000L), UiState.Success(localStore.tickets.value))
 
+    val techJobs: StateFlow<List<NocTechJob>> = firestoreBackend.observeTechnicianJobs()
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000L), emptyList())
+
+    val visitorLogs: StateFlow<List<NocVisitorLog>> = firestoreBackend.observeVisitorLogs()
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000L), emptyList())
+
+    val activityLogs: StateFlow<List<NocActivityLog>> = firestoreBackend.observeActivityLogs()
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000L), emptyList())
+
     val alerts: StateFlow<List<PushAlert>> = combine(
         firestoreBackend.observeNotices(),
+        firestoreBackend.observeNetworkAlerts(),
         localStore.alerts
-    ) { remote, local ->
+    ) { remoteNotices, remoteNetworkAlerts, local ->
         val merged = LinkedHashMap<String, PushAlert>()
-        remote.forEach { merged[it.id] = it }
+        remoteNotices.forEach { merged[it.id] = it }
+        remoteNetworkAlerts.forEach { alert ->
+            if (!merged.containsKey(alert.id)) merged[alert.id] = alert
+        }
         local.forEach { alert ->
             if (!merged.containsKey(alert.id)) merged[alert.id] = alert
         }
@@ -196,6 +347,7 @@ class OneClickViewModel(
 
     fun setActiveTab(tab: Int, plansFilter: String? = null) {
         _portalState.value = _portalState.value.copy(
+            isAdminMode = false,
             activeTab = tab,
             plansFilter = plansFilter ?: _portalState.value.plansFilter
         )
@@ -205,6 +357,7 @@ class OneClickViewModel(
         _lastBookingIdPendingPayment.value = null
         val fallback = OneClickCatalog.buildBookingDropdownOptions(fiberPackages.value).first()
         _portalState.value = _portalState.value.copy(
+            isAdminMode = false,
             activeTab = 2,
             preselectedBookingPlan = planLabel ?: _portalState.value.preselectedBookingPlan.ifBlank { fallback }
         )
@@ -251,16 +404,43 @@ class OneClickViewModel(
             return
         }
         val nextAdmin = !st.isAdminMode
+        if (nextAdmin) {
+            refreshCustomersSnapshotSilently()
+        }
         _portalState.value = st.copy(isAdminMode = nextAdmin, activeTab = if (nextAdmin) 4 else 0)
         _snackbarMessage.value = if (nextAdmin) "NOC Command Center opened" else "Returned to Customer App"
     }
 
+    fun logoutOperatorAdmin() {
+        _portalState.value = _portalState.value.copy(
+            hasAdminAccess = false,
+            isAdminMode = false,
+            activeTab = 0
+        )
+        _snackbarMessage.value = "Logged out of NOC Command Center"
+    }
+
     fun verifyOperatorLogin(usernameInput: String, passwordInput: String): Boolean {
-        return if (usernameInput.trim().equals("oneclicknet", ignoreCase = true) &&
-            passwordInput.trim() == "9619"
-        ) {
+        val cleanUser = usernameInput.trim()
+        val cleanPass = passwordInput.trim()
+        val masterPass = adminPassword.value.ifBlank { localStore.getAdminPassword("9619") }
+        val localPass = localStore.getAdminPassword("9619")
+
+        val isMasterMatch = cleanUser.equals("oneclicknet", ignoreCase = true) &&
+            (cleanPass == masterPass || cleanPass == localPass)
+
+        val matchedSubOperator = operatorAccounts.value.firstOrNull { op ->
+            op.isActive &&
+                op.username.equals(cleanUser, ignoreCase = true) &&
+                op.password.isNotBlank() &&
+                op.password == cleanPass
+        }
+
+        return if (isMasterMatch || matchedSubOperator != null) {
+            refreshCustomersSnapshotSilently()
             _portalState.value = _portalState.value.copy(hasAdminAccess = true, isAdminMode = true)
-            _snackbarMessage.value = "Welcome to OneClick NOC Command Center!"
+            val welcomeRole = matchedSubOperator?.let { "${it.fullName} (${it.role})" } ?: "OneClick NOC Command Center"
+            _snackbarMessage.value = "Welcome to $welcomeRole!"
             true
         } else {
             _snackbarMessage.value = "Invalid NOC Admin username or password."
@@ -298,8 +478,8 @@ class OneClickViewModel(
             duration = extractDurationLabel(planName),
             amount = currentSettings.bookingFee,
             upiId = currentSettings.upiId,
-            bookingType = "New Connection",
-            status = "Pending"
+            bookingType = "new_connection",
+            status = "Order Received"
         )
         _lastBookingIdPendingPayment.value = created.id
         _pendingBookingTrackingId.value = created.trackingId
@@ -348,8 +528,9 @@ class OneClickViewModel(
         )
 
         val renewTrId = "RENEW/${(100000..999999).random()}"
+        val renewDocId = renewTrId.replace("/", "_")
         val renewBooking = NewConnectionRequest(
-            id = "renew_${payment.id}",
+            id = renewDocId,
             trackingId = renewTrId,
             fullName = customerName.ifBlank { "Customer ($mobileNumber)" },
             mobileNumber = mobileNumber.trim(),
@@ -361,13 +542,28 @@ class OneClickViewModel(
             duration = durationLabel,
             amount = amount,
             upiId = siteSettings.value.upiId,
-            bookingType = "Renew Plan",
-            status = "Pending",
+            bookingType = "renewal",
+            status = "Order Received",
             createdAtMillis = System.currentTimeMillis()
         )
 
         viewModelScope.launch {
             firestoreBackend.saveBooking(renewBooking)
+            firestoreBackend.savePaymentRecord(
+                NocPaymentRecord(
+                    id = "pay_${renewBooking.id}",
+                    customerName = renewBooking.fullName,
+                    mobile = renewBooking.mobileNumber,
+                    planName = planName,
+                    amount = amount,
+                    method = "UPI",
+                    utr = utrNumber.trim(),
+                    status = "Pending",
+                    source = "Android Renew Plan",
+                    linkedBookingId = renewBooking.id,
+                    createdAtMillis = renewBooking.createdAtMillis
+                )
+            )
         }
         _snackbarMessage.value = "Renewal synced (Tracking ID: $renewTrId)! Verifying within 5–10 mins."
     }
@@ -390,17 +586,210 @@ class OneClickViewModel(
         _snackbarMessage.value = "Support ticket raised! Our Kalyan East engineer will call $mobile."
     }
 
-    fun updateConnectionStatus(id: String, status: ConnectionStatus) {
+    fun updateConnectionStatus(id: String, status: ConnectionStatus, assignedTechnician: String? = null) {
         localStore.updateConnectionStatus(id, status)
+        if (status == ConnectionStatus.APPROVED) {
+            val matchedBooking = (requestsState.value as? UiState.Success)?.data
+                ?.firstOrNull { it.id == id }
+            if (matchedBooking != null) {
+                assignTechnicianAndApproveBooking(
+                    booking = matchedBooking,
+                    technicianName = assignedTechnician ?: "Kalyan East Fiber Team"
+                )
+                return
+            }
+        }
         viewModelScope.launch {
-            firestoreBackend.updateBookingStatus(id, status)
+            firestoreBackend.updateBookingStatus(id, status, assignedTechnician)
         }
         _snackbarMessage.value = "Booking status updated to ${status.label}"
+    }
+
+    fun assignTechnicianAndApproveBooking(booking: NewConnectionRequest, technicianName: String) {
+        val tech = technicianName.trim().ifBlank { "Kalyan East Fiber Team" }
+        localStore.updateConnectionStatus(booking.id, ConnectionStatus.APPROVED)
+        viewModelScope.launch {
+            val activationResult = firestoreBackend.approveAndActivateBooking(booking, tech)
+            firestoreBackend.saveTechnicianJob(
+                NocTechJob(
+                    customerName = booking.fullName,
+                    mobile = booking.mobileNumber,
+                    address = "${booking.fullAddress} (PIN: ${booking.pinCode})",
+                    jobType = if (booking.bookingType.contains("Renew", ignoreCase = true)) "Plan Renewal Follow-up" else "New Fiber Installation",
+                    technicianName = tech,
+                    status = "Assigned",
+                    notes = "Plan: ${booking.selectedPlanName} • Tracking: ${booking.trackingId}",
+                    linkedRefId = booking.trackingId.ifBlank { booking.id }
+                )
+            )
+            activationResult.fold(
+                onSuccess = { activated ->
+                    refreshCustomersSnapshotSilently()
+                    _snackbarMessage.value = "Activated ${activated.fullName} (ID: ${activated.customerId}, Exp: ${activated.expiryDate}) & synced to 'customers'!"
+                },
+                onFailure = {
+                    firestoreBackend.updateBookingStatus(booking.id, ConnectionStatus.APPROVED, tech)
+                    _snackbarMessage.value = "Booking approved & assigned to $tech!"
+                }
+            )
+        }
     }
 
     fun updatePaymentStatus(id: String, status: PaymentStatus) {
         localStore.updatePaymentStatus(id, status)
         _snackbarMessage.value = "Payment marked ${status.label}"
+    }
+
+    fun updateNocPaymentStatus(payment: NocPaymentRecord, newStatus: String) {
+        val mappedPayStatus = when {
+            newStatus.equals("Verified", ignoreCase = true) -> PaymentStatus.VERIFIED
+            newStatus.equals("Rejected", ignoreCase = true) -> PaymentStatus.REJECTED
+            else -> PaymentStatus.PENDING
+        }
+        val mappedConnStatus = when (mappedPayStatus) {
+            PaymentStatus.VERIFIED -> ConnectionStatus.APPROVED
+            PaymentStatus.REJECTED -> ConnectionStatus.REJECTED
+            PaymentStatus.PENDING -> ConnectionStatus.PENDING
+        }
+
+        if (payment.id.startsWith("local_")) {
+            localStore.updatePaymentStatus(payment.id.removePrefix("local_"), mappedPayStatus)
+        }
+
+        viewModelScope.launch {
+            if (!payment.id.startsWith("local_") && !payment.id.startsWith("booking_")) {
+                firestoreBackend.updatePaymentRecordStatus(payment.id, newStatus)
+            } else {
+                firestoreBackend.savePaymentRecord(
+                    payment.copy(
+                        id = if (payment.id.startsWith("booking_")) "pay_${payment.linkedBookingId}" else "",
+                        status = newStatus
+                    )
+                )
+            }
+            if (payment.linkedBookingId.isNotBlank()) {
+                localStore.updateConnectionStatus(payment.linkedBookingId, mappedConnStatus)
+                firestoreBackend.updateBookingStatus(payment.linkedBookingId, mappedConnStatus)
+            }
+            _snackbarMessage.value = "Payment for ${payment.customerName} marked $newStatus"
+        }
+    }
+
+    fun upsertCustomer(customer: CustomerAccountRecord) {
+        viewModelScope.launch {
+            val res = firestoreBackend.upsertCustomer(customer)
+            _snackbarMessage.value = if (res.isSuccess) {
+                "Customer ${customer.fullName} synced live to Firestore!"
+            } else {
+                "Failed to save customer: ${res.exceptionOrNull()?.message ?: "check connection"}"
+            }
+        }
+    }
+
+    fun updateCustomerStatus(docId: String, status: String) {
+        viewModelScope.launch {
+            val res = firestoreBackend.updateCustomerStatus(docId, status)
+            _snackbarMessage.value = if (res.isSuccess) {
+                "Subscriber status updated to $status"
+            } else {
+                "Unable to update subscriber status."
+            }
+        }
+    }
+
+    fun renewCustomerAccount(
+        customer: CustomerAccountRecord,
+        planName: String,
+        speedMbps: Int,
+        days: Int,
+        amount: Double,
+        method: String,
+        utr: String
+    ) {
+        val newExpiry = OneClickCatalog.calculateExpiryDate(days)
+        viewModelScope.launch {
+            val res = firestoreBackend.renewCustomer(
+                customer = customer,
+                planName = planName,
+                speedMbps = speedMbps,
+                newExpiryDate = newExpiry,
+                amount = amount,
+                method = method,
+                utr = utr
+            )
+            _snackbarMessage.value = if (res.isSuccess) {
+                "Renewed ${customer.fullName} ($planName) till $newExpiry!"
+            } else {
+                "Failed renewing customer: ${res.exceptionOrNull()?.message ?: "error"}"
+            }
+        }
+    }
+
+    fun recordManualPaymentOrBill(
+        customerId: String,
+        customerName: String,
+        mobile: String,
+        planName: String,
+        amount: Double,
+        method: String,
+        utr: String,
+        notes: String
+    ) {
+        viewModelScope.launch {
+            val res = firestoreBackend.savePaymentRecord(
+                NocPaymentRecord(
+                    customerId = customerId.trim(),
+                    customerName = customerName.trim(),
+                    mobile = mobile.filter(Char::isDigit).takeLast(10),
+                    planName = planName.trim(),
+                    amount = amount,
+                    method = method,
+                    utr = utr.trim(),
+                    status = "Verified",
+                    source = "Android NOC ($method)",
+                    notes = notes.trim()
+                )
+            )
+            _snackbarMessage.value = if (res.isSuccess) {
+                "Recorded ₹${amount.toInt()} $method collection & synced to Firestore!"
+            } else {
+                "Unable to record collection right now."
+            }
+        }
+    }
+
+    fun saveTechnicianJob(job: NocTechJob) {
+        viewModelScope.launch {
+            val res = firestoreBackend.saveTechnicianJob(job)
+            _snackbarMessage.value = if (res.isSuccess) {
+                "Technician job dispatched to ${job.technicianName}!"
+            } else {
+                "Failed creating technician job."
+            }
+        }
+    }
+
+    fun updateTechnicianJobStatus(jobId: String, status: String) {
+        viewModelScope.launch {
+            val res = firestoreBackend.updateTechnicianJobStatus(jobId, status)
+            _snackbarMessage.value = if (res.isSuccess) {
+                "Technician job marked $status"
+            } else {
+                "Unable to update technician job."
+            }
+        }
+    }
+
+    fun refreshNocCommandCenter() {
+        viewModelScope.launch {
+            val fetched = firestoreBackend.fetchAllCustomersNow().getOrNull()
+            if (!fetched.isNullOrEmpty()) {
+                _manualCustomersSnapshot.value = fetched
+            }
+            val totalCount = fetched?.size ?: allCustomers.value.size
+            firestoreBackend.logAdminActivity("NOC Sync Refreshed", "Live Firestore (default) streams verified ($totalCount subscribers)", "System")
+            _snackbarMessage.value = "Synced $totalCount subscribers & live queues from Firestore!"
+        }
     }
 
     fun updateTicketStatus(id: String, status: TicketStatus) {
@@ -416,7 +805,8 @@ class OneClickViewModel(
         price1M: Int,
         price6M: Int,
         price12M: Int,
-        price24M: Int
+        price24M: Int,
+        bonusDays: Int = 0
     ) {
         val current = fiberPackages.value.firstOrNull { it.speedMbps == speedMbps } ?: return
         val updatedPkg = current.copy(
@@ -425,7 +815,7 @@ class OneClickViewModel(
         _localPlanOverrides.value = _localPlanOverrides.value + (speedMbps to updatedPkg)
 
         viewModelScope.launch {
-            val res = firestoreBackend.upsertPlanRates(updatedPkg)
+            val res = firestoreBackend.upsertPlanRates(updatedPkg, bonusDays)
             _snackbarMessage.value = if (res.isSuccess) {
                 "${speedMbps} Mbps rates synced live to Firestore!"
             } else {
@@ -456,14 +846,113 @@ class OneClickViewModel(
             upiId = upiId.trim().ifBlank { OneClickCatalog.OFFICIAL_UPI_ID },
             bookingFee = if (bookingFee > 0.0) bookingFee else OneClickCatalog.BOOKING_FEE_AMOUNT
         )
+        saveFullSiteSettings(updated)
+    }
+
+    fun saveFullSiteSettings(updated: SiteSettings) {
         viewModelScope.launch {
             val res = firestoreBackend.updateSiteSettings(updated)
             _snackbarMessage.value = if (res.isSuccess) {
-                "Site settings synced two-way with Firestore 'settings'!"
+                "Website settings synced two-way with Firestore 'settings/general'!"
             } else {
                 "Unable to update Firestore 'settings' right now."
             }
         }
+    }
+
+    fun savePaytmConfig(config: NocPaytmConfig) {
+        viewModelScope.launch {
+            val res = firestoreBackend.savePaytmConfig(config)
+            _snackbarMessage.value = if (res.isSuccess) {
+                "Paytm & UPI gateway settings saved to Firestore!"
+            } else {
+                "Unable to save Paytm settings right now."
+            }
+        }
+    }
+
+    fun upsertOperatorAccount(account: NocOperatorAccount) {
+        viewModelScope.launch {
+            val res = firestoreBackend.upsertOperatorAccount(account)
+            _snackbarMessage.value = if (res.isSuccess) {
+                "Operator @${account.username} saved to Firestore!"
+            } else {
+                "Unable to save operator account."
+            }
+        }
+    }
+
+    fun toggleOperatorAccountActive(operatorId: String, isActive: Boolean) {
+        viewModelScope.launch {
+            val res = firestoreBackend.toggleOperatorAccountActive(operatorId, isActive)
+            _snackbarMessage.value = if (res.isSuccess) {
+                "Operator account ${if (isActive) "enabled" else "disabled"}."
+            } else {
+                "Unable to update operator status."
+            }
+        }
+    }
+
+    fun deleteOperatorAccount(operatorId: String) {
+        viewModelScope.launch {
+            val res = firestoreBackend.deleteOperatorAccount(operatorId)
+            _snackbarMessage.value = if (res.isSuccess) {
+                "Operator account removed from Firestore."
+            } else {
+                "Unable to remove operator account."
+            }
+        }
+    }
+
+    fun saveOwnerVerificationConfig(config: NocOwnerVerificationConfig) {
+        viewModelScope.launch {
+            val res = firestoreBackend.saveOwnerVerificationConfig(config)
+            _snackbarMessage.value = if (res.isSuccess) {
+                "Owner verification settings synced to Firestore!"
+            } else {
+                "Unable to save owner verification settings."
+            }
+        }
+    }
+
+    fun sendOwnerVerificationTestOtp(ownerEmail: String) {
+        val cleanEmail = ownerEmail.trim()
+        if (!cleanEmail.contains("@")) {
+            _snackbarMessage.value = "Enter a valid owner email address first."
+            return
+        }
+        viewModelScope.launch {
+            val res = backendClient.sendEmailOtp(
+                email = cleanEmail,
+                customerId = "OWNER-NOC",
+                mobile = ownerVerificationConfig.value.ownerMobile
+            )
+            _snackbarMessage.value = res.fold(
+                onSuccess = { "Test verification OTP dispatched to $cleanEmail!" },
+                onFailure = { "OTP server notice: ${it.message ?: "check connection"}" }
+            )
+        }
+    }
+
+    fun changeOperatorPassword(currentPass: String, newPass: String): Boolean {
+        val cleanCurr = currentPass.trim()
+        val cleanNew = newPass.trim()
+        val activePass = adminPassword.value.ifBlank { localStore.getAdminPassword("9619") }
+        val localPass = localStore.getAdminPassword("9619")
+        if (cleanCurr != activePass && cleanCurr != localPass) {
+            _snackbarMessage.value = "Current operator password is incorrect."
+            return false
+        }
+        localStore.setAdminPassword(cleanNew)
+        viewModelScope.launch {
+            val res = firestoreBackend.updateAdminPassword(cleanNew)
+            _snackbarMessage.value = if (res.isSuccess) {
+                "NOC Operator password updated & synced to Firestore!"
+            } else {
+                "Operator password updated locally (will sync when online)."
+            }
+        }
+        return true
     }
 
     fun publishNoticeAndPush(
@@ -515,150 +1004,423 @@ class OneClickViewModel(
         publishNoticeAndPush(titleEn = title, bodyEn = body, sendFcmPush = true)
     }
 
-    // --- Customer Portal Login (Firestore 'customers' + Live Email OTP) ---
-    fun lookupCustomerAndSendOtp(identifier: String) {
+    // --- Unified Customer Portal Login (Firestore 'customers' + 'bookings' + Dual Email / Mobile OTP) ---
+    fun lookupCustomerAndSendOtp(
+        identifier: String,
+        mode: CustomerLoginMode = CustomerLoginMode.USER_ID_BOTH,
+        activity: Activity? = null
+    ) {
         val clean = identifier.trim()
-        if (clean.length < 4) {
+        val inputDigits = clean.filter(Char::isDigit)
+        if (clean.length < 3 || (mode == CustomerLoginMode.MOBILE_OTP && inputDigits.length < 10 && !clean.contains("_"))) {
+            val hint = when (mode) {
+                CustomerLoginMode.EMAIL_OTP -> "Enter your registered email address, User ID, or 10-digit mobile number."
+                CustomerLoginMode.MOBILE_OTP -> "Enter your registered 10-digit mobile number."
+                CustomerLoginMode.USER_ID_BOTH -> "Enter a valid Customer User ID, 10-digit Mobile, Email, or Tracking ID."
+            }
             _customerPortalState.value = _customerPortalState.value.copy(
-                errorMessage = "Enter a valid Customer ID or 10-digit Mobile Number."
+                loginMode = mode,
+                errorMessage = hint
             )
             return
         }
 
         _customerPortalState.value = CustomerPortalUiState(
             step = CustomerPortalStep.LOOKUP,
+            loginMode = mode,
             isLoading = true
         )
 
         viewModelScope.launch {
             val lookupResult = firestoreBackend.findCustomerByIdOrMobile(clean)
-            val account = lookupResult.getOrNull()
+            val cleanTenDigits = clean.filter(Char::isDigit).takeIf { it.length >= 10 }?.takeLast(10).orEmpty()
+            val normalizedDocId = clean.replace("/", "_")
+
+            val cachedCustomerFallback = allCustomers.value.firstOrNull { c ->
+                c.id.equals(clean, ignoreCase = true) ||
+                    c.customerId.equals(clean, ignoreCase = true) ||
+                    c.email.trim().equals(clean, ignoreCase = true) ||
+                    c.fullName.trim().equals(clean, ignoreCase = true) ||
+                    (cleanTenDigits.length == 10 && c.mobileNumber.filter(Char::isDigit).takeLast(10) == cleanTenDigits)
+            }
+
+            val cachedBookingFallback = if (cachedCustomerFallback == null) {
+                val allReqs = (requestsState.value as? UiState.Success)?.data.orEmpty()
+                val matching = allReqs.filter { b ->
+                    b.trackingId.equals(clean, ignoreCase = true) ||
+                        b.id.equals(clean, ignoreCase = true) ||
+                        b.id.equals(normalizedDocId, ignoreCase = true) ||
+                        (clean.contains("@") && b.email.trim().equals(clean, ignoreCase = true)) ||
+                        (cleanTenDigits.length == 10 && b.mobileNumber.filter(Char::isDigit).takeLast(10) == cleanTenDigits)
+                }.sortedByDescending { it.createdAtMillis }
+                matching.firstOrNull()?.let { latest ->
+                    CustomerAccountRecord(
+                        id = "booking_${latest.id}",
+                        customerId = latest.trackingId.ifBlank { "OC-${cleanTenDigits.takeLast(4)}" },
+                        fullName = latest.fullName,
+                        mobileNumber = latest.mobileNumber,
+                        email = latest.email,
+                        address = "${latest.fullAddress} (PIN: ${latest.pinCode})",
+                        activePlan = latest.selectedPlanName,
+                        speedMbps = Regex("(\\d+)\\s*mbps", RegexOption.IGNORE_CASE)
+                            .find(latest.selectedPlanName)?.groupValues?.getOrNull(1)?.toIntOrNull() ?: 100,
+                        expiryDate = if (latest.parsedStatus == ConnectionStatus.APPROVED) {
+                            OneClickCatalog.calculateExpiryDate(30)
+                        } else {
+                            "Pending Activation"
+                        },
+                        status = latest.status.ifBlank { latest.parsedStatus.label },
+                        bills = matching.map { b ->
+                            com.example.data.CustomerBillRecord(
+                                invoiceNumber = b.trackingId.ifBlank { "OC-${b.id.takeLast(6).uppercase()}" },
+                                planName = b.selectedPlanName,
+                                amount = b.amount,
+                                billingDate = com.example.data.NocDateUtils.formatTimestamp(b.createdAtMillis),
+                                status = b.status.ifBlank { b.parsedStatus.label },
+                                utrNumber = b.bookingUtr
+                            )
+                        },
+                        pinCode = latest.pinCode,
+                        updatedAtMillis = latest.createdAtMillis
+                    )
+                }
+            } else {
+                null
+            }
+
+            val account = lookupResult.getOrNull() ?: cachedCustomerFallback ?: cachedBookingFallback
             if (account == null) {
                 val errMsg = if (lookupResult.isFailure) {
                     "Unable to reach customer records right now. Check connection or try again."
                 } else {
-                    "No customer account found for '$clean'. Please check Customer ID / Mobile Number or contact 7208749934."
+                    "No registered subscriber or booking found for '$clean'. Check your User ID, Mobile, Email, or Tracking ID."
                 }
                 _customerPortalState.value = CustomerPortalUiState(
                     step = CustomerPortalStep.LOOKUP,
+                    loginMode = mode,
                     isLoading = false,
                     errorMessage = errMsg
                 )
                 return@launch
             }
 
-            if (account.email.isBlank()) {
-                _customerPortalState.value = CustomerPortalUiState(
-                    step = CustomerPortalStep.LOOKUP,
-                    isLoading = false,
-                    errorMessage = "No registered email found for ${account.fullName}. Contact support 7208749934 to update your email."
-                )
-                return@launch
-            }
-
-            val otpResult = backendClient.sendEmailOtp(
-                email = account.email,
-                customerId = account.customerId,
-                mobile = account.mobileNumber
-            )
-
-            otpResult.fold(
-                onSuccess = { msg ->
-                    _customerPortalState.value = CustomerPortalUiState(
-                        step = CustomerPortalStep.VERIFY_OTP,
-                        isLoading = false,
-                        infoMessage = msg,
-                        pendingCustomer = account
-                    )
-                },
-                onFailure = { err ->
-                    _customerPortalState.value = CustomerPortalUiState(
-                        step = CustomerPortalStep.VERIFY_OTP,
-                        isLoading = false,
-                        pendingCustomer = account,
-                        errorMessage = "OTP email dispatch notice: ${err.message ?: "Unable to reach OTP server"}. Tap Resend OTP to retry."
-                    )
-                }
-            )
+            dispatchOtpForAccount(account = account, mode = mode, activity = activity)
         }
     }
 
-    fun resendCustomerOtp() {
-        val pending = _customerPortalState.value.pendingCustomer ?: return
-        _customerPortalState.value = _customerPortalState.value.copy(
+    private suspend fun dispatchOtpForAccount(
+        account: CustomerAccountRecord,
+        mode: CustomerLoginMode,
+        activity: Activity?
+    ) {
+        val cleanEmail = account.email.trim()
+        val hasEmail = cleanEmail.contains("@") && cleanEmail.contains(".")
+        val tenDigits = account.mobileNumber.filter(Char::isDigit).takeIf { it.length >= 10 }?.takeLast(10).orEmpty()
+        val hasMobile = tenDigits.length == 10
+
+        val wantEmail: Boolean
+        val wantMobile: Boolean
+        when (mode) {
+            CustomerLoginMode.EMAIL_OTP -> {
+                if (!hasEmail) {
+                    _customerPortalState.value = CustomerPortalUiState(
+                        step = CustomerPortalStep.LOOKUP,
+                        loginMode = mode,
+                        isLoading = false,
+                        errorMessage = if (hasMobile) {
+                            "No registered email is saved for ${account.fullName}. Switch to Mobile OTP tab to sign in via ${OneClickBackendClient.maskMobile(tenDigits)}."
+                        } else {
+                            "No registered email found for ${account.fullName}. Contact support 7208749934 to update your account."
+                        }
+                    )
+                    return
+                }
+                wantEmail = true
+                wantMobile = false
+            }
+            CustomerLoginMode.MOBILE_OTP -> {
+                if (!hasMobile) {
+                    _customerPortalState.value = CustomerPortalUiState(
+                        step = CustomerPortalStep.LOOKUP,
+                        loginMode = mode,
+                        isLoading = false,
+                        errorMessage = if (hasEmail) {
+                            "No 10-digit mobile number is saved for ${account.fullName}. Switch to Email OTP tab to sign in via ${OneClickBackendClient.maskEmail(cleanEmail)}."
+                        } else {
+                            "No registered mobile number found for ${account.fullName}. Contact support 7208749934."
+                        }
+                    )
+                    return
+                }
+                wantEmail = false
+                wantMobile = true
+            }
+            CustomerLoginMode.USER_ID_BOTH -> {
+                if (!hasEmail && !hasMobile) {
+                    _customerPortalState.value = CustomerPortalUiState(
+                        step = CustomerPortalStep.LOOKUP,
+                        loginMode = mode,
+                        isLoading = false,
+                        errorMessage = "No registered email or mobile found for ${account.fullName}. Contact support 7208749934 to update your contact details."
+                    )
+                    return
+                }
+                wantEmail = hasEmail
+                wantMobile = hasMobile
+            }
+        }
+
+        val maskedTargets = buildList {
+            if (wantEmail) add("Email: ${OneClickBackendClient.maskEmail(cleanEmail)}")
+            if (wantMobile) add("Mobile: ${OneClickBackendClient.maskMobile(tenDigits)}")
+        }.joinToString("  •  ")
+
+        var emailOk = false
+        var mobileApiOk = false
+        val dispatchErrors = mutableListOf<String>()
+
+        if (wantEmail) {
+            backendClient.sendEmailOtp(
+                email = cleanEmail,
+                customerId = account.customerId,
+                mobile = tenDigits
+            ).fold(
+                onSuccess = { emailOk = true },
+                onFailure = { err -> dispatchErrors.add("Email: ${err.message ?: "dispatch pending"}") }
+            )
+        }
+
+        if (wantMobile) {
+            backendClient.sendMobileOtp(
+                mobile = tenDigits,
+                customerId = account.customerId,
+                customerName = account.fullName
+            ).fold(
+                onSuccess = { mobileApiOk = true },
+                onFailure = { err -> dispatchErrors.add("WhatsApp/SMS: ${err.message ?: "checking Firebase SMS"}") }
+            )
+        }
+
+        // Also trigger Firebase Phone Auth SMS when mobile channel is requested and Activity is available
+        val startedPhoneAuth = if (wantMobile && activity != null) {
+            startFirebasePhoneAuth(tenDigits = tenDigits, activity = activity, account = account)
+            true
+        } else {
+            false
+        }
+
+        val sentList = buildList {
+            if (emailOk) add(OneClickBackendClient.maskEmail(cleanEmail))
+            if (mobileApiOk || startedPhoneAuth) add(OneClickBackendClient.maskMobile(tenDigits))
+        }
+
+        val infoText = when {
+            sentList.isNotEmpty() -> "6-digit OTP dispatched to ${sentList.joinToString(" & ")}. Enter either OTP below."
+            else -> null
+        }
+
+        val errText = if (sentList.isEmpty() && dispatchErrors.isNotEmpty()) {
+            "OTP dispatch notice: ${dispatchErrors.joinToString("; ")}. Tap Resend OTP to retry."
+        } else {
+            null
+        }
+
+        _customerPortalState.value = CustomerPortalUiState(
+            step = CustomerPortalStep.VERIFY_OTP,
+            loginMode = mode,
+            isLoading = false,
+            infoMessage = infoText,
+            errorMessage = errText,
+            pendingCustomer = account,
+            sentEmailChannel = emailOk,
+            sentMobileApiChannel = mobileApiOk,
+            firebaseVerificationId = _customerPortalState.value.firebaseVerificationId,
+            maskedDeliverySummary = maskedTargets
+        )
+    }
+
+    private fun startFirebasePhoneAuth(
+        tenDigits: String,
+        activity: Activity,
+        account: CustomerAccountRecord
+    ) {
+        try {
+            val auth = FirebaseAuth.getInstance()
+            val options = PhoneAuthOptions.newBuilder(auth)
+                .setPhoneNumber("+91$tenDigits")
+                .setTimeout(60L, TimeUnit.SECONDS)
+                .setActivity(activity)
+                .setCallbacks(object : PhoneAuthProvider.OnVerificationStateChangedCallbacks() {
+                    override fun onVerificationCompleted(credential: PhoneAuthCredential) {
+                        // Instant / auto-retrieval SMS verification succeeded
+                        viewModelScope.launch {
+                            try {
+                                auth.signInWithCredential(credential).await()
+                                val current = _customerPortalState.value
+                                if (current.step == CustomerPortalStep.VERIFY_OTP && current.pendingCustomer?.id == account.id) {
+                                    unlockCustomerPortal(account, "Mobile OTP auto-verified! Welcome back, ${account.fullName}.")
+                                }
+                            } catch (e: Exception) {
+                                Log.w("OneClickViewModel", "Auto phone credential sign-in skipped", e)
+                            }
+                        }
+                    }
+
+                    override fun onVerificationFailed(e: FirebaseException) {
+                        Log.w("OneClickViewModel", "Firebase Phone Auth notice: ${e.message}")
+                        val current = _customerPortalState.value
+                        if (current.step == CustomerPortalStep.VERIFY_OTP &&
+                            !current.sentEmailChannel &&
+                            !current.sentMobileApiChannel
+                        ) {
+                            _customerPortalState.value = current.copy(
+                                errorMessage = e.localizedMessage ?: "SMS OTP unavailable right now. Try Email OTP or tap Resend."
+                            )
+                        }
+                    }
+
+                    override fun onCodeSent(
+                        verificationId: String,
+                        token: PhoneAuthProvider.ForceResendingToken
+                    ) {
+                        val current = _customerPortalState.value
+                        if (current.step == CustomerPortalStep.VERIFY_OTP || current.pendingCustomer?.id == account.id) {
+                            val existingInfo = current.infoMessage.orEmpty()
+                            val smsSuffix = "SMS OTP sent to ${OneClickBackendClient.maskMobile(tenDigits)}."
+                            _customerPortalState.value = current.copy(
+                                firebaseVerificationId = verificationId,
+                                errorMessage = null,
+                                infoMessage = if (existingInfo.isBlank()) smsSuffix else existingInfo
+                            )
+                        }
+                    }
+                })
+                .build()
+            PhoneAuthProvider.verifyPhoneNumber(options)
+        } catch (e: Exception) {
+            Log.w("OneClickViewModel", "Unable to start Firebase Phone Auth", e)
+        }
+    }
+
+    fun resendCustomerOtp(activity: Activity? = null) {
+        val current = _customerPortalState.value
+        val pending = current.pendingCustomer ?: return
+        _customerPortalState.value = current.copy(
             isLoading = true,
             errorMessage = null,
-            infoMessage = null
+            infoMessage = null,
+            firebaseVerificationId = null
         )
         viewModelScope.launch {
-            val res = backendClient.sendEmailOtp(
-                email = pending.email,
-                customerId = pending.customerId,
-                mobile = pending.mobileNumber
-            )
-            res.fold(
-                onSuccess = { msg ->
-                    _customerPortalState.value = _customerPortalState.value.copy(
-                        isLoading = false,
-                        infoMessage = msg,
-                        errorMessage = null
-                    )
-                },
-                onFailure = { err ->
-                    _customerPortalState.value = _customerPortalState.value.copy(
-                        isLoading = false,
-                        errorMessage = err.message ?: "Failed to resend OTP."
-                    )
-                }
-            )
+            dispatchOtpForAccount(account = pending, mode = current.loginMode, activity = activity)
         }
     }
 
     fun verifyCustomerEmailOtp(otpCode: String) {
-        val pending = _customerPortalState.value.pendingCustomer ?: return
+        val current = _customerPortalState.value
+        val pending = current.pendingCustomer ?: return
         val cleanOtp = otpCode.filter(Char::isDigit)
         if (cleanOtp.length != 6) {
-            _customerPortalState.value = _customerPortalState.value.copy(
-                errorMessage = "Enter the 6-digit OTP sent to your registered email."
+            _customerPortalState.value = current.copy(
+                errorMessage = "Enter the 6-digit OTP sent to your registered contact."
             )
             return
         }
 
-        _customerPortalState.value = _customerPortalState.value.copy(
+        _customerPortalState.value = current.copy(
             isLoading = true,
             errorMessage = null
         )
         viewModelScope.launch {
-            val result = backendClient.verifyEmailOtp(
-                email = pending.email,
-                otp = cleanOtp,
-                customerId = pending.customerId,
-                mobile = pending.mobileNumber
-            )
-            result.fold(
-                onSuccess = {
-                    _customerPortalState.value = CustomerPortalUiState(
-                        step = CustomerPortalStep.AUTHENTICATED,
-                        isLoading = false,
-                        authenticatedCustomer = pending,
-                        infoMessage = "Verified! Welcome back, ${pending.fullName}."
-                    )
-                    startLiveCustomerSync(pending)
-                    _snackbarMessage.value = "Customer Portal unlocked for ${pending.fullName}"
-                },
-                onFailure = { err ->
-                    _customerPortalState.value = _customerPortalState.value.copy(
-                        isLoading = false,
-                        errorMessage = err.message ?: "Invalid 6-digit OTP. Please try again."
-                    )
+            val cleanEmail = pending.email.trim()
+            val tenDigits = pending.mobileNumber.filter(Char::isDigit).takeLast(10)
+            var verified = false
+            var lastError: String? = null
+
+            // 1. Check Email OTP if sent or available for Email / Both modes
+            if (!verified && cleanEmail.contains("@") &&
+                (current.sentEmailChannel || current.loginMode != CustomerLoginMode.MOBILE_OTP)
+            ) {
+                backendClient.verifyEmailOtp(
+                    email = cleanEmail,
+                    otp = cleanOtp,
+                    customerId = pending.customerId,
+                    mobile = tenDigits
+                ).fold(
+                    onSuccess = { verified = true },
+                    onFailure = { err -> lastError = err.message }
+                )
+            }
+
+            // 2. Check Mobile / WhatsApp backend OTP if sent or in Mobile / Both modes
+            if (!verified && tenDigits.length == 10 &&
+                (current.sentMobileApiChannel || current.loginMode != CustomerLoginMode.EMAIL_OTP)
+            ) {
+                backendClient.verifyMobileOtp(
+                    mobile = tenDigits,
+                    otp = cleanOtp,
+                    customerId = pending.customerId
+                ).fold(
+                    onSuccess = { verified = true },
+                    onFailure = { err -> if (lastError == null) lastError = err.message }
+                )
+            }
+
+            // 3. Check Firebase Phone Auth SMS OTP if verificationId is active
+            val fbVerificationId = _customerPortalState.value.firebaseVerificationId
+            if (!verified && !fbVerificationId.isNullOrBlank()) {
+                try {
+                    val credential = PhoneAuthProvider.getCredential(fbVerificationId, cleanOtp)
+                    FirebaseAuth.getInstance().signInWithCredential(credential).await()
+                    verified = true
+                } catch (e: Exception) {
+                    if (lastError == null) lastError = e.localizedMessage ?: "Invalid SMS OTP code."
                 }
-            )
+            }
+
+            if (verified) {
+                unlockCustomerPortal(pending, "Verified! Welcome back, ${pending.fullName}.")
+            } else {
+                _customerPortalState.value = _customerPortalState.value.copy(
+                    isLoading = false,
+                    errorMessage = lastError ?: "Invalid or expired 6-digit OTP. Please try again."
+                )
+            }
         }
+    }
+
+    private fun unlockCustomerPortal(account: CustomerAccountRecord, infoMsg: String) {
+        _customerPortalState.value = CustomerPortalUiState(
+            step = CustomerPortalStep.AUTHENTICATED,
+            loginMode = _customerPortalState.value.loginMode,
+            isLoading = false,
+            authenticatedCustomer = account,
+            infoMessage = infoMsg
+        )
+        startLiveCustomerSync(account)
+        _snackbarMessage.value = "Customer Portal unlocked for ${account.fullName}"
     }
 
     private fun startLiveCustomerSync(account: CustomerAccountRecord) {
         liveCustomerJob?.cancel()
         if (account.id.isBlank()) return
+        if (account.id.startsWith("booking_")) {
+            val tenDigits = account.mobileNumber.filter(Char::isDigit).takeLast(10)
+            if (tenDigits.length < 10) return
+            liveCustomerJob = viewModelScope.launch {
+                allCustomers.collect { list ->
+                    val promoted = list.firstOrNull { c ->
+                        c.mobileNumber.filter(Char::isDigit).takeLast(10) == tenDigits
+                    }
+                    if (promoted != null && _customerPortalState.value.step == CustomerPortalStep.AUTHENTICATED) {
+                        _customerPortalState.value = _customerPortalState.value.copy(
+                            authenticatedCustomer = promoted
+                        )
+                    }
+                }
+            }
+            return
+        }
         liveCustomerJob = viewModelScope.launch {
             firestoreBackend.observeCustomerById(account.id).collect { updated ->
                 if (updated != null && _customerPortalState.value.step == CustomerPortalStep.AUTHENTICATED) {

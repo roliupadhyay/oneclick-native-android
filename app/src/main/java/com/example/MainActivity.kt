@@ -24,10 +24,13 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.AddCircle
@@ -41,12 +44,16 @@ import androidx.compose.material.icons.outlined.HeadsetMic
 import androidx.compose.material.icons.outlined.Home
 import androidx.compose.material.icons.outlined.Search
 import androidx.compose.material.icons.outlined.Wifi
+import androidx.compose.material3.DrawerValue
 import androidx.compose.material3.Icon
+import androidx.compose.material3.ModalDrawerSheet
+import androidx.compose.material3.ModalNavigationDrawer
 import androidx.compose.material3.NavigationBar
 import androidx.compose.material3.NavigationBarItem
 import androidx.compose.material3.NavigationBarItemDefaults
 import androidx.compose.material3.NavigationRail
 import androidx.compose.material3.NavigationRailItem
+import androidx.compose.material3.rememberDrawerState
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SmallFloatingActionButton
 import androidx.compose.material3.SnackbarHost
@@ -86,11 +93,13 @@ import com.example.data.OneClickLocalStore
 import com.example.fcm.OneClickFirebaseMessagingService
 import com.example.ui.AppUpdateAvailableDialog
 import com.example.ui.BookConnectionTab
+import com.example.ui.DrawerMenuItemId
 import com.example.ui.HomeTab
 import com.example.ui.NocAdminPortalScreen
 import com.example.ui.NocOperatorLoginDialog
 import com.example.ui.NotificationDialog
 import com.example.ui.OneClickAlertTickerBar
+import com.example.ui.OneClickSideDrawerContent
 import com.example.ui.OneClickWebsiteTopBar
 import com.example.ui.PayBillDialog
 import com.example.ui.PlansTab
@@ -100,6 +109,9 @@ import com.example.ui.TrackAndAdminTab
 import com.example.ui.launchExternalUrl
 import com.example.ui.launchWhatsApp
 import com.example.util.OneClickApkUpdater
+import androidx.compose.runtime.rememberCoroutineScope
+import kotlinx.coroutines.launch
+import android.content.Intent
 import com.example.ui.theme.OneClickOrange
 import com.example.ui.theme.OneClickOrangeBright
 import com.example.ui.theme.OneClickTextMuted
@@ -242,12 +254,19 @@ private fun OneClickMainHost(viewModel: OneClickViewModel) {
     val portalState by viewModel.portalState.collectAsStateWithLifecycle()
     val fiberPackages by viewModel.fiberPackages.collectAsStateWithLifecycle()
     val siteSettings by viewModel.siteSettings.collectAsStateWithLifecycle()
-    val customersCount by viewModel.customersCount.collectAsStateWithLifecycle()
+    val paytmConfig by viewModel.paytmConfig.collectAsStateWithLifecycle()
+    val operatorAccounts by viewModel.operatorAccounts.collectAsStateWithLifecycle()
+    val ownerVerificationConfig by viewModel.ownerVerificationConfig.collectAsStateWithLifecycle()
+    val allCustomers by viewModel.allCustomers.collectAsStateWithLifecycle()
     val plansState by viewModel.plansState.collectAsStateWithLifecycle()
     val requestsState by viewModel.requestsState.collectAsStateWithLifecycle()
     val paymentsState by viewModel.paymentsState.collectAsStateWithLifecycle()
+    val nocPayments by viewModel.nocPayments.collectAsStateWithLifecycle()
     val ticketsState by viewModel.ticketsState.collectAsStateWithLifecycle()
     val alerts by viewModel.alerts.collectAsStateWithLifecycle()
+    val techJobs by viewModel.techJobs.collectAsStateWithLifecycle()
+    val visitorLogs by viewModel.visitorLogs.collectAsStateWithLifecycle()
+    val activityLogs by viewModel.activityLogs.collectAsStateWithLifecycle()
     val selectedLanguage by viewModel.selectedLanguage.collectAsStateWithLifecycle()
     val trackedMobile by viewModel.trackedMobile.collectAsStateWithLifecycle()
     val trackedBookings by viewModel.trackedBookings.collectAsStateWithLifecycle()
@@ -287,58 +306,210 @@ private fun OneClickMainHost(viewModel: OneClickViewModel) {
         NavTab("Track/Admin", Icons.Filled.Search, Icons.Outlined.Search, "tab_track_admin")
     )
 
-    BoxWithConstraints(modifier = Modifier.fillMaxSize()) {
-        val useRail = maxWidth >= 600.dp
+    val drawerState = rememberDrawerState(initialValue = DrawerValue.Closed)
+    val coroutineScope = rememberCoroutineScope()
 
-        Row(modifier = Modifier.fillMaxSize()) {
-            if (useRail && !portalState.isAdminMode) {
-                NavigationRail(containerColor = OneClickWhite) {
-                    navTabs.forEachIndexed { index, tab ->
-                        NavigationRailItem(
-                            selected = portalState.activeTab == index,
-                            onClick = { viewModel.setActiveTab(index) },
-                            icon = {
-                                Icon(
-                                    imageVector = if (portalState.activeTab == index) tab.selectedIcon else tab.unselectedIcon,
-                                    contentDescription = tab.label
-                                )
-                            },
-                            label = { Text(tab.label, maxLines = 1) }
-                        )
-                    }
-                }
-            }
+    BackHandler(enabled = !portalState.isAdminMode && drawerState.isOpen) {
+        coroutineScope.launch { drawerState.close() }
+    }
 
-            Scaffold(
-                modifier = Modifier.weight(1f),
-                contentWindowInsets = WindowInsets(0, 0, 0, 0),
-                snackbarHost = { SnackbarHost(hostState = snackbarHostState) },
-                topBar = {
-                    Column {
-                        OneClickWebsiteTopBar(
-                            isAdminMode = portalState.isAdminMode,
-                            unreadAlertsCount = alerts.size,
-                            onNotificationsClick = { showNotifications = true },
-                            onCustomerLoginClick = { viewModel.setActiveTab(4) },
-                            onOperatorLoginClick = { showOperatorLogin = true },
-                            onTrackAdminClick = {
-                                if (portalState.isAdminMode) {
-                                    viewModel.toggleAdminMode()
+    if (portalState.isAdminMode) {
+        NocAdminPortalScreen(
+            allCustomers = allCustomers,
+            fiberPackages = fiberPackages,
+            siteSettings = siteSettings,
+            paytmConfig = paytmConfig,
+            operatorAccounts = operatorAccounts,
+            ownerVerificationConfig = ownerVerificationConfig,
+            requestsState = requestsState,
+            nocPayments = nocPayments,
+            ticketsState = ticketsState,
+            alerts = alerts,
+            techJobs = techJobs,
+            visitorLogs = visitorLogs,
+            activityLogs = activityLogs,
+            snackbarHostState = snackbarHostState,
+            onRefresh = { viewModel.refreshNocCommandCenter() },
+            onUpsertCustomer = { viewModel.upsertCustomer(it) },
+            onUpdateCustomerStatus = { docId, st -> viewModel.updateCustomerStatus(docId, st) },
+            onRenewCustomer = { cust, plan, speed, days, amt, method, utr ->
+                viewModel.renewCustomerAccount(cust, plan, speed, days, amt, method, utr)
+            },
+            onUpdateConnectionStatus = { id, st -> viewModel.updateConnectionStatus(id, st) },
+            onAssignTechAndApproveBooking = { req, tech -> viewModel.assignTechnicianAndApproveBooking(req, tech) },
+            onUpdateNocPaymentStatus = { pay, st -> viewModel.updateNocPaymentStatus(pay, st) },
+            onRecordManualCollection = { cid, name, mob, plan, amt, method, utr, notes ->
+                viewModel.recordManualPaymentOrBill(cid, name, mob, plan, amt, method, utr, notes)
+            },
+            onUpdateTicketStatus = { id, st -> viewModel.updateTicketStatus(id, st) },
+            onSaveTechJob = { job -> viewModel.saveTechnicianJob(job) },
+            onUpdateTechJobStatus = { jobId, st -> viewModel.updateTechnicianJobStatus(jobId, st) },
+            onUpdatePlanRates = { speed, m1, m6, m12, m24, bonus ->
+                viewModel.updatePlanRates(speed, m1, m6, m12, m24, bonus)
+            },
+            onSeedDefaultPlans = { viewModel.seedDefaultPlansToFirestore() },
+            onSaveSiteSettings = { phone, wa, upi, fee ->
+                viewModel.saveSiteSettings(phone, wa, upi, fee)
+            },
+            onSaveFullSiteSettings = { updated -> viewModel.saveFullSiteSettings(updated) },
+            onSavePaytmConfig = { cfg -> viewModel.savePaytmConfig(cfg) },
+            onUpsertOperator = { op -> viewModel.upsertOperatorAccount(op) },
+            onToggleOperatorActive = { id, active -> viewModel.toggleOperatorAccountActive(id, active) },
+            onDeleteOperator = { id -> viewModel.deleteOperatorAccount(id) },
+            onSaveOwnerVerification = { cfg -> viewModel.saveOwnerVerificationConfig(cfg) },
+            onSendOwnerTestOtp = { email -> viewModel.sendOwnerVerificationTestOtp(email) },
+            onChangeOperatorPassword = { curr, next -> viewModel.changeOperatorPassword(curr, next) },
+            onPublishNoticeAndPush = { tEn, bEn, tHi, bHi, tMr, bMr, cat, push ->
+                viewModel.publishNoticeAndPush(tEn, bEn, tHi, bHi, tMr, bMr, cat, push)
+            },
+            onShowMessage = { msg -> viewModel.showMessage(msg) },
+            onToggleAdminMode = { viewModel.toggleAdminMode() },
+            onLogoutNoc = { viewModel.logoutOperatorAdmin() }
+        )
+    } else {
+    ModalNavigationDrawer(
+        drawerState = drawerState,
+        drawerContent = {
+            ModalDrawerSheet(
+                drawerContainerColor = Color(0xFF070F22),
+                drawerContentColor = Color.White,
+                windowInsets = WindowInsets(0, 0, 0, 0),
+                modifier = Modifier
+                    .fillMaxHeight()
+                    .fillMaxWidth(0.82f)
+                    .widthIn(max = 360.dp)
+            ) {
+                OneClickSideDrawerContent(
+                    currentTab = portalState.activeTab,
+                    plansFilter = portalState.plansFilter,
+                    isCheckoutOpen = checkoutRequest != null,
+                    isAdminMode = portalState.isAdminMode,
+                    onSelectMenu = { itemId ->
+                        when (itemId) {
+                            DrawerMenuItemId.HOME -> viewModel.setActiveTab(0)
+                            DrawerMenuItemId.FIBER_PLANS -> viewModel.setActiveTab(1, "Fiber")
+                            DrawerMenuItemId.IPTV_OTT -> viewModel.setActiveTab(1, "IPTV")
+                            DrawerMenuItemId.RENEW_PLAN -> {
+                                val defaultPlan = fiberPackages.firstOrNull { it.speedMbps == 100 } ?: fiberPackages.firstOrNull()
+                                val rate = defaultPlan?.rates?.firstOrNull()
+                                if (defaultPlan != null && rate != null) {
+                                    viewModel.openCheckout(
+                                        planName = "${defaultPlan.title} • ${rate.cycleLabel}",
+                                        amount = rate.totalPrice.toDouble(),
+                                        speedMbps = defaultPlan.speedMbps,
+                                        days = rate.days
+                                    )
                                 } else {
-                                    viewModel.setActiveTab(4)
+                                    viewModel.openCheckout("100 Mbps Fiber • 1 Month (30 Days)", 650.0, 100, 30)
                                 }
                             }
-                        )
-                        if (!portalState.isAdminMode) {
-                            OneClickAlertTickerBar(
-                                alerts = alerts,
-                                selectedLanguage = selectedLanguage,
-                                onSelectLanguage = { viewModel.setAlertLanguage(it) },
-                                onTickerClick = { showNotifications = true }
+                            DrawerMenuItemId.BOOK_CONNECTION -> viewModel.setActiveTab(2)
+                            DrawerMenuItemId.TRACK_BOOKING -> viewModel.setActiveTab(4)
+                            DrawerMenuItemId.WIFI_SHIFTING -> viewModel.setActiveTab(3)
+                        }
+                    },
+                    onOpenCustomerLogin = { viewModel.setActiveTab(4) },
+                    onOpenOperatorLogin = {
+                        if (portalState.hasAdminAccess) {
+                            if (!portalState.isAdminMode) {
+                                viewModel.toggleAdminMode()
+                            }
+                        } else {
+                            showOperatorLogin = true
+                        }
+                    },
+                    onDownloadApk = {
+                        val apkUrl = availableUpdate?.downloadUrl?.takeIf { it.isNotBlank() }
+                            ?: siteSettings.latestApkUrl.takeIf { it.isNotBlank() }
+                        if (apkUrl != null && apkUrl.endsWith(".apk", ignoreCase = true)) {
+                            OneClickApkUpdater.downloadAndInstallApk(context, apkUrl) { msg ->
+                                viewModel.showMessage(msg)
+                            }
+                        } else {
+                            val fallbackUrl = apkUrl ?: "https://github.com/roliupadhyay/oneclick-native-android/releases/latest"
+                            launchExternalUrl(context, fallbackUrl) { msg ->
+                                viewModel.showMessage(msg)
+                            }
+                        }
+                    },
+                    onShareApp = {
+                        val shareUrl = availableUpdate?.downloadUrl?.takeIf { it.isNotBlank() }
+                            ?: siteSettings.latestApkUrl.takeIf { it.isNotBlank() }
+                            ?: "https://github.com/roliupadhyay/oneclick-native-android/releases/latest"
+                        val shareIntent = Intent(Intent.ACTION_SEND).apply {
+                            type = "text/plain"
+                            putExtra(Intent.EXTRA_SUBJECT, "OneClick Internet Broadband & IPTV")
+                            putExtra(
+                                Intent.EXTRA_TEXT,
+                                "Get lightning-fast 50-500 Mbps Fiber & IPTV in Kalyan East! Download OneClick app & book connection @ ₹300: $shareUrl"
+                            )
+                        }
+                        try {
+                            context.startActivity(Intent.createChooser(shareIntent, "Share OneClick App"))
+                        } catch (_: Exception) {
+                            viewModel.showMessage("No sharing app available on this device.")
+                        }
+                    },
+                    onClose = {
+                        coroutineScope.launch { drawerState.close() }
+                    }
+                )
+            }
+        }
+    ) {
+        BoxWithConstraints(modifier = Modifier.fillMaxSize()) {
+            val useRail = maxWidth >= 600.dp
+
+            Row(modifier = Modifier.fillMaxSize()) {
+                if (useRail && !portalState.isAdminMode) {
+                    NavigationRail(containerColor = OneClickWhite) {
+                        navTabs.forEachIndexed { index, tab ->
+                            NavigationRailItem(
+                                selected = portalState.activeTab == index,
+                                onClick = { viewModel.setActiveTab(index) },
+                                icon = {
+                                    Icon(
+                                        imageVector = if (portalState.activeTab == index) tab.selectedIcon else tab.unselectedIcon,
+                                        contentDescription = tab.label
+                                    )
+                                },
+                                label = { Text(tab.label, maxLines = 1) }
                             )
                         }
                     }
-                },
+                }
+
+                Scaffold(
+                    modifier = Modifier.weight(1f),
+                    contentWindowInsets = WindowInsets(0, 0, 0, 0),
+                    snackbarHost = { SnackbarHost(hostState = snackbarHostState) },
+                    topBar = {
+                        Column {
+                            OneClickWebsiteTopBar(
+                                isAdminMode = portalState.isAdminMode,
+                                unreadAlertsCount = alerts.size,
+                                onNotificationsClick = { showNotifications = true },
+                                onCustomerLoginClick = { viewModel.setActiveTab(4) },
+                                onOperatorLoginClick = { showOperatorLogin = true },
+                                onTrackAdminClick = {
+                                    if (portalState.isAdminMode) {
+                                        viewModel.toggleAdminMode()
+                                    } else {
+                                        viewModel.setActiveTab(4)
+                                    }
+                                },
+                                onMenuClick = { coroutineScope.launch { drawerState.open() } }
+                            )
+                            if (!portalState.isAdminMode) {
+                                OneClickAlertTickerBar(
+                                    alerts = alerts,
+                                    selectedLanguage = selectedLanguage,
+                                    onSelectLanguage = { viewModel.setAlertLanguage(it) },
+                                    onTickerClick = { showNotifications = true }
+                                )
+                            }
+                        }
+                    },
                 bottomBar = {
                     if (!useRail && !portalState.isAdminMode) {
                         NavigationBar(
@@ -383,31 +554,7 @@ private fun OneClickMainHost(viewModel: OneClickViewModel) {
                         .fillMaxSize()
                         .padding(innerPadding)
                 ) {
-                    if (portalState.isAdminMode) {
-                        NocAdminPortalScreen(
-                            fiberPackages = fiberPackages,
-                            siteSettings = siteSettings,
-                            customersCount = customersCount,
-                            requestsState = requestsState,
-                            paymentsState = paymentsState,
-                            ticketsState = ticketsState,
-                            onUpdateConnectionStatus = { id, st -> viewModel.updateConnectionStatus(id, st) },
-                            onUpdatePaymentStatus = { id, st -> viewModel.updatePaymentStatus(id, st) },
-                            onUpdateTicketStatus = { id, st -> viewModel.updateTicketStatus(id, st) },
-                            onUpdatePlanRates = { speed, m1, m6, m12, m24 ->
-                                viewModel.updatePlanRates(speed, m1, m6, m12, m24)
-                            },
-                            onSeedDefaultPlans = { viewModel.seedDefaultPlansToFirestore() },
-                            onSaveSiteSettings = { phone, wa, upi, fee ->
-                                viewModel.saveSiteSettings(phone, wa, upi, fee)
-                            },
-                            onPublishNoticeAndPush = { tEn, bEn, tHi, bHi, tMr, bMr, cat, push ->
-                                viewModel.publishNoticeAndPush(tEn, bEn, tHi, bHi, tMr, bMr, cat, push)
-                            },
-                            onToggleAdminMode = { viewModel.toggleAdminMode() }
-                        )
-                    } else {
-                        when (portalState.activeTab) {
+                    when (portalState.activeTab) {
                             0 -> HomeTab(
                                 pinCheckCode = pinCheckCode,
                                 fiberPackages = fiberPackages,
@@ -478,9 +625,11 @@ private fun OneClickMainHost(viewModel: OneClickViewModel) {
                                 hasAdminAccess = portalState.hasAdminAccess,
                                 onTrackMobile = { mob -> viewModel.setTrackedMobile(mob) },
                                 onSelectLanguage = { lang -> viewModel.setAlertLanguage(lang) },
-                                onLookupCustomerAndSendOtp = { id -> viewModel.lookupCustomerAndSendOtp(id) },
+                                onLookupCustomerAndSendOtp = { id, mode, activity ->
+                                    viewModel.lookupCustomerAndSendOtp(id, mode, activity)
+                                },
                                 onVerifyCustomerOtp = { otp -> viewModel.verifyCustomerEmailOtp(otp) },
-                                onResendCustomerOtp = { viewModel.resendCustomerOtp() },
+                                onResendCustomerOtp = { activity -> viewModel.resendCustomerOtp(activity) },
                                 onResetCustomerOtpStep = { viewModel.resetCustomerOtpStep() },
                                 onLogoutCustomerPortal = { viewModel.logoutCustomerPortal() },
                                 onOpenPayBill = { plan, amt, speed, days -> viewModel.openCheckout(plan, amt, speed, days) },
@@ -488,29 +637,28 @@ private fun OneClickMainHost(viewModel: OneClickViewModel) {
                                 onOpenOperatorLogin = { showOperatorLogin = true },
                                 onShowMessage = { msg -> viewModel.showMessage(msg) }
                             )
-                        }
                     }
 
-                    if (!portalState.isAdminMode) {
-                        SmallFloatingActionButton(
-                            onClick = {
-                                launchWhatsApp(context, siteSettings.whatsappNumber) { msg ->
-                                    viewModel.showMessage(msg)
-                                }
-                            },
-                            containerColor = OneClickWhatsAppGreen,
-                            contentColor = Color.White,
-                            modifier = Modifier
-                                .align(Alignment.BottomEnd)
-                                .padding(end = 12.dp, bottom = 6.dp)
-                                .testTag("whatsapp_fab")
-                        ) {
-                            Icon(Icons.Filled.Chat, contentDescription = "WhatsApp Support ${siteSettings.whatsappNumber}")
-                        }
+                    SmallFloatingActionButton(
+                        onClick = {
+                            launchWhatsApp(context, siteSettings.whatsappNumber) { msg ->
+                                viewModel.showMessage(msg)
+                            }
+                        },
+                        containerColor = OneClickWhatsAppGreen,
+                        contentColor = Color.White,
+                        modifier = Modifier
+                            .align(Alignment.BottomEnd)
+                            .padding(end = 12.dp, bottom = 6.dp)
+                            .testTag("whatsapp_fab")
+                    ) {
+                        Icon(Icons.Filled.Chat, contentDescription = "WhatsApp Support ${siteSettings.whatsappNumber}")
                     }
                 }
             }
         }
+        }
+    }
     }
 
     if (showSpeedTest) {
@@ -528,13 +676,16 @@ private fun OneClickMainHost(viewModel: OneClickViewModel) {
 
     if (showOperatorLogin) {
         NocOperatorLoginDialog(
+            supportPhone = siteSettings.whatsappNumber,
             onDismiss = { showOperatorLogin = false },
             onLogin = { username, pass ->
                 val success = viewModel.verifyOperatorLogin(username, pass)
                 if (success) {
                     showOperatorLogin = false
                 }
-            }
+                success
+            },
+            onShowMessage = { msg -> viewModel.showMessage(msg) }
         )
     }
 

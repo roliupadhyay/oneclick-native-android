@@ -16,11 +16,16 @@ enum class ConnectionStatus(val label: String) {
             val normalized = raw?.trim().orEmpty()
             return when {
                 normalized.equals("APPROVED", ignoreCase = true) ||
+                    normalized.contains("APPROVED", ignoreCase = true) ||
+                    normalized.contains("ACTIVATED", ignoreCase = true) ||
                     normalized.equals("ACTIVE", ignoreCase = true) ||
+                    normalized.equals("VERIFIED", ignoreCase = true) ||
+                    normalized.equals("PAID", ignoreCase = true) ||
                     normalized.equals("INSTALLED", ignoreCase = true) ||
                     normalized.equals("COMPLETED", ignoreCase = true) ||
                     normalized.equals("CONFIRMED", ignoreCase = true) -> APPROVED
                 normalized.equals("REJECTED", ignoreCase = true) ||
+                    normalized.contains("REJECTED", ignoreCase = true) ||
                     normalized.equals("CANCELLED", ignoreCase = true) -> REJECTED
                 else -> PENDING
             }
@@ -233,7 +238,10 @@ data class CustomerAccountRecord(
     val speedMbps: Int,
     val expiryDate: String,
     val status: String,
-    val bills: List<CustomerBillRecord> = emptyList()
+    val bills: List<CustomerBillRecord> = emptyList(),
+    val area: String = "",
+    val pinCode: String = OneClickCatalog.DEFAULT_PIN_CODE,
+    val updatedAtMillis: Long = 0L
 )
 
 data class AppUpdateInfo(

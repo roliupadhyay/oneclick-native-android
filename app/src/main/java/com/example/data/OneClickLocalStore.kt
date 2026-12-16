@@ -40,8 +40,9 @@ class OneClickLocalStore(context: Context) {
     ): NewConnectionRequest {
         val isRenewal = selectedPlanName.contains("Renew", ignoreCase = true)
         val trId = if (isRenewal) "RENEW/${(100000..999999).random()}" else "NEWBOOK300/${(100000..999999).random()}"
+        val docId = trId.replace("/", "_")
         val req = NewConnectionRequest(
-            id = "req_${UUID.randomUUID().toString().take(8)}",
+            id = docId,
             trackingId = trId,
             fullName = fullName.trim(),
             mobileNumber = mobileNumber.trim(),
@@ -50,7 +51,8 @@ class OneClickLocalStore(context: Context) {
             pinCode = pinCode.trim().ifBlank { OneClickCatalog.DEFAULT_PIN_CODE },
             bookingUtr = "",
             selectedPlanName = selectedPlanName.trim(),
-            status = ConnectionStatus.PENDING.name,
+            bookingType = if (isRenewal) "renewal" else "new_connection",
+            status = "Order Received",
             gpsLocation = gpsLocation,
             mapsUrl = mapsUrl,
             latitude = latitude,
@@ -176,18 +178,32 @@ class OneClickLocalStore(context: Context) {
                 val docType = o.optString("kycDocType", kycObj?.optString("docType", "Aadhaar Card"))
                 val front = o.optString("kycFrontPhoto", kycObj?.optString("frontPhoto", ""))
                 val back = o.optString("kycBackPhoto", kycObj?.optString("backPhoto", ""))
+                val rawId = o.optString("id")
+                val rawTrackingId = o.optString("trackingId", o.optString("tracking_id", ""))
+                    .ifBlank {
+                        if (rawId.startsWith("NEWBOOK300_") || rawId.startsWith("RENEW_")) {
+                            rawId.replace("_", "/")
+                        } else {
+                            ""
+                        }
+                    }
                 NewConnectionRequest(
-                    id = o.optString("id"),
-                    fullName = o.optString("fullName"),
-                    mobileNumber = o.optString("mobileNumber"),
+                    id = rawId,
+                    trackingId = rawTrackingId,
+                    fullName = o.optString("fullName", o.optString("customer_name")),
+                    mobileNumber = o.optString("mobileNumber", o.optString("mobile")),
                     email = o.optString("email"),
-                    fullAddress = o.optString("fullAddress"),
-                    pinCode = o.optString("pinCode", "421306"),
-                    bookingUtr = o.optString("bookingUtr"),
-                    selectedPlanName = o.optString("selectedPlanName"),
-                    status = o.optString("status", ConnectionStatus.PENDING.name),
-                    gpsLocation = o.optString("gpsLocation"),
-                    mapsUrl = o.optString("mapsUrl"),
+                    fullAddress = o.optString("fullAddress", o.optString("address")),
+                    pinCode = o.optString("pinCode", o.optString("pincode", "421306")),
+                    bookingUtr = o.optString("bookingUtr", o.optString("utr")),
+                    selectedPlanName = o.optString("selectedPlanName", o.optString("plan_name")),
+                    duration = o.optString("duration", "30 Days"),
+                    amount = o.optDouble("amount", OneClickCatalog.BOOKING_FEE_AMOUNT),
+                    upiId = o.optString("upiId", OneClickCatalog.OFFICIAL_UPI_ID),
+                    bookingType = o.optString("bookingType", o.optString("booking_type", "new_connection")),
+                    status = o.optString("status", "Order Received"),
+                    gpsLocation = o.optString("gpsLocation", o.optString("gps_location")),
+                    mapsUrl = o.optString("mapsUrl", o.optString("maps_url")),
                     kycDocs = KycDocuments(
                         docType = docType,
                         frontPhoto = front,
@@ -211,16 +227,31 @@ class OneClickLocalStore(context: Context) {
             arr.put(
                 JSONObject().apply {
                     put("id", r.id)
+                    put("trackingId", r.trackingId)
+                    put("tracking_id", r.trackingId)
                     put("fullName", r.fullName)
+                    put("customer_name", r.fullName)
                     put("mobileNumber", r.mobileNumber)
+                    put("mobile", r.mobileNumber)
                     put("email", r.email)
                     put("fullAddress", r.fullAddress)
+                    put("address", r.fullAddress)
                     put("pinCode", r.pinCode)
+                    put("pincode", r.pinCode)
                     put("bookingUtr", r.bookingUtr)
+                    put("utr", r.bookingUtr)
                     put("selectedPlanName", r.selectedPlanName)
+                    put("plan_name", r.selectedPlanName)
+                    put("duration", r.duration)
+                    put("amount", r.amount)
+                    put("upiId", r.upiId)
+                    put("bookingType", r.bookingType)
+                    put("booking_type", r.bookingType)
                     put("status", r.status)
                     put("gpsLocation", r.gpsLocation)
+                    put("gps_location", r.gpsLocation)
                     put("mapsUrl", r.mapsUrl)
+                    put("maps_url", r.mapsUrl)
                     put("kycDocType", r.kycDocs.docType)
                     put("kycFrontPhoto", r.kycDocs.resolvedFront)
                     put("kycBackPhoto", r.kycDocs.resolvedBack)
@@ -371,5 +402,16 @@ class OneClickLocalStore(context: Context) {
             )
         }
         prefs.edit().putString("alerts_json", arr.toString()).apply()
+    }
+
+    fun getAdminPassword(defaultPassword: String = "9619"): String {
+        return prefs.getString("noc_admin_password", null)?.takeIf { it.isNotBlank() } ?: defaultPassword
+    }
+
+    fun setAdminPassword(newPassword: String) {
+        val clean = newPassword.trim()
+        if (clean.isNotBlank()) {
+            prefs.edit().putString("noc_admin_password", clean).apply()
+        }
     }
 }

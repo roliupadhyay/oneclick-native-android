@@ -31,6 +31,7 @@ class OneClickBackendClient {
             val payload = JSONObject().apply {
                 put("email", email.trim())
                 put("customerId", customerId.trim())
+                put("user_id", customerId.trim())
                 put("mobile", mobile.trim())
                 put("mobileNumber", mobile.trim())
                 put("action", "send")
@@ -69,6 +70,7 @@ class OneClickBackendClient {
                 put("otp", otp.trim())
                 put("code", otp.trim())
                 put("customerId", customerId.trim())
+                put("user_id", customerId.trim())
                 put("mobile", mobile.trim())
                 put("action", "verify")
             }
@@ -103,6 +105,101 @@ class OneClickBackendClient {
             Result.failure(IllegalStateException(lastError))
         } catch (e: Exception) {
             Log.w(TAG, "verifyEmailOtp failed", e)
+            Result.failure(e)
+        }
+    }
+
+    suspend fun sendMobileOtp(
+        mobile: String,
+        customerId: String,
+        customerName: String = ""
+    ): Result<String> = withContext(Dispatchers.IO) {
+        try {
+            val tenDigits = mobile.filter(Char::isDigit).takeLast(10)
+            val payload = JSONObject().apply {
+                put("mobile", tenDigits)
+                put("phone", tenDigits)
+                put("mobileNumber", tenDigits)
+                put("customerId", customerId.trim())
+                put("user_id", customerId.trim())
+                if (customerName.isNotBlank()) put("customerName", customerName.trim())
+                put("action", "send")
+            }
+            val endpoints = listOf(
+                "${OneClickCatalog.WEBSITE_BASE_URL}/api/send-whatsapp-otp",
+                "${OneClickCatalog.WEBSITE_BASE_URL}/api/send-mobile-otp"
+            )
+            var lastError = "Unable to dispatch Mobile/WhatsApp OTP"
+            for (url in endpoints) {
+                val request = Request.Builder()
+                    .url(url)
+                    .post(payload.toString().toRequestBody(jsonMediaType))
+                    .header("Accept", "application/json")
+                    .build()
+
+                client.newCall(request).execute().use { response ->
+                    val rawBody = response.body?.string().orEmpty()
+                    if (response.isSuccessful) {
+                        val msg = parseJsonMessage(rawBody) ?: "6-digit OTP sent to ${maskMobile(tenDigits)}"
+                        return@withContext Result.success(msg)
+                    } else if (response.code != 404 && response.code != 405) {
+                        lastError = parseJsonError(rawBody) ?: "Server returned HTTP ${response.code}"
+                        return@withContext Result.failure(IllegalStateException(lastError))
+                    }
+                }
+            }
+            Result.failure(IllegalStateException(lastError))
+        } catch (e: Exception) {
+            Log.w(TAG, "sendMobileOtp failed", e)
+            Result.failure(e)
+        }
+    }
+
+    suspend fun verifyMobileOtp(
+        mobile: String,
+        otp: String,
+        customerId: String
+    ): Result<Boolean> = withContext(Dispatchers.IO) {
+        try {
+            val tenDigits = mobile.filter(Char::isDigit).takeLast(10)
+            val payload = JSONObject().apply {
+                put("mobile", tenDigits)
+                put("phone", tenDigits)
+                put("mobileNumber", tenDigits)
+                put("otp", otp.trim())
+                put("code", otp.trim())
+                put("customerId", customerId.trim())
+                put("user_id", customerId.trim())
+                put("action", "verify")
+            }
+            val endpoints = listOf(
+                "${OneClickCatalog.WEBSITE_BASE_URL}/api/verify-whatsapp-otp",
+                "${OneClickCatalog.WEBSITE_BASE_URL}/api/send-whatsapp-otp",
+                "${OneClickCatalog.WEBSITE_BASE_URL}/api/verify-mobile-otp"
+            )
+            var lastError = "Invalid or expired Mobile OTP."
+            for (url in endpoints) {
+                val request = Request.Builder()
+                    .url(url)
+                    .post(payload.toString().toRequestBody(jsonMediaType))
+                    .header("Accept", "application/json")
+                    .build()
+
+                client.newCall(request).execute().use { response ->
+                    val rawBody = response.body?.string().orEmpty()
+                    if (response.isSuccessful) {
+                        val verified = parseVerifiedFlag(rawBody)
+                        if (verified) return@withContext Result.success(true)
+                        lastError = parseJsonError(rawBody) ?: lastError
+                    } else if (response.code != 404 && response.code != 405) {
+                        lastError = parseJsonError(rawBody) ?: "Mobile OTP verification failed (HTTP ${response.code})"
+                        return@withContext Result.failure(IllegalStateException(lastError))
+                    }
+                }
+            }
+            Result.failure(IllegalStateException(lastError))
+        } catch (e: Exception) {
+            Log.w(TAG, "verifyMobileOtp failed", e)
             Result.failure(e)
         }
     }
@@ -244,15 +341,21 @@ class OneClickBackendClient {
         }
     }
 
-    private fun maskEmail(email: String): String {
-        val parts = email.split("@")
-        if (parts.size != 2) return email
-        val local = parts[0]
-        val masked = if (local.length <= 2) "***" else "${local.take(2)}***"
-        return "$masked@${parts[1]}"
-    }
-
     companion object {
         private const val TAG = "OneClickBackendClient"
+
+        fun maskEmail(email: String): String {
+            val trimmed = email.trim()
+            val parts = trimmed.split("@")
+            if (parts.size != 2) return trimmed
+            val local = parts[0]
+            val masked = if (local.length <= 2) "***" else "${local.take(2)}***"
+            return "$masked@${parts[1]}"
+        }
+
+        fun maskMobile(mobile: String): String {
+            val digits = mobile.filter(Char::isDigit).takeLast(10)
+            return if (digits.length >= 4) "******${digits.takeLast(4)}" else mobile
+        }
     }
 }

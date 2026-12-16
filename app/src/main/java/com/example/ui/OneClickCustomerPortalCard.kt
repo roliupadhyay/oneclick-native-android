@@ -1,7 +1,11 @@
 package com.example.ui
 
+import android.app.Activity
+import android.content.Context
+import android.content.ContextWrapper
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -10,19 +14,24 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.Logout
-import androidx.compose.material.icons.filled.AccountCircle
 import androidx.compose.material.icons.filled.Campaign
+import androidx.compose.material.icons.filled.Email
+import androidx.compose.material.icons.filled.Key
+import androidx.compose.material.icons.filled.LocationOn
 import androidx.compose.material.icons.filled.MarkEmailRead
 import androidx.compose.material.icons.filled.Payment
+import androidx.compose.material.icons.filled.Person
+import androidx.compose.material.icons.filled.PhoneAndroid
 import androidx.compose.material.icons.filled.PictureAsPdf
+import androidx.compose.material.icons.filled.Schedule
 import androidx.compose.material.icons.filled.VerifiedUser
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
@@ -34,10 +43,12 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -45,26 +56,59 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.text.SpanStyle
+import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.example.data.AlertLanguage
 import com.example.data.PushAlert
+import com.example.network.OneClickBackendClient
 import com.example.ui.theme.MonoFontFamily
 import com.example.ui.theme.OneClickBorderLight
 import com.example.ui.theme.OneClickDeepNavy
-import com.example.ui.theme.OneClickGreen
 import com.example.ui.theme.OneClickLightBg
 import com.example.ui.theme.OneClickOrange
+import com.example.ui.theme.OneClickOrangeBright
 import com.example.ui.theme.OneClickTextMuted
 import com.example.ui.theme.OneClickTextPrimary
 import com.example.ui.theme.OneClickWhite
+import com.example.viewmodel.CustomerLoginMode
 import com.example.viewmodel.CustomerPortalStep
 import com.example.viewmodel.CustomerPortalUiState
+import kotlinx.coroutines.delay
+import java.text.SimpleDateFormat
+import java.util.Date
+import java.util.Locale
+import java.util.TimeZone
+
+private val PortalCardBg = Color(0xFF0E172C)
+private val PortalInnerBg = Color(0xFF091122)
+private val PortalSubCardBg = Color(0xFF131F38)
+private val PortalBorder = Color(0xFF233457)
+private val PortalMuted = Color(0xFF94A3B8)
+private val PortalCyan = Color(0xFF38BDF8)
+private val PortalGreen = Color(0xFF22C55E)
+private val PortalErrorRed = Color(0xFFF87171)
+
+private tailrec fun Context?.findActivity(): Activity? = when (this) {
+    is Activity -> this
+    is ContextWrapper -> baseContext.findActivity()
+    else -> null
+}
+
+private fun formatLiveIstClock(): String {
+    val sdf = SimpleDateFormat("dd-MMM-yyyy  |  hh:mm:ss a", Locale.ENGLISH)
+    sdf.timeZone = TimeZone.getTimeZone("Asia/Kolkata")
+    return sdf.format(Date())
+}
 
 @Composable
 fun OneClickCustomerPortalCard(
@@ -72,23 +116,590 @@ fun OneClickCustomerPortalCard(
     alerts: List<PushAlert>,
     selectedLanguage: AlertLanguage,
     onSelectLanguage: (AlertLanguage) -> Unit,
-    onLookupAndSendOtp: (String) -> Unit,
+    onLookupAndSendOtp: (identifier: String, mode: CustomerLoginMode, activity: Activity?) -> Unit,
     onVerifyOtp: (String) -> Unit,
-    onResendOtp: () -> Unit,
+    onResendOtp: (Activity?) -> Unit,
     onResetStep: () -> Unit,
     onLogout: () -> Unit,
     onRenewPlan: (planName: String, amount: Double, speedMbps: Int, days: Int) -> Unit,
     onShowMessage: (String) -> Unit
 ) {
     val context = LocalContext.current
+    val activity = remember(context) { context.findActivity() }
+    var selectedMode by remember(portalState.loginMode) { mutableStateOf(portalState.loginMode) }
     var identifierInput by remember { mutableStateOf("") }
     var otpInput by remember { mutableStateOf("") }
+    var liveIstTime by remember { mutableStateOf(formatLiveIstClock()) }
+
+    LaunchedEffect(portalState.step) {
+        if (portalState.step != CustomerPortalStep.AUTHENTICATED) {
+            while (true) {
+                liveIstTime = formatLiveIstClock()
+                delay(1000L)
+            }
+        }
+    }
+
+    if (portalState.step == CustomerPortalStep.AUTHENTICATED) {
+        AuthenticatedCustomerDashboardCard(
+            portalState = portalState,
+            alerts = alerts,
+            selectedLanguage = selectedLanguage,
+            onSelectLanguage = onSelectLanguage,
+            onLogout = {
+                otpInput = ""
+                identifierInput = ""
+                onLogout()
+            },
+            onRenewPlan = onRenewPlan,
+            onShowMessage = onShowMessage
+        )
+        return
+    }
+
+    // Website-exact Dark-Navy Customer Login Card (Lookup + Dual OTP Verification)
+    Card(
+        shape = RoundedCornerShape(22.dp),
+        colors = CardDefaults.cardColors(containerColor = PortalCardBg),
+        border = BorderStroke(1.2.dp, PortalBorder),
+        modifier = Modifier
+            .fillMaxWidth()
+            .testTag("customer_login_dark_card")
+    ) {
+        Column(
+            modifier = Modifier.padding(20.dp),
+            verticalArrangement = Arrangement.spacedBy(14.dp)
+        ) {
+            // Top Brand Header: OneClick Logo + Brand Title
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(10.dp),
+                modifier = Modifier.fillMaxWidth()
+            ) {
+                OneClickBrandLogo(modifier = Modifier.size(40.dp))
+                Column(modifier = Modifier.weight(1f)) {
+                    Text(
+                        text = buildAnnotatedString {
+                            withStyle(SpanStyle(color = Color.White, fontWeight = FontWeight.ExtraBold)) {
+                                append("ONE")
+                            }
+                            withStyle(SpanStyle(color = OneClickOrangeBright, fontWeight = FontWeight.ExtraBold)) {
+                                append("CLICK")
+                            }
+                        },
+                        fontSize = 18.sp,
+                        letterSpacing = 0.8.sp
+                    )
+                    Text(
+                        text = "INTERNET BROADBAND SERVICES",
+                        fontSize = 10.sp,
+                        fontWeight = FontWeight.Bold,
+                        color = PortalCyan,
+                        letterSpacing = 1.1.sp
+                    )
+                }
+            }
+
+            // Title & Dynamic Subtitle
+            Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                Text(
+                    text = if (portalState.step == CustomerPortalStep.LOOKUP) "Customer Login" else "Verify 6-Digit OTP",
+                    style = MaterialTheme.typography.headlineSmall,
+                    fontWeight = FontWeight.ExtraBold,
+                    color = Color.White
+                )
+                Text(
+                    text = when {
+                        portalState.step == CustomerPortalStep.VERIFY_OTP ->
+                            "Enter the 6-digit OTP sent to your registered OneClick contact channel(s)."
+                        selectedMode == CustomerLoginMode.USER_ID_BOTH ->
+                            "Enter your Customer User ID or Mobile for dual Email + Mobile OTP login."
+                        selectedMode == CustomerLoginMode.EMAIL_OTP ->
+                            "Enter your registered Email or User ID for secure Email OTP login."
+                        else ->
+                            "Enter your registered 10-digit Mobile Number for SMS / WhatsApp OTP login."
+                    },
+                    style = MaterialTheme.typography.bodySmall,
+                    color = PortalMuted,
+                    lineHeight = 18.sp
+                )
+            }
+
+            // Live Server Time (IST) Pill
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                modifier = Modifier.fillMaxWidth()
+            ) {
+                Text(
+                    text = "LIVE SERVER TIME (IST)",
+                    fontSize = 10.sp,
+                    fontWeight = FontWeight.Bold,
+                    color = PortalMuted,
+                    letterSpacing = 0.6.sp
+                )
+                Surface(
+                    color = PortalInnerBg,
+                    shape = RoundedCornerShape(8.dp),
+                    border = BorderStroke(1.dp, PortalBorder)
+                ) {
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(5.dp),
+                        modifier = Modifier.padding(horizontal = 8.dp, vertical = 5.dp)
+                    ) {
+                        Icon(
+                            imageVector = Icons.Filled.Schedule,
+                            contentDescription = null,
+                            tint = OneClickOrangeBright,
+                            modifier = Modifier.size(12.dp)
+                        )
+                        Text(
+                            text = liveIstTime,
+                            fontSize = 11.sp,
+                            fontFamily = MonoFontFamily,
+                            fontWeight = FontWeight.SemiBold,
+                            color = Color.White,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                    }
+                }
+            }
+
+            HorizontalDivider(color = PortalBorder.copy(alpha = 0.8f))
+
+            when (portalState.step) {
+                CustomerPortalStep.LOOKUP -> {
+                    // 3 Selector Tabs: User ID (Both) / Email OTP / Mobile OTP
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clip(RoundedCornerShape(12.dp))
+                            .background(PortalInnerBg)
+                            .border(1.dp, PortalBorder, RoundedCornerShape(12.dp))
+                            .padding(4.dp),
+                        horizontalArrangement = Arrangement.spacedBy(4.dp)
+                    ) {
+                        CustomerLoginMode.entries.forEach { mode ->
+                            val isSelected = selectedMode == mode
+                            val tag = when (mode) {
+                                CustomerLoginMode.USER_ID_BOTH -> "customer_login_tab_both"
+                                CustomerLoginMode.EMAIL_OTP -> "customer_login_tab_email"
+                                CustomerLoginMode.MOBILE_OTP -> "customer_login_tab_mobile"
+                            }
+                            Surface(
+                                onClick = { selectedMode = mode },
+                                color = if (isSelected) OneClickOrange else Color.Transparent,
+                                shape = RoundedCornerShape(9.dp),
+                                modifier = Modifier
+                                    .weight(1f)
+                                    .heightIn(min = 48.dp)
+                                    .testTag(tag)
+                            ) {
+                                Box(
+                                    contentAlignment = Alignment.Center,
+                                    modifier = Modifier.padding(horizontal = 4.dp, vertical = 8.dp)
+                                ) {
+                                    Text(
+                                        text = mode.label,
+                                        fontSize = 11.sp,
+                                        fontWeight = if (isSelected) FontWeight.ExtraBold else FontWeight.SemiBold,
+                                        color = if (isSelected) Color.White else PortalMuted,
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis
+                                    )
+                                }
+                            }
+                        }
+                    }
+
+                    // Input Field Label + Dark Input Box (always empty until typed)
+                    Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                        Text(
+                            text = when (selectedMode) {
+                                CustomerLoginMode.USER_ID_BOTH -> "Customer User ID, Mobile, or Tracking ID"
+                                CustomerLoginMode.EMAIL_OTP -> "Registered Email Address (or User ID)"
+                                CustomerLoginMode.MOBILE_OTP -> "Registered 10-Digit Mobile Number"
+                            },
+                            style = MaterialTheme.typography.labelMedium,
+                            fontWeight = FontWeight.Bold,
+                            color = Color.White
+                        )
+
+                        OutlinedTextField(
+                            value = identifierInput,
+                            onValueChange = { raw ->
+                                identifierInput = if (selectedMode == CustomerLoginMode.MOBILE_OTP) {
+                                    raw.filter { it.isDigit() || it == '+' || it == ' ' }.take(15)
+                                } else {
+                                    raw
+                                }
+                            },
+                            placeholder = {
+                                Text(
+                                    text = when (selectedMode) {
+                                        CustomerLoginMode.USER_ID_BOTH -> "Enter User ID, Mobile, or Tracking ID"
+                                        CustomerLoginMode.EMAIL_OTP -> "Enter registered email address"
+                                        CustomerLoginMode.MOBILE_OTP -> "Enter 10-digit mobile number"
+                                    },
+                                    color = PortalMuted.copy(alpha = 0.72f),
+                                    fontSize = 13.sp
+                                )
+                            },
+                            leadingIcon = {
+                                Icon(
+                                    imageVector = when (selectedMode) {
+                                        CustomerLoginMode.USER_ID_BOTH -> Icons.Filled.Person
+                                        CustomerLoginMode.EMAIL_OTP -> Icons.Filled.Email
+                                        CustomerLoginMode.MOBILE_OTP -> Icons.Filled.PhoneAndroid
+                                    },
+                                    contentDescription = null,
+                                    tint = PortalMuted,
+                                    modifier = Modifier.size(18.dp)
+                                )
+                            },
+                            singleLine = true,
+                            keyboardOptions = KeyboardOptions(
+                                keyboardType = when (selectedMode) {
+                                    CustomerLoginMode.EMAIL_OTP -> KeyboardType.Email
+                                    CustomerLoginMode.MOBILE_OTP -> KeyboardType.Phone
+                                    CustomerLoginMode.USER_ID_BOTH -> KeyboardType.Text
+                                }
+                            ),
+                            shape = RoundedCornerShape(12.dp),
+                            colors = OutlinedTextFieldDefaults.colors(
+                                focusedContainerColor = PortalInnerBg,
+                                unfocusedContainerColor = PortalInnerBg,
+                                focusedBorderColor = OneClickOrangeBright,
+                                unfocusedBorderColor = PortalBorder,
+                                focusedTextColor = Color.White,
+                                unfocusedTextColor = Color.White,
+                                cursorColor = OneClickOrangeBright
+                            ),
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .testTag("customer_portal_identifier_input")
+                        )
+
+                        Text(
+                            text = when (selectedMode) {
+                                CustomerLoginMode.USER_ID_BOTH ->
+                                    "Works for all registered fiber subscribers & new booking applicants."
+                                CustomerLoginMode.EMAIL_OTP ->
+                                    "Sends a 6-digit verification code to your registered account email."
+                                CustomerLoginMode.MOBILE_OTP ->
+                                    "Sends a 6-digit SMS / WhatsApp verification code to your registered mobile."
+                            },
+                            fontSize = 11.sp,
+                            color = PortalMuted
+                        )
+                    }
+
+                    if (portalState.errorMessage != null) {
+                        Surface(
+                            color = PortalErrorRed.copy(alpha = 0.14f),
+                            shape = RoundedCornerShape(10.dp),
+                            border = BorderStroke(1.dp, PortalErrorRed.copy(alpha = 0.4f)),
+                            modifier = Modifier.fillMaxWidth()
+                        ) {
+                            Text(
+                                text = portalState.errorMessage,
+                                style = MaterialTheme.typography.bodySmall,
+                                color = Color(0xFFFCA5A5),
+                                modifier = Modifier.padding(10.dp)
+                            )
+                        }
+                    }
+
+                    // Bright Orange Gradient Primary Action Button
+                    val ctaBrush = Brush.horizontalGradient(
+                        listOf(Color(0xFFFF6900), Color(0xFFFF8A00))
+                    )
+                    Button(
+                        onClick = { onLookupAndSendOtp(identifierInput, selectedMode, activity) },
+                        enabled = !portalState.isLoading,
+                        shape = RoundedCornerShape(12.dp),
+                        contentPadding = PaddingValues(0.dp),
+                        colors = ButtonDefaults.buttonColors(
+                            containerColor = Color.Transparent,
+                            disabledContainerColor = PortalBorder
+                        ),
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .height(50.dp)
+                            .testTag("customer_portal_send_otp_btn")
+                    ) {
+                        Box(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .height(50.dp)
+                                .background(
+                                    brush = ctaBrush,
+                                    shape = RoundedCornerShape(12.dp)
+                                ),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            Row(
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.Center
+                            ) {
+                                if (portalState.isLoading) {
+                                    CircularProgressIndicator(
+                                        color = Color.White,
+                                        strokeWidth = 2.dp,
+                                        modifier = Modifier.size(18.dp)
+                                    )
+                                    Spacer(Modifier.width(8.dp))
+                                    Text(
+                                        text = "Finding Account & Sending OTP...",
+                                        color = Color.White,
+                                        fontWeight = FontWeight.ExtraBold,
+                                        fontSize = 14.sp
+                                    )
+                                } else {
+                                    Icon(
+                                        imageVector = when (selectedMode) {
+                                            CustomerLoginMode.MOBILE_OTP -> Icons.Filled.PhoneAndroid
+                                            else -> Icons.Filled.MarkEmailRead
+                                        },
+                                        contentDescription = null,
+                                        tint = Color.White,
+                                        modifier = Modifier.size(18.dp)
+                                    )
+                                    Spacer(Modifier.width(8.dp))
+                                    Text(
+                                        text = when (selectedMode) {
+                                            CustomerLoginMode.USER_ID_BOTH -> "Send OTP (Email + Mobile)"
+                                            CustomerLoginMode.EMAIL_OTP -> "Send Email OTP"
+                                            CustomerLoginMode.MOBILE_OTP -> "Send Mobile OTP"
+                                        },
+                                        color = Color.White,
+                                        fontWeight = FontWeight.ExtraBold,
+                                        fontSize = 14.sp
+                                    )
+                                }
+                            }
+                        }
+                    }
+
+                    // Bottom Website-Exact Security Verification Card
+                    Surface(
+                        color = PortalInnerBg.copy(alpha = 0.85f),
+                        shape = RoundedCornerShape(12.dp),
+                        border = BorderStroke(1.dp, PortalBorder),
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        Row(
+                            modifier = Modifier.padding(12.dp),
+                            horizontalArrangement = Arrangement.spacedBy(10.dp),
+                            verticalAlignment = Alignment.Top
+                        ) {
+                            Icon(
+                                imageVector = Icons.Filled.VerifiedUser,
+                                contentDescription = "Verified Access",
+                                tint = PortalGreen,
+                                modifier = Modifier
+                                    .padding(top = 2.dp)
+                                    .size(18.dp)
+                            )
+                            Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                                Text(
+                                    text = "Verified Registered Customer Access Only",
+                                    fontSize = 12.sp,
+                                    fontWeight = FontWeight.Bold,
+                                    color = Color.White
+                                )
+                                Text(
+                                    text = "OTP is sent securely only to the registered email / mobile stored on your OneClick account (masked for privacy).",
+                                    fontSize = 11.sp,
+                                    color = PortalMuted,
+                                    lineHeight = 16.sp
+                                )
+                            }
+                        }
+                    }
+                }
+
+                CustomerPortalStep.VERIFY_OTP -> {
+                    val account = portalState.pendingCustomer
+                    Surface(
+                        color = PortalSubCardBg,
+                        shape = RoundedCornerShape(12.dp),
+                        border = BorderStroke(1.dp, PortalBorder),
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        Column(
+                            modifier = Modifier.padding(12.dp),
+                            verticalArrangement = Arrangement.spacedBy(4.dp)
+                        ) {
+                            Text(
+                                text = "Account Found: ${account?.fullName.orEmpty()}",
+                                style = MaterialTheme.typography.labelLarge,
+                                fontWeight = FontWeight.ExtraBold,
+                                color = Color.White
+                            )
+                            Text(
+                                text = "User ID: ${account?.customerId.orEmpty()}",
+                                fontSize = 11.sp,
+                                fontFamily = MonoFontFamily,
+                                color = PortalCyan
+                            )
+                            val targets = portalState.maskedDeliverySummary.ifBlank {
+                                buildList {
+                                    if (!account?.email.isNullOrBlank()) {
+                                        add("Email: ${OneClickBackendClient.maskEmail(account?.email.orEmpty())}")
+                                    }
+                                    if (!account?.mobileNumber.isNullOrBlank()) {
+                                        add("Mobile: ${OneClickBackendClient.maskMobile(account?.mobileNumber.orEmpty())}")
+                                    }
+                                }.joinToString("  •  ")
+                            }
+                            if (targets.isNotBlank()) {
+                                Text(
+                                    text = targets,
+                                    fontSize = 11.sp,
+                                    color = PortalMuted
+                                )
+                            }
+                        }
+                    }
+
+                    if (portalState.infoMessage != null) {
+                        Surface(
+                            color = PortalGreen.copy(alpha = 0.14f),
+                            shape = RoundedCornerShape(10.dp),
+                            border = BorderStroke(1.dp, PortalGreen.copy(alpha = 0.35f)),
+                            modifier = Modifier.fillMaxWidth()
+                        ) {
+                            Text(
+                                text = portalState.infoMessage,
+                                style = MaterialTheme.typography.bodySmall,
+                                color = Color(0xFF86EFAC),
+                                fontWeight = FontWeight.SemiBold,
+                                modifier = Modifier.padding(10.dp)
+                            )
+                        }
+                    }
+
+                    if (portalState.errorMessage != null) {
+                        Surface(
+                            color = PortalErrorRed.copy(alpha = 0.14f),
+                            shape = RoundedCornerShape(10.dp),
+                            border = BorderStroke(1.dp, PortalErrorRed.copy(alpha = 0.4f)),
+                            modifier = Modifier.fillMaxWidth()
+                        ) {
+                            Text(
+                                text = portalState.errorMessage,
+                                style = MaterialTheme.typography.bodySmall,
+                                color = Color(0xFFFCA5A5),
+                                modifier = Modifier.padding(10.dp)
+                            )
+                        }
+                    }
+
+                    OutlinedTextField(
+                        value = otpInput,
+                        onValueChange = { otpInput = it.filter(Char::isDigit).take(6) },
+                        label = { Text("Enter 6-Digit OTP *", color = PortalMuted) },
+                        placeholder = { Text("6-digit verification code", color = PortalMuted.copy(alpha = 0.65f)) },
+                        leadingIcon = {
+                            Icon(
+                                imageVector = Icons.Filled.Key,
+                                contentDescription = null,
+                                tint = OneClickOrangeBright,
+                                modifier = Modifier.size(18.dp)
+                            )
+                        },
+                        singleLine = true,
+                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                        shape = RoundedCornerShape(12.dp),
+                        colors = OutlinedTextFieldDefaults.colors(
+                            focusedContainerColor = PortalInnerBg,
+                            unfocusedContainerColor = PortalInnerBg,
+                            focusedBorderColor = OneClickOrangeBright,
+                            unfocusedBorderColor = PortalBorder,
+                            focusedTextColor = Color.White,
+                            unfocusedTextColor = Color.White,
+                            cursorColor = OneClickOrangeBright
+                        ),
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .testTag("customer_portal_otp_input")
+                    )
+
+                    Button(
+                        onClick = { onVerifyOtp(otpInput) },
+                        enabled = !portalState.isLoading,
+                        shape = RoundedCornerShape(12.dp),
+                        colors = ButtonDefaults.buttonColors(containerColor = OneClickOrange),
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .height(50.dp)
+                            .testTag("customer_portal_verify_otp_btn")
+                    ) {
+                        if (portalState.isLoading) {
+                            CircularProgressIndicator(
+                                color = Color.White,
+                                strokeWidth = 2.dp,
+                                modifier = Modifier.size(18.dp)
+                            )
+                            Spacer(Modifier.width(8.dp))
+                            Text("Verifying OTP...", fontWeight = FontWeight.Bold, color = Color.White)
+                        } else {
+                            Text("Verify OTP & Open Dashboard", fontWeight = FontWeight.ExtraBold, color = Color.White)
+                        }
+                    }
+
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween
+                    ) {
+                        TextButton(
+                            onClick = { onResendOtp(activity) },
+                            enabled = !portalState.isLoading,
+                            modifier = Modifier.heightIn(min = 48.dp)
+                        ) {
+                            Text("Resend OTP", color = OneClickOrangeBright, fontWeight = FontWeight.Bold)
+                        }
+                        TextButton(
+                            onClick = {
+                                otpInput = ""
+                                onResetStep()
+                            },
+                            modifier = Modifier.heightIn(min = 48.dp)
+                        ) {
+                            Text("Change Account", color = PortalCyan, fontWeight = FontWeight.SemiBold)
+                        }
+                    }
+                }
+
+                CustomerPortalStep.AUTHENTICATED -> Unit
+            }
+        }
+    }
+}
+
+@Composable
+private fun AuthenticatedCustomerDashboardCard(
+    portalState: CustomerPortalUiState,
+    alerts: List<PushAlert>,
+    selectedLanguage: AlertLanguage,
+    onSelectLanguage: (AlertLanguage) -> Unit,
+    onLogout: () -> Unit,
+    onRenewPlan: (planName: String, amount: Double, speedMbps: Int, days: Int) -> Unit,
+    onShowMessage: (String) -> Unit
+) {
+    val context = LocalContext.current
+    val customer = portalState.authenticatedCustomer ?: return
 
     Card(
-        shape = RoundedCornerShape(20.dp),
+        shape = RoundedCornerShape(22.dp),
         colors = CardDefaults.cardColors(containerColor = OneClickWhite),
         border = BorderStroke(1.5.dp, OneClickDeepNavy.copy(alpha = 0.22f)),
-        modifier = Modifier.fillMaxWidth()
+        modifier = Modifier
+            .fillMaxWidth()
+            .testTag("customer_portal_authenticated_card")
     ) {
         Column(
             modifier = Modifier.padding(18.dp),
@@ -104,398 +715,285 @@ fun OneClickCustomerPortalCard(
                     horizontalArrangement = Arrangement.spacedBy(10.dp),
                     modifier = Modifier.weight(1f)
                 ) {
-                    Box(
-                        modifier = Modifier
-                            .size(40.dp)
-                            .clip(CircleShape)
-                            .background(OneClickDeepNavy),
-                        contentAlignment = Alignment.Center
-                    ) {
-                        Icon(
-                            imageVector = if (portalState.step == CustomerPortalStep.AUTHENTICATED) {
-                                Icons.Filled.VerifiedUser
-                            } else {
-                                Icons.Filled.AccountCircle
-                            },
-                            contentDescription = "Customer Portal",
-                            tint = Color.White,
-                            modifier = Modifier.size(22.dp)
-                        )
-                    }
+                    OneClickBrandLogo(modifier = Modifier.size(38.dp))
                     Column {
                         Text(
-                            text = "Customer Portal (Email OTP)",
+                            text = "My OneClick Profile",
                             style = MaterialTheme.typography.titleMedium,
                             fontWeight = FontWeight.ExtraBold,
                             color = OneClickDeepNavy
                         )
                         Text(
-                            text = when (portalState.step) {
-                                CustomerPortalStep.LOOKUP -> "Login with Customer ID or Mobile Number"
-                                CustomerPortalStep.VERIFY_OTP -> "Verify 6-digit OTP sent to your email"
-                                CustomerPortalStep.AUTHENTICATED -> "Verified Active Subscriber Dashboard"
-                            },
+                            text = "Live Synced Subscriber Dashboard",
                             style = MaterialTheme.typography.bodySmall,
                             color = OneClickTextMuted
                         )
                     }
                 }
 
-                if (portalState.step == CustomerPortalStep.AUTHENTICATED) {
-                    TextButton(
-                        onClick = {
-                            otpInput = ""
-                            onLogout()
-                        },
-                        modifier = Modifier.testTag("customer_portal_logout_btn")
+                TextButton(
+                    onClick = onLogout,
+                    modifier = Modifier
+                        .heightIn(min = 48.dp)
+                        .testTag("customer_portal_logout_btn")
+                ) {
+                    Icon(
+                        imageVector = Icons.AutoMirrored.Filled.Logout,
+                        contentDescription = "Logout",
+                        tint = OneClickDeepNavy,
+                        modifier = Modifier.size(16.dp)
+                    )
+                    Spacer(Modifier.width(4.dp))
+                    Text("Logout", fontWeight = FontWeight.Bold, color = OneClickDeepNavy)
+                }
+            }
+
+            // Live Subscriber Identity & Active Plan Summary Card
+            Surface(
+                color = PortalCardBg,
+                shape = RoundedCornerShape(16.dp),
+                border = BorderStroke(1.dp, PortalBorder),
+                modifier = Modifier.fillMaxWidth()
+            ) {
+                Column(
+                    modifier = Modifier.padding(16.dp),
+                    verticalArrangement = Arrangement.spacedBy(10.dp)
+                ) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
                     ) {
-                        Icon(Icons.AutoMirrored.Filled.Logout, contentDescription = "Logout", modifier = Modifier.size(16.dp))
-                        Spacer(Modifier.width(4.dp))
-                        Text("Logout", fontWeight = FontWeight.Bold)
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text(
+                                text = customer.fullName,
+                                style = MaterialTheme.typography.titleMedium,
+                                fontWeight = FontWeight.ExtraBold,
+                                color = Color.White
+                            )
+                            Text(
+                                text = "User ID: ${customer.customerId}  •  ${customer.mobileNumber}",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = Color(0xFF93C5FD)
+                            )
+                            if (customer.email.isNotBlank()) {
+                                Text(
+                                    text = customer.email,
+                                    fontSize = 11.sp,
+                                    color = PortalMuted
+                                )
+                            }
+                        }
+                        val isExpired = customer.status.contains("expire", ignoreCase = true) ||
+                            customer.status.contains("suspend", ignoreCase = true)
+                        Surface(
+                            color = if (isExpired) Color(0xFFEF4444).copy(alpha = 0.22f) else PortalGreen.copy(alpha = 0.22f),
+                            shape = RoundedCornerShape(50)
+                        ) {
+                            Text(
+                                text = customer.status.uppercase(Locale.ENGLISH),
+                                color = if (isExpired) Color(0xFFFCA5A5) else Color(0xFF4ADE80),
+                                style = MaterialTheme.typography.labelSmall,
+                                fontWeight = FontWeight.Bold,
+                                modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp)
+                            )
+                        }
+                    }
+
+                    if (customer.address.isNotBlank()) {
+                        Row(
+                            verticalAlignment = Alignment.Top,
+                            horizontalArrangement = Arrangement.spacedBy(6.dp)
+                        ) {
+                            Icon(
+                                imageVector = Icons.Filled.LocationOn,
+                                contentDescription = null,
+                                tint = OneClickOrangeBright,
+                                modifier = Modifier
+                                    .padding(top = 1.dp)
+                                    .size(14.dp)
+                            )
+                            Text(
+                                text = customer.address,
+                                fontSize = 11.sp,
+                                color = PortalMuted,
+                                lineHeight = 15.sp
+                            )
+                        }
+                    }
+
+                    HorizontalDivider(color = Color.White.copy(alpha = 0.14f))
+
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween
+                    ) {
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text("ACTIVE PLAN", fontSize = 10.sp, color = PortalMuted, fontWeight = FontWeight.Bold)
+                            Text(
+                                text = customer.activePlan.ifBlank { "${customer.speedMbps} Mbps Fiber" },
+                                style = MaterialTheme.typography.titleSmall,
+                                fontWeight = FontWeight.Bold,
+                                color = Color.White
+                            )
+                        }
+                        Column(horizontalAlignment = Alignment.End) {
+                            Text("EXPIRY DATE", fontSize = 10.sp, color = PortalMuted, fontWeight = FontWeight.Bold)
+                            Text(
+                                text = customer.expiryDate.ifBlank { "Active" },
+                                style = MaterialTheme.typography.titleSmall.copy(fontFamily = MonoFontFamily),
+                                fontWeight = FontWeight.Bold,
+                                color = OneClickOrangeBright
+                            )
+                        }
+                    }
+
+                    Button(
+                        onClick = {
+                            onRenewPlan(
+                                customer.activePlan.ifBlank { "${customer.speedMbps.takeIf { it > 0 } ?: 100} Mbps Unlimited Fiber" },
+                                650.0,
+                                customer.speedMbps.takeIf { it > 0 } ?: 100,
+                                30
+                            )
+                        },
+                        shape = RoundedCornerShape(10.dp),
+                        colors = ButtonDefaults.buttonColors(containerColor = OneClickOrange),
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .height(48.dp)
+                            .testTag("customer_portal_quick_renew_btn")
+                    ) {
+                        Icon(Icons.Filled.Payment, contentDescription = null, modifier = Modifier.size(16.dp))
+                        Spacer(Modifier.width(6.dp))
+                        Text("Quick Renew Active Plan", fontWeight = FontWeight.Bold)
                     }
                 }
             }
 
-            when (portalState.step) {
-                CustomerPortalStep.LOOKUP -> {
-                    OutlinedTextField(
-                        value = identifierInput,
-                        onValueChange = { identifierInput = it },
-                        label = { Text("Customer ID or 10-Digit Mobile Number") },
-                        placeholder = { Text("e.g. OC-1042 or 9876543210") },
-                        singleLine = true,
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .testTag("customer_portal_identifier_input")
-                    )
-
-                    if (portalState.errorMessage != null) {
-                        Text(
-                            text = portalState.errorMessage,
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.error
-                        )
-                    }
-
-                    Button(
-                        onClick = { onLookupAndSendOtp(identifierInput) },
-                        enabled = !portalState.isLoading,
-                        shape = RoundedCornerShape(12.dp),
-                        colors = ButtonDefaults.buttonColors(containerColor = OneClickDeepNavy),
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .height(48.dp)
-                            .testTag("customer_portal_send_otp_btn")
-                    ) {
-                        if (portalState.isLoading) {
-                            CircularProgressIndicator(
-                                color = Color.White,
-                                strokeWidth = 2.dp,
-                                modifier = Modifier.size(18.dp)
-                            )
-                            Spacer(Modifier.width(8.dp))
-                            Text("Finding Account & Sending OTP...")
-                        } else {
-                            Icon(Icons.Filled.MarkEmailRead, contentDescription = null, modifier = Modifier.size(18.dp))
-                            Spacer(Modifier.width(8.dp))
-                            Text("Send 6-Digit Email OTP", fontWeight = FontWeight.Bold)
-                        }
-                    }
-                }
-
-                CustomerPortalStep.VERIFY_OTP -> {
-                    val account = portalState.pendingCustomer
+            // Bills & Receipts Section
+            Text(
+                text = "Your Bills & Receipts (${customer.bills.size})",
+                style = MaterialTheme.typography.titleSmall,
+                fontWeight = FontWeight.Bold,
+                color = OneClickDeepNavy
+            )
+            if (customer.bills.isEmpty()) {
+                Text(
+                    text = "No past invoices synced yet. Any UPI renewal or booking receipt will appear here automatically.",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = OneClickTextMuted
+                )
+            } else {
+                customer.bills.forEach { bill ->
                     Surface(
                         color = OneClickLightBg,
                         shape = RoundedCornerShape(12.dp),
                         border = BorderStroke(1.dp, OneClickBorderLight),
                         modifier = Modifier.fillMaxWidth()
                     ) {
-                        Column(modifier = Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                            Text(
-                                text = "Account Found: ${account?.fullName.orEmpty()} (${account?.customerId.orEmpty()})",
-                                style = MaterialTheme.typography.labelLarge,
-                                fontWeight = FontWeight.Bold,
-                                color = OneClickDeepNavy
-                            )
-                            Text(
-                                text = "Registered Email: ${account?.email.orEmpty()}",
-                                style = MaterialTheme.typography.bodySmall,
-                                color = OneClickTextMuted
-                            )
-                        }
-                    }
-
-                    if (portalState.infoMessage != null) {
-                        Text(
-                            text = portalState.infoMessage,
-                            style = MaterialTheme.typography.bodySmall,
-                            color = OneClickGreen,
-                            fontWeight = FontWeight.SemiBold
-                        )
-                    }
-
-                    if (portalState.errorMessage != null) {
-                        Text(
-                            text = portalState.errorMessage,
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.error
-                        )
-                    }
-
-                    OutlinedTextField(
-                        value = otpInput,
-                        onValueChange = { otpInput = it.filter(Char::isDigit).take(6) },
-                        label = { Text("Enter 6-Digit Email OTP *") },
-                        placeholder = { Text("123456") },
-                        singleLine = true,
-                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .testTag("customer_portal_otp_input")
-                    )
-
-                    Button(
-                        onClick = { onVerifyOtp(otpInput) },
-                        enabled = !portalState.isLoading,
-                        shape = RoundedCornerShape(12.dp),
-                        colors = ButtonDefaults.buttonColors(containerColor = OneClickOrange),
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .height(48.dp)
-                            .testTag("customer_portal_verify_otp_btn")
-                    ) {
-                        if (portalState.isLoading) {
-                            CircularProgressIndicator(
-                                color = Color.White,
-                                strokeWidth = 2.dp,
-                                modifier = Modifier.size(18.dp)
-                            )
-                            Spacer(Modifier.width(8.dp))
-                            Text("Verifying OTP...")
-                        } else {
-                            Text("Verify OTP & Open Dashboard", fontWeight = FontWeight.Bold)
-                        }
-                    }
-
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.SpaceBetween
-                    ) {
-                        TextButton(onClick = onResendOtp, enabled = !portalState.isLoading) {
-                            Text("Resend OTP", color = OneClickOrange, fontWeight = FontWeight.Bold)
-                        }
-                        TextButton(
-                            onClick = {
-                                otpInput = ""
-                                onResetStep()
-                            }
+                        Row(
+                            modifier = Modifier.padding(12.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.SpaceBetween
                         ) {
-                            Text("Change Account")
+                            Column(modifier = Modifier.weight(1f)) {
+                                Text(bill.planName, fontWeight = FontWeight.Bold, color = OneClickDeepNavy, fontSize = 13.sp)
+                                Text(
+                                    text = "${bill.invoiceNumber} • ${bill.billingDate} • ₹${bill.amount.toInt()}",
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = OneClickTextMuted
+                                )
+                            }
+                            OutlinedButton(
+                                onClick = {
+                                    generateAndShareInvoicePdf(
+                                        context = context,
+                                        invoiceNumber = bill.invoiceNumber,
+                                        customerName = customer.fullName,
+                                        planName = bill.planName,
+                                        amount = bill.amount,
+                                        statusLabel = bill.status,
+                                        utrOrPeriod = bill.utrNumber.ifBlank { bill.billingDate },
+                                        onError = onShowMessage
+                                    )
+                                },
+                                shape = RoundedCornerShape(8.dp),
+                                contentPadding = PaddingValues(horizontal = 12.dp, vertical = 8.dp),
+                                modifier = Modifier.heightIn(min = 48.dp)
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Filled.PictureAsPdf,
+                                    contentDescription = "Download Bill PDF",
+                                    tint = OneClickOrange,
+                                    modifier = Modifier.size(16.dp)
+                                )
+                                Spacer(Modifier.width(4.dp))
+                                Text("PDF", fontSize = 12.sp, fontWeight = FontWeight.Bold)
+                            }
                         }
                     }
                 }
+            }
 
-                CustomerPortalStep.AUTHENTICATED -> {
-                    val customer = portalState.authenticatedCustomer
-                    if (customer != null) {
+            // Live Service Alerts (Trilingual EN / HI / MR)
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(6.dp)
+                ) {
+                    Icon(Icons.Filled.Campaign, contentDescription = null, tint = OneClickOrange, modifier = Modifier.size(18.dp))
+                    Text("Live Service Alerts", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold, color = OneClickDeepNavy)
+                }
+                Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    AlertLanguage.entries.forEach { lang ->
+                        val active = lang == selectedLanguage
                         Surface(
-                            color = OneClickDeepNavy,
-                            shape = RoundedCornerShape(16.dp),
-                            modifier = Modifier.fillMaxWidth()
+                            onClick = { onSelectLanguage(lang) },
+                            color = if (active) OneClickOrange else OneClickLightBg,
+                            shape = RoundedCornerShape(8.dp),
+                            border = BorderStroke(1.dp, if (active) OneClickOrange else OneClickBorderLight),
+                            modifier = Modifier.heightIn(min = 48.dp)
                         ) {
-                            Column(
-                                modifier = Modifier.padding(16.dp),
-                                verticalArrangement = Arrangement.spacedBy(8.dp)
+                            Box(
+                                contentAlignment = Alignment.Center,
+                                modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp)
                             ) {
-                                Row(
-                                    modifier = Modifier.fillMaxWidth(),
-                                    horizontalArrangement = Arrangement.SpaceBetween,
-                                    verticalAlignment = Alignment.CenterVertically
-                                ) {
-                                    Column(modifier = Modifier.weight(1f)) {
-                                        Text(
-                                            text = customer.fullName,
-                                            style = MaterialTheme.typography.titleMedium,
-                                            fontWeight = FontWeight.ExtraBold,
-                                            color = Color.White
-                                        )
-                                        Text(
-                                            text = "ID: ${customer.customerId} • ${customer.mobileNumber}",
-                                            style = MaterialTheme.typography.bodySmall,
-                                            color = Color(0xFF93C5FD)
-                                        )
-                                    }
-                                    Surface(
-                                        color = Color(0xFF22C55E).copy(alpha = 0.22f),
-                                        shape = RoundedCornerShape(50)
-                                    ) {
-                                        Text(
-                                            text = customer.status.uppercase(),
-                                            color = Color(0xFF4ADE80),
-                                            style = MaterialTheme.typography.labelSmall,
-                                            fontWeight = FontWeight.Bold,
-                                            modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp)
-                                        )
-                                    }
-                                }
-
-                                HorizontalDivider(color = Color.White.copy(alpha = 0.14f))
-
-                                Row(
-                                    modifier = Modifier.fillMaxWidth(),
-                                    horizontalArrangement = Arrangement.SpaceBetween
-                                ) {
-                                    Column {
-                                        Text("ACTIVE PLAN", fontSize = 10.sp, color = Color(0xFF94A3B8))
-                                        Text(
-                                            text = customer.activePlan,
-                                            style = MaterialTheme.typography.titleSmall,
-                                            fontWeight = FontWeight.Bold,
-                                            color = Color.White
-                                        )
-                                    }
-                                    Column(horizontalAlignment = Alignment.End) {
-                                        Text("EXPIRY DATE", fontSize = 10.sp, color = Color(0xFF94A3B8))
-                                        Text(
-                                            text = customer.expiryDate,
-                                            style = MaterialTheme.typography.titleSmall.copy(fontFamily = MonoFontFamily),
-                                            fontWeight = FontWeight.Bold,
-                                            color = Color(0xFFFF8A00)
-                                        )
-                                    }
-                                }
-
-                                Button(
-                                    onClick = {
-                                        onRenewPlan(customer.activePlan, 650.0, customer.speedMbps, 30)
-                                    },
-                                    shape = RoundedCornerShape(10.dp),
-                                    colors = ButtonDefaults.buttonColors(containerColor = OneClickOrange),
-                                    modifier = Modifier.fillMaxWidth()
-                                ) {
-                                    Icon(Icons.Filled.Payment, contentDescription = null, modifier = Modifier.size(16.dp))
-                                    Spacer(Modifier.width(6.dp))
-                                    Text("Quick Renew Active Plan", fontWeight = FontWeight.Bold)
-                                }
+                                Text(
+                                    text = lang.shortLabel,
+                                    fontSize = 11.sp,
+                                    fontWeight = FontWeight.Bold,
+                                    color = if (active) Color.White else OneClickDeepNavy
+                                )
                             }
                         }
+                    }
+                }
+            }
 
-                        // Bills Section
+            alerts.take(3).forEach { alert ->
+                Surface(
+                    color = Color(0xFFFFF7ED),
+                    shape = RoundedCornerShape(12.dp),
+                    border = BorderStroke(1.dp, OneClickOrange.copy(alpha = 0.28f)),
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    Column(modifier = Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
                         Text(
-                            text = "Your Bills & Receipts (${customer.bills.size})",
-                            style = MaterialTheme.typography.titleSmall,
+                            text = alert.localizedTitle(selectedLanguage),
                             fontWeight = FontWeight.Bold,
-                            color = OneClickDeepNavy
+                            color = OneClickDeepNavy,
+                            fontSize = 13.sp
                         )
-                        if (customer.bills.isEmpty()) {
-                            Text(
-                                text = "No past invoices synced yet. Any UPI renewal or booking receipt will appear here.",
-                                style = MaterialTheme.typography.bodySmall,
-                                color = OneClickTextMuted
-                            )
-                        } else {
-                            customer.bills.forEach { bill ->
-                                Surface(
-                                    color = OneClickLightBg,
-                                    shape = RoundedCornerShape(12.dp),
-                                    border = BorderStroke(1.dp, OneClickBorderLight),
-                                    modifier = Modifier.fillMaxWidth()
-                                ) {
-                                    Row(
-                                        modifier = Modifier.padding(12.dp),
-                                        verticalAlignment = Alignment.CenterVertically,
-                                        horizontalArrangement = Arrangement.SpaceBetween
-                                    ) {
-                                        Column(modifier = Modifier.weight(1f)) {
-                                            Text(bill.planName, fontWeight = FontWeight.Bold, color = OneClickDeepNavy, fontSize = 13.sp)
-                                            Text(
-                                                text = "${bill.invoiceNumber} • ${bill.billingDate} • ₹${bill.amount.toInt()}",
-                                                style = MaterialTheme.typography.bodySmall,
-                                                color = OneClickTextMuted
-                                            )
-                                        }
-                                        OutlinedButton(
-                                            onClick = {
-                                                generateAndShareInvoicePdf(
-                                                    context = context,
-                                                    invoiceNumber = bill.invoiceNumber,
-                                                    customerName = customer.fullName,
-                                                    planName = bill.planName,
-                                                    amount = bill.amount,
-                                                    statusLabel = bill.status,
-                                                    utrOrPeriod = bill.utrNumber.ifBlank { bill.billingDate },
-                                                    onError = onShowMessage
-                                                )
-                                            },
-                                            shape = RoundedCornerShape(8.dp),
-                                            contentPadding = PaddingValues(horizontal = 10.dp, vertical = 6.dp)
-                                        ) {
-                                            Icon(Icons.Filled.PictureAsPdf, contentDescription = "Download Bill PDF", tint = OneClickOrange, modifier = Modifier.size(15.dp))
-                                            Spacer(Modifier.width(4.dp))
-                                            Text("PDF", fontSize = 12.sp)
-                                        }
-                                    }
-                                }
-                            }
-                        }
-
-                        // Service Alerts (Synced with Firestore 'notices' + Trilingual Toggle)
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.SpaceBetween,
-                            verticalAlignment = Alignment.CenterVertically
-                        ) {
-                            Row(
-                                verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.spacedBy(6.dp)
-                            ) {
-                                Icon(Icons.Filled.Campaign, contentDescription = null, tint = OneClickOrange, modifier = Modifier.size(18.dp))
-                                Text("Live Service Alerts", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold, color = OneClickDeepNavy)
-                            }
-                            Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-                                AlertLanguage.entries.forEach { lang ->
-                                    val active = lang == selectedLanguage
-                                    Surface(
-                                        onClick = { onSelectLanguage(lang) },
-                                        color = if (active) OneClickOrange else OneClickLightBg,
-                                        shape = RoundedCornerShape(6.dp),
-                                        border = BorderStroke(1.dp, if (active) OneClickOrange else OneClickBorderLight)
-                                    ) {
-                                        Text(
-                                            text = lang.shortLabel,
-                                            fontSize = 10.sp,
-                                            fontWeight = FontWeight.Bold,
-                                            color = if (active) Color.White else OneClickDeepNavy,
-                                            modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp)
-                                        )
-                                    }
-                                }
-                            }
-                        }
-
-                        alerts.take(3).forEach { alert ->
-                            Surface(
-                                color = Color(0xFFFFF7ED),
-                                shape = RoundedCornerShape(12.dp),
-                                border = BorderStroke(1.dp, OneClickOrange.copy(alpha = 0.28f)),
-                                modifier = Modifier.fillMaxWidth()
-                            ) {
-                                Column(modifier = Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                                    Text(
-                                        text = alert.localizedTitle(selectedLanguage),
-                                        fontWeight = FontWeight.Bold,
-                                        color = OneClickDeepNavy,
-                                        fontSize = 13.sp
-                                    )
-                                    Text(
-                                        text = alert.localizedBody(selectedLanguage),
-                                        style = MaterialTheme.typography.bodySmall,
-                                        color = OneClickTextPrimary
-                                    )
-                                }
-                            }
-                        }
+                        Text(
+                            text = alert.localizedBody(selectedLanguage),
+                            style = MaterialTheme.typography.bodySmall,
+                            color = OneClickTextPrimary
+                        )
                     }
                 }
             }
