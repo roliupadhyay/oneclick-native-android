@@ -26,14 +26,7 @@ class OneClickFirestoreBackend(context: Context) {
 
     private val db: FirebaseFirestore? by lazy {
         try {
-            val app = FirebaseApp.getInstance()
-            val projectId = app.options.projectId.orEmpty()
-            val databaseId = if (projectId.equals("oneclick-internet", ignoreCase = true)) {
-                "(default)"
-            } else {
-                appContext.getString(R.string.firestore_database_id).ifBlank { "(default)" }
-            }
-            FirebaseFirestore.getInstance(databaseId)
+            FirebaseFirestore.getInstance()
         } catch (e: Exception) {
             Log.w(TAG, "Firestore unavailable, operating in offline fallback mode", e)
             null
@@ -259,36 +252,41 @@ class OneClickFirestoreBackend(context: Context) {
                 firestore.collection(COLLECTION_BOOKINGS).document()
             }
             val cleanMobile = request.mobileNumber.filter(Char::isDigit).takeLast(10)
+            val isRenewal = request.bookingType.contains("Renew", ignoreCase = true)
+            val normalizedType = if (isRenewal) "Renew Plan" else "New Connection"
             val payload = hashMapOf<String, Any>(
                 "id" to docRef.id,
-                "plan" to request.selectedPlanName,
+                "customerName" to request.fullName,
+                "fullName" to request.fullName,
+                "name" to request.fullName,
+                "mobile" to cleanMobile,
+                "mobileNumber" to cleanMobile,
+                "phone" to cleanMobile,
+                "email" to request.email,
                 "planName" to request.selectedPlanName,
+                "plan" to request.selectedPlanName,
                 "selectedPlanName" to request.selectedPlanName,
                 "duration" to request.duration,
                 "amount" to request.amount,
-                "fullName" to request.fullName,
-                "name" to request.fullName,
-                "mobileNumber" to cleanMobile,
-                "mobile" to cleanMobile,
-                "phone" to cleanMobile,
-                "email" to request.email,
-                "fullAddress" to request.fullAddress,
                 "address" to request.fullAddress,
+                "fullAddress" to request.fullAddress,
                 "pinCode" to request.pinCode,
                 "pincode" to request.pinCode,
                 "upiId" to request.upiId.ifBlank { OneClickCatalog.OFFICIAL_UPI_ID },
+                "utr" to request.bookingUtr,
                 "utrNumber" to request.bookingUtr,
                 "bookingUtr" to request.bookingUtr,
-                "utr" to request.bookingUtr,
-                "bookingType" to request.bookingType,
-                "type" to request.bookingType,
+                "paymentMethod" to "UPI",
+                "bookingType" to normalizedType,
+                "type" to normalizedType,
                 "status" to "Pending",
-                "gpsLocation" to request.gpsLocation,
-                "mapsUrl" to request.mapsUrl,
-                "googleMapsUrl" to request.mapsUrl,
+                "source" to "Android App",
                 "kycDocType" to request.kycDocs.docType,
                 "kycFrontPhoto" to request.kycDocs.resolvedFront,
                 "kycBackPhoto" to request.kycDocs.resolvedBack,
+                "gpsLocation" to request.gpsLocation,
+                "mapsUrl" to request.mapsUrl,
+                "googleMapsUrl" to request.mapsUrl,
                 "kycDocs" to mapOf(
                     "docType" to request.kycDocs.docType,
                     "frontPhoto" to request.kycDocs.resolvedFront,
@@ -301,8 +299,7 @@ class OneClickFirestoreBackend(context: Context) {
                 "createdAtMillis" to request.createdAtMillis,
                 "createdAt" to FieldValue.serverTimestamp(),
                 "timestamp" to FieldValue.serverTimestamp(),
-                "updatedAt" to FieldValue.serverTimestamp(),
-                "source" to "android_app"
+                "updatedAt" to FieldValue.serverTimestamp()
             )
             request.latitude?.let { payload["latitude"] = it }
             request.longitude?.let { payload["longitude"] = it }
@@ -319,9 +316,10 @@ class OneClickFirestoreBackend(context: Context) {
         return try {
             val cleanUtr = utrNumber.trim()
             val update = mapOf(
+                "utr" to cleanUtr,
                 "utrNumber" to cleanUtr,
                 "bookingUtr" to cleanUtr,
-                "utr" to cleanUtr,
+                "paymentMethod" to "UPI",
                 "upiId" to upiId.ifBlank { OneClickCatalog.OFFICIAL_UPI_ID },
                 "updatedAt" to FieldValue.serverTimestamp()
             )
@@ -482,38 +480,72 @@ class OneClickFirestoreBackend(context: Context) {
     suspend fun findCustomerByIdOrMobile(identifier: String): Result<CustomerAccountRecord?> {
         val firestore = db ?: return Result.failure(IllegalStateException("Firestore unavailable"))
         val clean = identifier.trim()
+        val cleanLower = clean.lowercase(Locale.ENGLISH)
+        val cleanUpper = clean.uppercase(Locale.ENGLISH)
         val digits = clean.filter(Char::isDigit)
+        val tenDigits = if (digits.length >= 10) digits.takeLast(10) else ""
         return try {
             val col = firestore.collection(COLLECTION_CUSTOMERS)
 
-            // 1. Direct doc ID lookup
-            val directDoc = col.document(clean).get().await()
-            if (directDoc.exists()) {
-                return Result.success(parseCustomerDoc(directDoc))
-            }
-
-            // 2. Query by customerId / username
-            for (field in listOf("customerId", "customer_id", "username")) {
-                val snap = col.whereEqualTo(field, clean).limit(1).get().await()
-                if (!snap.isEmpty) {
-                    return Result.success(parseCustomerDoc(snap.documents.first()))
+            // 1. Direct document ID lookup (exact, lowercase, uppercase)
+            for (docIdCandidate in listOf(clean, cleanLower, cleanUpper).distinct()) {
+                val directDoc = col.document(docIdCandidate).get().await()
+                if (directDoc.exists()) {
+                    return Result.success(enrichCustomerBills(firestore, parseCustomerDoc(directDoc)))
                 }
             }
 
-            // 3. Query by mobileNumber / mobile / phone
-            if (digits.length >= 10) {
-                val tenDigits = digits.takeLast(10)
-                for (field in listOf("mobileNumber", "mobile", "phone")) {
-                    val snap = col.whereEqualTo(field, tenDigits).limit(1).get().await()
+            // 2. Query indexed fields: customerId, customer_id, id, userId, username (including case variants)
+            val idCandidates = listOf(clean, cleanLower, cleanUpper).distinct()
+            val idFields = listOf("customerId", "customer_id", "id", "userId", "username")
+            for (field in idFields) {
+                val snap = col.whereIn(field, idCandidates).limit(1).get().await()
+                if (!snap.isEmpty) {
+                    return Result.success(enrichCustomerBills(firestore, parseCustomerDoc(snap.documents.first())))
+                }
+            }
+
+            // 3. Query by mobile / mobileNumber / phone
+            if (tenDigits.length == 10) {
+                val mobileCandidates = listOf(tenDigits, "+91$tenDigits", "91$tenDigits", "0$tenDigits")
+                for (field in listOf("mobile", "mobileNumber", "phone")) {
+                    val snap = col.whereIn(field, mobileCandidates).limit(1).get().await()
                     if (!snap.isEmpty) {
-                        return Result.success(parseCustomerDoc(snap.documents.first()))
+                        return Result.success(enrichCustomerBills(firestore, parseCustomerDoc(snap.documents.first())))
                     }
                 }
             }
 
-            // 4. Fallback: check bookings collection for subscriber by mobile
-            if (digits.length >= 10) {
-                val tenDigits = digits.takeLast(10)
+            // 4. Case-insensitive fallback scan across 'customers' (handles mixed-case IDs like RoshanDemo / roshandemo or numeric mobile fields)
+            val allCustomers = col.limit(500).get().await()
+            val matchedDoc = allCustomers.documents.firstOrNull { doc ->
+                val candidates = listOfNotNull(
+                    doc.id,
+                    doc.getString("customerId"),
+                    doc.getString("customer_id"),
+                    doc.getString("id"),
+                    doc.getString("userId"),
+                    doc.getString("username"),
+                    doc.getString("email")
+                )
+                val idMatch = candidates.any { it.trim().equals(clean, ignoreCase = true) }
+                val mobileMatch = if (tenDigits.length == 10) {
+                    listOf("mobile", "mobileNumber", "phone").any { key ->
+                        val rawVal = doc.get(key)?.toString().orEmpty()
+                        val valDigits = rawVal.filter(Char::isDigit)
+                        valDigits.length >= 10 && valDigits.takeLast(10) == tenDigits
+                    }
+                } else {
+                    false
+                }
+                idMatch || mobileMatch
+            }
+            if (matchedDoc != null) {
+                return Result.success(enrichCustomerBills(firestore, parseCustomerDoc(matchedDoc)))
+            }
+
+            // 5. Fallback: check bookings collection for subscriber by mobile
+            if (tenDigits.length == 10) {
                 val bookingSnap = firestore.collection(COLLECTION_BOOKINGS)
                     .where(
                         Filter.or(
@@ -563,6 +595,44 @@ class OneClickFirestoreBackend(context: Context) {
         } catch (e: Exception) {
             Log.w(TAG, "Customer lookup failed for $clean", e)
             Result.failure(e)
+        }
+    }
+
+    private suspend fun enrichCustomerBills(
+        firestore: FirebaseFirestore,
+        account: CustomerAccountRecord
+    ): CustomerAccountRecord {
+        if (account.bills.isNotEmpty()) return account
+        val tenDigits = account.mobileNumber.filter(Char::isDigit).takeLast(10)
+        if (tenDigits.length < 10) return account
+        return try {
+            val snap = firestore.collection(COLLECTION_BOOKINGS)
+                .where(
+                    Filter.or(
+                        Filter.equalTo("mobile", tenDigits),
+                        Filter.equalTo("mobileNumber", tenDigits),
+                        Filter.equalTo("phone", tenDigits)
+                    )
+                )
+                .limit(10)
+                .get()
+                .await()
+            val bookingBills = snap.documents
+                .mapNotNull { parseBookingDoc(it) }
+                .sortedByDescending { it.createdAtMillis }
+                .map { b ->
+                    CustomerBillRecord(
+                        invoiceNumber = "OC-${b.id.takeLast(6).uppercase()}",
+                        planName = b.selectedPlanName.ifBlank { account.activePlan },
+                        amount = b.amount,
+                        billingDate = formatMillisDate(b.createdAtMillis),
+                        status = b.parsedStatus.label,
+                        utrNumber = b.bookingUtr
+                    )
+                }
+            if (bookingBills.isNotEmpty()) account.copy(bills = bookingBills) else account
+        } catch (_: Exception) {
+            account
         }
     }
 
@@ -621,6 +691,7 @@ class OneClickFirestoreBackend(context: Context) {
                 "appVersion" to appVersion,
                 "deviceModel" to "${Build.MANUFACTURER} ${Build.MODEL}",
                 "topic" to OneClickCatalog.FCM_TOPIC_ALL_CUSTOMERS,
+                "createdAt" to FieldValue.serverTimestamp(),
                 "updatedAt" to FieldValue.serverTimestamp()
             )
             firestore.collection(COLLECTION_DEVICE_TOKENS).document(docId)

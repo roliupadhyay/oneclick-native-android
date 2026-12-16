@@ -1,7 +1,7 @@
 {
   "firestore": [
     {
-      "database": "ai-studio-android-netbill-e1a5b3f9-9bd9-42a0-af89-433fedbfd342",
+      "database": "(default)",
       "rules": "firestore.rules"
     }
   ],
