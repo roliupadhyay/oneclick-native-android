@@ -153,11 +153,11 @@ fun NocOperatorLoginDialog(
                     .verticalScroll(rememberScrollState()),
                 horizontalAlignment = Alignment.CenterHorizontally
             ) {
-                // Top Brand Strip matching website Operator Login header
+                // Sticky Top Navigation Bar with Back and Close (X) buttons
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .background(Color(0xFF0A1120).copy(alpha = 0.92f))
+                        .background(Color(0xFF0A1120).copy(alpha = 0.95f))
                         .padding(horizontal = 16.dp, vertical = 10.dp),
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.SpaceBetween
@@ -167,7 +167,7 @@ fun NocOperatorLoginDialog(
                         horizontalArrangement = Arrangement.spacedBy(8.dp),
                         modifier = Modifier.weight(1f)
                     ) {
-                        OneClickBrandLogo(modifier = Modifier.size(34.dp))
+                        OneClickBrandLogo(modifier = Modifier.size(32.dp))
                         Column {
                             Text(
                                 text = buildAnnotatedString {
@@ -178,13 +178,13 @@ fun NocOperatorLoginDialog(
                                         append("CLICK")
                                     }
                                 },
-                                fontSize = 15.sp,
-                                lineHeight = 17.sp,
+                                fontSize = 14.sp,
+                                lineHeight = 16.sp,
                                 maxLines = 1,
                                 overflow = TextOverflow.Ellipsis
                             )
                             Text(
-                                text = "INTERNET BROADBAND SERVICES",
+                                text = "NOC COMMAND CENTER",
                                 fontSize = 8.sp,
                                 lineHeight = 10.sp,
                                 fontWeight = FontWeight.Bold,
@@ -196,45 +196,71 @@ fun NocOperatorLoginDialog(
                         }
                     }
 
-                    Surface(
-                        onClick = onDismiss,
-                        color = Color(0xFF111B30),
-                        border = BorderStroke(1.dp, LoginCardBorder),
-                        shape = RoundedCornerShape(10.dp),
-                        modifier = Modifier
-                            .minimumInteractiveComponentSize()
-                            .testTag("noc_top_back_home_btn")
+                    Row(
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        verticalAlignment = Alignment.CenterVertically
                     ) {
-                        Row(
-                            modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp),
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(5.dp)
+                        Surface(
+                            onClick = onDismiss,
+                            color = Color(0xFF111B30),
+                            border = BorderStroke(1.dp, LoginCardBorder),
+                            shape = RoundedCornerShape(10.dp),
+                            modifier = Modifier
+                                .minimumInteractiveComponentSize()
+                                .testTag("noc_top_back_home_btn")
                         ) {
-                            Icon(
-                                imageVector = Icons.Outlined.Home,
-                                contentDescription = "Back to Home",
-                                tint = LoginOrange,
-                                modifier = Modifier.size(15.dp)
-                            )
-                            Text(
-                                text = "Back to Home",
-                                color = Color.White,
-                                fontSize = 12.sp,
-                                fontWeight = FontWeight.SemiBold,
-                                maxLines = 1
-                            )
+                            Row(
+                                modifier = Modifier.padding(horizontal = 10.dp, vertical = 7.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(4.dp)
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Outlined.Home,
+                                    contentDescription = "Back",
+                                    tint = LoginOrange,
+                                    modifier = Modifier.size(14.dp)
+                                )
+                                Text(
+                                    text = "Back",
+                                    color = Color.White,
+                                    fontSize = 11.5.sp,
+                                    fontWeight = FontWeight.SemiBold,
+                                    maxLines = 1
+                                )
+                            }
+                        }
+
+                        Surface(
+                            onClick = onDismiss,
+                            color = Color(0xFF1E293B),
+                            border = BorderStroke(1.dp, LoginCardBorder),
+                            shape = RoundedCornerShape(10.dp),
+                            modifier = Modifier
+                                .minimumInteractiveComponentSize()
+                                .testTag("noc_top_close_x_btn")
+                        ) {
+                            Box(
+                                modifier = Modifier.padding(horizontal = 10.dp, vertical = 7.dp),
+                                contentAlignment = Alignment.Center
+                            ) {
+                                Text(
+                                    text = "✕",
+                                    color = Color.White,
+                                    fontSize = 13.sp,
+                                    fontWeight = FontWeight.Bold
+                                )
+                            }
                         }
                     }
                 }
 
                 HorizontalDivider(color = Color.White.copy(alpha = 0.06f))
 
-                // Centered Dark-Navy Operator Login Card
+                // Centered Dark-Navy Operator Login Card with compact padding
                 Box(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .weight(1f, fill = false)
-                        .padding(horizontal = 20.dp, vertical = 28.dp),
+                        .padding(horizontal = 16.dp, vertical = 16.dp),
                     contentAlignment = Alignment.Center
                 ) {
                     Surface(
@@ -250,14 +276,14 @@ fun NocOperatorLoginDialog(
                         Column(
                             modifier = Modifier
                                 .fillMaxWidth()
-                                .padding(horizontal = 24.dp, vertical = 28.dp),
+                                .padding(horizontal = 20.dp, vertical = 20.dp),
                             horizontalAlignment = Alignment.CenterHorizontally
                         ) {
                             // Official OneClick hand-click logo inside rounded square
-                            val logoShape = RoundedCornerShape(16.dp)
+                            val logoShape = RoundedCornerShape(14.dp)
                             Box(
                                 modifier = Modifier
-                                    .size(62.dp)
+                                    .size(52.dp)
                                     .clip(logoShape)
                                     .background(Color(0xFF0D1B36))
                                     .border(1.5.dp, LoginCyan.copy(alpha = 0.45f), logoShape),
@@ -268,12 +294,12 @@ fun NocOperatorLoginDialog(
                                     contentDescription = "OneClick Official Logo",
                                     contentScale = ContentScale.Crop,
                                     modifier = Modifier
-                                        .size(56.dp)
-                                        .clip(RoundedCornerShape(13.dp))
+                                        .size(46.dp)
+                                        .clip(RoundedCornerShape(11.dp))
                                 )
                             }
 
-                            Spacer(modifier = Modifier.height(16.dp))
+                            Spacer(modifier = Modifier.height(10.dp))
 
                             // Pill badge: • ISP ADMIN & NOC PORTAL
                             Surface(
@@ -282,53 +308,53 @@ fun NocOperatorLoginDialog(
                                 shape = RoundedCornerShape(50)
                             ) {
                                 Row(
-                                    modifier = Modifier.padding(horizontal = 12.dp, vertical = 5.dp),
+                                    modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp),
                                     verticalAlignment = Alignment.CenterVertically,
-                                    horizontalArrangement = Arrangement.spacedBy(6.dp)
+                                    horizontalArrangement = Arrangement.spacedBy(5.dp)
                                 ) {
                                     Box(
                                         modifier = Modifier
-                                            .size(6.dp)
+                                            .size(5.dp)
                                             .clip(CircleShape)
                                             .background(LoginOrange)
                                     )
                                     Text(
                                         text = "ISP ADMIN & NOC PORTAL",
                                         color = LoginCyan,
-                                        fontSize = 10.sp,
+                                        fontSize = 9.5.sp,
                                         fontWeight = FontWeight.ExtraBold,
-                                        letterSpacing = 0.9.sp,
+                                        letterSpacing = 0.8.sp,
                                         maxLines = 1
                                     )
                                 }
                             }
 
-                            Spacer(modifier = Modifier.height(14.dp))
+                            Spacer(modifier = Modifier.height(10.dp))
 
                             Text(
                                 text = "Operator Login",
                                 color = Color.White,
-                                fontSize = 26.sp,
+                                fontSize = 22.sp,
                                 fontWeight = FontWeight.ExtraBold,
                                 textAlign = TextAlign.Center
                             )
 
-                            Spacer(modifier = Modifier.height(8.dp))
+                            Spacer(modifier = Modifier.height(6.dp))
 
                             Text(
                                 text = "Sign in with your authorized operator credentials to access OneClick network, billing, and subscriber operations.",
                                 color = LoginMutedText,
-                                fontSize = 13.sp,
-                                lineHeight = 19.sp,
+                                fontSize = 12.sp,
+                                lineHeight = 17.sp,
                                 textAlign = TextAlign.Center
                             )
 
-                            Spacer(modifier = Modifier.height(24.dp))
+                            Spacer(modifier = Modifier.height(16.dp))
 
                             // USERNAME Label + Empty Dark Input Field
                             Column(
                                 modifier = Modifier.fillMaxWidth(),
-                                verticalArrangement = Arrangement.spacedBy(6.dp)
+                                verticalArrangement = Arrangement.spacedBy(5.dp)
                             ) {
                                 Text(
                                     text = "USERNAME",
@@ -347,7 +373,7 @@ fun NocOperatorLoginDialog(
                                         Text(
                                             text = "Enter username",
                                             color = LoginPlaceholderGray,
-                                            fontSize = 14.sp
+                                            fontSize = 13.sp
                                         )
                                     },
                                     leadingIcon = {
@@ -355,7 +381,7 @@ fun NocOperatorLoginDialog(
                                             imageVector = Icons.Outlined.Person,
                                             contentDescription = "Username",
                                             tint = LoginCyan,
-                                            modifier = Modifier.size(19.dp)
+                                            modifier = Modifier.size(18.dp)
                                         )
                                     },
                                     singleLine = true,
@@ -384,12 +410,12 @@ fun NocOperatorLoginDialog(
                                 )
                             }
 
-                            Spacer(modifier = Modifier.height(16.dp))
+                            Spacer(modifier = Modifier.height(12.dp))
 
                             // PASSWORD Label + Empty Dark Password Field with Eye Toggle
                             Column(
                                 modifier = Modifier.fillMaxWidth(),
-                                verticalArrangement = Arrangement.spacedBy(6.dp)
+                                verticalArrangement = Arrangement.spacedBy(5.dp)
                             ) {
                                 Text(
                                     text = "PASSWORD",
@@ -408,7 +434,7 @@ fun NocOperatorLoginDialog(
                                         Text(
                                             text = "Enter password",
                                             color = LoginPlaceholderGray,
-                                            fontSize = 14.sp
+                                            fontSize = 13.sp
                                         )
                                     },
                                     leadingIcon = {
@@ -416,7 +442,7 @@ fun NocOperatorLoginDialog(
                                             imageVector = Icons.Outlined.VpnKey,
                                             contentDescription = "Password",
                                             tint = LoginOrange,
-                                            modifier = Modifier.size(19.dp)
+                                            modifier = Modifier.size(18.dp)
                                         )
                                     },
                                     trailingIcon = {
@@ -436,7 +462,7 @@ fun NocOperatorLoginDialog(
                                                     "Show password"
                                                 },
                                                 tint = LoginMutedText,
-                                                modifier = Modifier.size(20.dp)
+                                                modifier = Modifier.size(19.dp)
                                             )
                                         }
                                     },
@@ -481,19 +507,19 @@ fun NocOperatorLoginDialog(
                                     shape = RoundedCornerShape(10.dp),
                                     modifier = Modifier
                                         .fillMaxWidth()
-                                        .padding(top = 12.dp)
+                                        .padding(top = 10.dp)
                                 ) {
                                     Text(
                                         text = errorMessage.orEmpty(),
                                         color = Color(0xFFFCA5A5),
-                                        fontSize = 12.sp,
+                                        fontSize = 11.5.sp,
                                         fontWeight = FontWeight.Medium,
-                                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp)
+                                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 7.dp)
                                     )
                                 }
                             }
 
-                            Spacer(modifier = Modifier.height(20.dp))
+                            Spacer(modifier = Modifier.height(16.dp))
 
                             // Bright Orange Sign In Button with Lock Icon
                             Button(
@@ -506,7 +532,7 @@ fun NocOperatorLoginDialog(
                                 contentPadding = PaddingValues(0.dp),
                                 modifier = Modifier
                                     .fillMaxWidth()
-                                    .height(50.dp)
+                                    .height(48.dp)
                                     .testTag("noc_login_submit_btn")
                             ) {
                                 Box(
@@ -528,19 +554,19 @@ fun NocOperatorLoginDialog(
                                             imageVector = Icons.Outlined.LockOpen,
                                             contentDescription = null,
                                             tint = Color.White,
-                                            modifier = Modifier.size(18.dp)
+                                            modifier = Modifier.size(17.dp)
                                         )
                                         Text(
                                             text = "Sign In",
                                             color = Color.White,
-                                            fontSize = 15.sp,
+                                            fontSize = 14.5.sp,
                                             fontWeight = FontWeight.Bold
                                         )
                                     }
                                 }
                             }
 
-                            Spacer(modifier = Modifier.height(14.dp))
+                            Spacer(modifier = Modifier.height(12.dp))
 
                             // Trouble signing in? / Forgot ID / Password?
                             Row(
@@ -551,21 +577,21 @@ fun NocOperatorLoginDialog(
                                 Text(
                                     text = "Trouble signing in?",
                                     color = LoginMutedText,
-                                    fontSize = 12.sp
+                                    fontSize = 11.5.sp
                                 )
                                 Box(
                                     modifier = Modifier
                                         .minimumInteractiveComponentSize()
                                         .clip(RoundedCornerShape(8.dp))
                                         .clickable { showForgotHelp = !showForgotHelp }
-                                        .padding(horizontal = 4.dp, vertical = 6.dp)
+                                        .padding(horizontal = 4.dp, vertical = 4.dp)
                                         .testTag("noc_forgot_credentials_btn"),
                                     contentAlignment = Alignment.Center
                                 ) {
                                     Text(
                                         text = "Forgot ID / Password?",
                                         color = LoginCyan,
-                                        fontSize = 12.sp,
+                                        fontSize = 11.5.sp,
                                         fontWeight = FontWeight.SemiBold
                                     )
                                 }
@@ -581,14 +607,14 @@ fun NocOperatorLoginDialog(
                                         .padding(top = 8.dp)
                                 ) {
                                     Column(
-                                        modifier = Modifier.padding(12.dp),
+                                        modifier = Modifier.padding(10.dp),
                                         verticalArrangement = Arrangement.spacedBy(8.dp)
                                     ) {
                                         Text(
                                             text = "For NOC credential reset or new operator access, contact OneClick Admin Desk on +91 $supportPhone.",
                                             color = Color(0xFFCBD5E1),
-                                            fontSize = 12.sp,
-                                            lineHeight = 17.sp
+                                            fontSize = 11.5.sp,
+                                            lineHeight = 16.sp
                                         )
                                         Surface(
                                             onClick = {
@@ -599,13 +625,13 @@ fun NocOperatorLoginDialog(
                                             shape = RoundedCornerShape(10.dp),
                                             modifier = Modifier
                                                 .fillMaxWidth()
-                                                .heightIn(min = 48.dp)
+                                                .heightIn(min = 44.dp)
                                                 .testTag("noc_contact_admin_support_btn")
                                         ) {
                                             Row(
                                                 modifier = Modifier
                                                     .fillMaxWidth()
-                                                    .padding(horizontal = 12.dp, vertical = 10.dp),
+                                                    .padding(horizontal = 10.dp, vertical = 8.dp),
                                                 verticalAlignment = Alignment.CenterVertically,
                                                 horizontalArrangement = Arrangement.Center
                                             ) {
@@ -613,13 +639,13 @@ fun NocOperatorLoginDialog(
                                                     imageVector = Icons.Outlined.SupportAgent,
                                                     contentDescription = null,
                                                     tint = LoginCyan,
-                                                    modifier = Modifier.size(18.dp)
+                                                    modifier = Modifier.size(17.dp)
                                                 )
                                                 Spacer(Modifier.width(6.dp))
                                                 Text(
                                                     text = "Contact NOC Support Desk",
                                                     color = Color.White,
-                                                    fontSize = 12.5.sp,
+                                                    fontSize = 12.sp,
                                                     fontWeight = FontWeight.Bold
                                                 )
                                             }
@@ -628,11 +654,11 @@ fun NocOperatorLoginDialog(
                                 }
                             }
 
-                            Spacer(modifier = Modifier.height(10.dp))
+                            Spacer(modifier = Modifier.height(8.dp))
                             HorizontalDivider(color = Color.White.copy(alpha = 0.08f))
-                            Spacer(modifier = Modifier.height(10.dp))
+                            Spacer(modifier = Modifier.height(8.dp))
 
-                            // Footer Row: Authorized Operators Only & ← Return to Website / Back to Home
+                            // Footer Row: Authorized Operators Only & Return to Home
                             Row(
                                 modifier = Modifier.fillMaxWidth(),
                                 verticalAlignment = Alignment.CenterVertically,
@@ -640,19 +666,19 @@ fun NocOperatorLoginDialog(
                             ) {
                                 Row(
                                     verticalAlignment = Alignment.CenterVertically,
-                                    horizontalArrangement = Arrangement.spacedBy(5.dp),
+                                    horizontalArrangement = Arrangement.spacedBy(4.dp),
                                     modifier = Modifier.weight(1f)
                                 ) {
                                     Icon(
                                         imageVector = Icons.Outlined.Lock,
                                         contentDescription = null,
                                         tint = LoginCyan,
-                                        modifier = Modifier.size(13.dp)
+                                        modifier = Modifier.size(12.dp)
                                     )
                                     Text(
-                                        text = "Authorized OneClick ISP Operators Only",
+                                        text = "Authorized Operators Only",
                                         color = LoginMutedText,
-                                        fontSize = 10.5.sp,
+                                        fontSize = 10.sp,
                                         maxLines = 1,
                                         overflow = TextOverflow.Ellipsis
                                     )
@@ -663,14 +689,14 @@ fun NocOperatorLoginDialog(
                                         .minimumInteractiveComponentSize()
                                         .clip(RoundedCornerShape(8.dp))
                                         .clickable(onClick = onDismiss)
-                                        .padding(horizontal = 6.dp, vertical = 6.dp)
+                                        .padding(horizontal = 4.dp, vertical = 4.dp)
                                         .testTag("noc_return_home_btn"),
                                     contentAlignment = Alignment.Center
                                 ) {
                                     Text(
                                         text = "← Back to Home",
                                         color = LoginOrange,
-                                        fontSize = 11.5.sp,
+                                        fontSize = 11.sp,
                                         fontWeight = FontWeight.SemiBold,
                                         maxLines = 1
                                     )
@@ -679,6 +705,9 @@ fun NocOperatorLoginDialog(
                         }
                     }
                 }
+
+                // Generous bottom spacer to guarantee fields stay visible above keyboard
+                Spacer(modifier = Modifier.height(280.dp))
             }
         }
     }
