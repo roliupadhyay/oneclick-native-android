@@ -354,6 +354,7 @@ fun TrackAndAdminTab(
     onResendCustomerOtp: (Activity?) -> Unit,
     onResetCustomerOtpStep: () -> Unit,
     onLogoutCustomerPortal: () -> Unit,
+    onOpenFullCustomerPortal: () -> Unit = {},
     onOpenPayBill: (String, Double, Int, Int) -> Unit,
     onToggleAdminMode: () -> Unit,
     onOpenOperatorLogin: () -> Unit,
@@ -404,6 +405,7 @@ fun TrackAndAdminTab(
                 onResetStep = onResetCustomerOtpStep,
                 onLogout = onLogoutCustomerPortal,
                 onRenewPlan = onOpenPayBill,
+                onOpenFullPortal = onOpenFullCustomerPortal,
                 onShowMessage = onShowMessage
             )
         }

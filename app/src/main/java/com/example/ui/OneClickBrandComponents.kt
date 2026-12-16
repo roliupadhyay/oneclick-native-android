@@ -757,6 +757,9 @@ fun generateAndShareInvoicePdf(
     amount: Double,
     statusLabel: String,
     utrOrPeriod: String,
+    customerId: String = "",
+    customerAddress: String = "",
+    ontDevice: String = "Syrotech Dual Band Fiber ONT",
     onError: (String) -> Unit
 ) {
     try {
@@ -766,60 +769,115 @@ fun generateAndShareInvoicePdf(
         val canvas = page.canvas
 
         val headerPaint = Paint().apply {
-            color = android.graphics.Color.parseColor("#0A1D4E")
+            color = android.graphics.Color.parseColor("#0B1221")
             style = Paint.Style.FILL
         }
-        canvas.drawRect(0f, 0f, 595f, 110f, headerPaint)
+        canvas.drawRect(0f, 0f, 595f, 122f, headerPaint)
+
+        val accentBarPaint = Paint().apply {
+            color = android.graphics.Color.parseColor("#FF6B00")
+            style = Paint.Style.FILL
+        }
+        canvas.drawRect(0f, 118f, 595f, 124f, accentBarPaint)
 
         val titlePaint = Paint().apply {
             color = android.graphics.Color.WHITE
-            textSize = 24f
+            textSize = 23f
             isFakeBoldText = true
         }
-        canvas.drawText("ONECLICK INTERNET BROADBAND", 40f, 52f, titlePaint)
+        canvas.drawText("ONECLICK INTERNET BROADBAND SERVICES", 36f, 50f, titlePaint)
 
         val subPaint = Paint().apply {
             color = android.graphics.Color.parseColor("#FF8A00")
             textSize = 13f
             isFakeBoldText = true
         }
-        canvas.drawText("Official Tax Invoice & Payment Receipt • Kalyan East (421306)", 40f, 80f, subPaint)
+        canvas.drawText("Official GST Tax Invoice & Payment Receipt • SAC 998422", 36f, 76f, subPaint)
+
+        val subLightPaint = Paint().apply {
+            color = android.graphics.Color.parseColor("#94A3B8")
+            textSize = 11f
+        }
+        canvas.drawText("Kalyan East (421306), Maharashtra • Support: +91 7208749934", 36f, 98f, subLightPaint)
 
         val bodyPaint = Paint().apply {
             color = android.graphics.Color.parseColor("#0F172A")
-            textSize = 14f
+            textSize = 13.5f
         }
         val boldPaint = Paint().apply {
             color = android.graphics.Color.parseColor("#0F172A")
-            textSize = 15f
+            textSize = 14.5f
             isFakeBoldText = true
         }
+        val mutedPaint = Paint().apply {
+            color = android.graphics.Color.parseColor("#475569")
+            textSize = 12f
+        }
+        val linePaint = Paint().apply {
+            color = android.graphics.Color.parseColor("#CBD5E1")
+            strokeWidth = 1.2f
+        }
 
-        var y = 160f
-        canvas.drawText("Invoice / Receipt No: $invoiceNumber", 40f, y, boldPaint); y += 30f
-        canvas.drawText("Customer Name: ${customerName.ifBlank { "OneClick Subscriber" }}", 40f, y, bodyPaint); y += 26f
-        canvas.drawText("Plan / Service: $planName", 40f, y, bodyPaint); y += 26f
-        canvas.drawText("Reference / Period: $utrOrPeriod", 40f, y, bodyPaint); y += 26f
-        canvas.drawText("Payment Mode: UPI (${OneClickCatalog.OFFICIAL_UPI_ID})", 40f, y, bodyPaint); y += 26f
-        canvas.drawText("Status: $statusLabel", 40f, y, boldPaint); y += 40f
+        var y = 162f
+        canvas.drawText("Invoice Number: $invoiceNumber", 36f, y, boldPaint)
+        canvas.drawText("Status: ${statusLabel.uppercase()}", 410f, y, boldPaint)
+        y += 28f
+        canvas.drawText("Subscriber Name: ${customerName.ifBlank { "OneClick Subscriber" }}", 36f, y, bodyPaint); y += 24f
+        if (customerId.isNotBlank()) {
+            canvas.drawText("Account / User ID: $customerId", 36f, y, bodyPaint); y += 24f
+        }
+        if (customerAddress.isNotBlank()) {
+            canvas.drawText("Installation Address: ${customerAddress.take(72)}", 36f, y, bodyPaint); y += 24f
+        }
+        canvas.drawText("ONT / Router Device: $ontDevice", 36f, y, mutedPaint); y += 24f
+        canvas.drawText("Reference / Billing Period: $utrOrPeriod", 36f, y, bodyPaint); y += 24f
+        canvas.drawText("Payment Channel: UPI (${OneClickCatalog.OFFICIAL_UPI_ID})", 36f, y, bodyPaint); y += 26f
+
+        canvas.drawLine(36f, y, 559f, y, linePaint); y += 26f
+
+        // Itemized GST Breakdown (Inclusive 18% GST: 9% CGST + 9% SGST)
+        val totalRounded = amount.coerceAtLeast(0.0)
+        val baseTaxable = totalRounded / 1.18
+        val cgst = (totalRounded - baseTaxable) / 2.0
+        val sgst = (totalRounded - baseTaxable) / 2.0
+
+        canvas.drawText("SERVICE DESCRIPTION", 36f, y, boldPaint)
+        canvas.drawText("AMOUNT (INR)", 445f, y, boldPaint)
+        y += 14f
+        canvas.drawLine(36f, y, 559f, y, linePaint); y += 26f
+
+        canvas.drawText(planName.take(54), 36f, y, bodyPaint)
+        canvas.drawText(String.format(java.util.Locale.ENGLISH, "INR %.2f", baseTaxable), 445f, y, bodyPaint)
+        y += 24f
+        canvas.drawText("CGST @ 9% (SAC 998422)", 36f, y, mutedPaint)
+        canvas.drawText(String.format(java.util.Locale.ENGLISH, "INR %.2f", cgst), 445f, y, mutedPaint)
+        y += 22f
+        canvas.drawText("SGST @ 9% (SAC 998422)", 36f, y, mutedPaint)
+        canvas.drawText(String.format(java.util.Locale.ENGLISH, "INR %.2f", sgst), 445f, y, mutedPaint)
+        y += 18f
+        canvas.drawLine(36f, y, 559f, y, linePaint); y += 34f
 
         val totalPaint = Paint().apply {
             color = android.graphics.Color.parseColor("#FF5A00")
-            textSize = 22f
+            textSize = 20f
             isFakeBoldText = true
         }
-        canvas.drawText("Total Paid: INR ${amount.toInt()}.00", 40f, y, totalPaint); y += 45f
+        canvas.drawText("TOTAL INVOICE AMOUNT:", 36f, y, boldPaint)
+        canvas.drawText(String.format(java.util.Locale.ENGLISH, "INR %.2f", totalRounded), 415f, y, totalPaint)
+        y += 46f
 
         val footerPaint = Paint().apply {
             color = android.graphics.Color.parseColor("#475569")
             textSize = 11f
         }
-        canvas.drawText("Support / WhatsApp: +91 7208749934 • oneclickinternetbroadbandservices.com", 40f, y, footerPaint)
+        canvas.drawText("This is a computer-generated GST invoice from OneClick Internet Broadband Services.", 36f, y, footerPaint); y += 18f
+        canvas.drawText("Website: https://oneclickinternetbroadbandservices.com • WhatsApp Care: +91 7208749934", 36f, y, footerPaint)
 
         doc.finishPage(page)
 
         val dir = File(context.cacheDir, "invoices").apply { mkdirs() }
-        val file = File(dir, "OneClick_${invoiceNumber.replace(" ", "_")}.pdf")
+        val safeInv = invoiceNumber.replace(Regex("[^A-Za-z0-9_-]"), "_")
+        val file = File(dir, "OneClick_GST_$safeInv.pdf")
         FileOutputStream(file).use { out -> doc.writeTo(out) }
         doc.close()
 
@@ -827,11 +885,12 @@ fun generateAndShareInvoicePdf(
         val shareIntent = Intent(Intent.ACTION_SEND).apply {
             type = "application/pdf"
             putExtra(Intent.EXTRA_STREAM, uri)
+            putExtra(Intent.EXTRA_SUBJECT, "OneClick GST Invoice $invoiceNumber")
             addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
         }
-        context.startActivity(Intent.createChooser(shareIntent, "Download / Share Bill PDF"))
+        context.startActivity(Intent.createChooser(shareIntent, "Download / Share GST Invoice PDF"))
     } catch (e: Exception) {
-        onError(e.localizedMessage ?: "Failed to generate Bill PDF")
+        onError(e.localizedMessage ?: "Failed to generate GST Invoice PDF")
     }
 }
 

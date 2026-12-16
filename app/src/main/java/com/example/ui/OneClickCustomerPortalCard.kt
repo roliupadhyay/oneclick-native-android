@@ -122,6 +122,7 @@ fun OneClickCustomerPortalCard(
     onResetStep: () -> Unit,
     onLogout: () -> Unit,
     onRenewPlan: (planName: String, amount: Double, speedMbps: Int, days: Int) -> Unit,
+    onOpenFullPortal: () -> Unit = {},
     onShowMessage: (String) -> Unit
 ) {
     val context = LocalContext.current
@@ -152,6 +153,7 @@ fun OneClickCustomerPortalCard(
                 onLogout()
             },
             onRenewPlan = onRenewPlan,
+            onOpenFullPortal = onOpenFullPortal,
             onShowMessage = onShowMessage
         )
         return
@@ -688,6 +690,7 @@ private fun AuthenticatedCustomerDashboardCard(
     onSelectLanguage: (AlertLanguage) -> Unit,
     onLogout: () -> Unit,
     onRenewPlan: (planName: String, amount: Double, speedMbps: Int, days: Int) -> Unit,
+    onOpenFullPortal: () -> Unit = {},
     onShowMessage: (String) -> Unit
 ) {
     val context = LocalContext.current
@@ -849,6 +852,20 @@ private fun AuthenticatedCustomerDashboardCard(
                     }
 
                     Button(
+                        onClick = onOpenFullPortal,
+                        shape = RoundedCornerShape(10.dp),
+                        colors = ButtonDefaults.buttonColors(containerColor = OneClickOrange),
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .height(48.dp)
+                            .testTag("customer_portal_open_full_btn")
+                    ) {
+                        Icon(Icons.Filled.VerifiedUser, contentDescription = null, modifier = Modifier.size(16.dp))
+                        Spacer(Modifier.width(6.dp))
+                        Text("Open Full Customer Portal", fontWeight = FontWeight.ExtraBold)
+                    }
+
+                    OutlinedButton(
                         onClick = {
                             onRenewPlan(
                                 customer.activePlan.ifBlank { "${customer.speedMbps.takeIf { it > 0 } ?: 100} Mbps Unlimited Fiber" },
@@ -858,15 +875,15 @@ private fun AuthenticatedCustomerDashboardCard(
                             )
                         },
                         shape = RoundedCornerShape(10.dp),
-                        colors = ButtonDefaults.buttonColors(containerColor = OneClickOrange),
+                        border = BorderStroke(1.dp, OneClickOrangeBright),
                         modifier = Modifier
                             .fillMaxWidth()
                             .height(48.dp)
                             .testTag("customer_portal_quick_renew_btn")
                     ) {
-                        Icon(Icons.Filled.Payment, contentDescription = null, modifier = Modifier.size(16.dp))
+                        Icon(Icons.Filled.Payment, contentDescription = null, tint = OneClickOrangeBright, modifier = Modifier.size(16.dp))
                         Spacer(Modifier.width(6.dp))
-                        Text("Quick Renew Active Plan", fontWeight = FontWeight.Bold)
+                        Text("Quick Renew Active Plan", fontWeight = FontWeight.Bold, color = OneClickOrangeBright)
                     }
                 }
             }

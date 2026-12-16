@@ -93,6 +93,7 @@ import com.example.data.OneClickLocalStore
 import com.example.fcm.OneClickFirebaseMessagingService
 import com.example.ui.AppUpdateAvailableDialog
 import com.example.ui.BookConnectionTab
+import com.example.ui.CustomerPortalScreen
 import com.example.ui.DrawerMenuItemId
 import com.example.ui.HomeTab
 import com.example.ui.NocAdminPortalScreen
@@ -118,6 +119,7 @@ import com.example.ui.theme.OneClickTextMuted
 import com.example.ui.theme.OneClickTheme
 import com.example.ui.theme.OneClickWhatsAppGreen
 import com.example.ui.theme.OneClickWhite
+import com.example.viewmodel.CustomerPortalStep
 import com.example.viewmodel.OneClickViewModel
 import kotlinx.coroutines.delay
 
@@ -366,6 +368,42 @@ private fun OneClickMainHost(viewModel: OneClickViewModel) {
             onToggleAdminMode = { viewModel.toggleAdminMode() },
             onLogoutNoc = { viewModel.logoutOperatorAdmin() }
         )
+    } else if (
+        customerPortalState.step == CustomerPortalStep.AUTHENTICATED &&
+        customerPortalState.isCustomerPortalOpen &&
+        customerPortalState.authenticatedCustomer != null
+    ) {
+        val loggedInCustomer = customerPortalState.authenticatedCustomer!!
+        CustomerPortalScreen(
+            customer = loggedInCustomer,
+            fiberPackages = fiberPackages,
+            siteSettings = siteSettings,
+            alerts = alerts,
+            nocPayments = nocPayments,
+            requestsState = requestsState,
+            ticketsState = ticketsState,
+            snackbarHostState = snackbarHostState,
+            onUpdateProfile = { name, email, addr, area, pin ->
+                viewModel.updateLoggedInCustomerProfile(name, email, addr, area, pin)
+            },
+            onSubmitRenewalUtr = { plan, amt, name, mob, email, addr, utr ->
+                viewModel.submitUtrPayment(
+                    customerName = name,
+                    mobileNumber = mob,
+                    planName = plan,
+                    amount = amt,
+                    utrNumber = utr,
+                    email = email,
+                    address = addr
+                )
+            },
+            onSubmitTicket = { name, issue, desc, mob ->
+                viewModel.submitSupportTicket(name, issue, desc, mob)
+            },
+            onBackToWebsite = { viewModel.setCustomerPortalOpen(false) },
+            onSignOut = { viewModel.logoutCustomerPortal() },
+            onShowMessage = { msg -> viewModel.showMessage(msg) }
+        )
     } else {
     ModalNavigationDrawer(
         drawerState = drawerState,
@@ -408,7 +446,13 @@ private fun OneClickMainHost(viewModel: OneClickViewModel) {
                             DrawerMenuItemId.WIFI_SHIFTING -> viewModel.setActiveTab(3)
                         }
                     },
-                    onOpenCustomerLogin = { viewModel.setActiveTab(4) },
+                    onOpenCustomerLogin = {
+                        if (customerPortalState.step == CustomerPortalStep.AUTHENTICATED && customerPortalState.authenticatedCustomer != null) {
+                            viewModel.setCustomerPortalOpen(true)
+                        } else {
+                            viewModel.setActiveTab(4)
+                        }
+                    },
                     onOpenOperatorLogin = {
                         if (portalState.hasAdminAccess) {
                             if (!portalState.isAdminMode) {
@@ -489,7 +533,13 @@ private fun OneClickMainHost(viewModel: OneClickViewModel) {
                                 isAdminMode = portalState.isAdminMode,
                                 unreadAlertsCount = alerts.size,
                                 onNotificationsClick = { showNotifications = true },
-                                onCustomerLoginClick = { viewModel.setActiveTab(4) },
+                                onCustomerLoginClick = {
+                                    if (customerPortalState.step == CustomerPortalStep.AUTHENTICATED && customerPortalState.authenticatedCustomer != null) {
+                                        viewModel.setCustomerPortalOpen(true)
+                                    } else {
+                                        viewModel.setActiveTab(4)
+                                    }
+                                },
                                 onOperatorLoginClick = { showOperatorLogin = true },
                                 onTrackAdminClick = {
                                     if (portalState.isAdminMode) {
@@ -632,6 +682,7 @@ private fun OneClickMainHost(viewModel: OneClickViewModel) {
                                 onResendCustomerOtp = { activity -> viewModel.resendCustomerOtp(activity) },
                                 onResetCustomerOtpStep = { viewModel.resetCustomerOtpStep() },
                                 onLogoutCustomerPortal = { viewModel.logoutCustomerPortal() },
+                                onOpenFullCustomerPortal = { viewModel.setCustomerPortalOpen(true) },
                                 onOpenPayBill = { plan, amt, speed, days -> viewModel.openCheckout(plan, amt, speed, days) },
                                 onToggleAdminMode = { viewModel.toggleAdminMode() },
                                 onOpenOperatorLogin = { showOperatorLogin = true },

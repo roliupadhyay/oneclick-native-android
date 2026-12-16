@@ -80,6 +80,7 @@ enum class CustomerLoginMode(val label: String) {
 data class CustomerPortalUiState(
     val step: CustomerPortalStep = CustomerPortalStep.LOOKUP,
     val loginMode: CustomerLoginMode = CustomerLoginMode.USER_ID_BOTH,
+    val isCustomerPortalOpen: Boolean = false,
     val isLoading: Boolean = false,
     val errorMessage: String? = null,
     val infoMessage: String? = null,
@@ -1393,12 +1394,57 @@ class OneClickViewModel(
         _customerPortalState.value = CustomerPortalUiState(
             step = CustomerPortalStep.AUTHENTICATED,
             loginMode = _customerPortalState.value.loginMode,
+            isCustomerPortalOpen = true,
             isLoading = false,
             authenticatedCustomer = account,
             infoMessage = infoMsg
         )
         startLiveCustomerSync(account)
         _snackbarMessage.value = "Customer Portal unlocked for ${account.fullName}"
+    }
+
+    fun setCustomerPortalOpen(open: Boolean) {
+        val current = _customerPortalState.value
+        if (current.step == CustomerPortalStep.AUTHENTICATED && current.authenticatedCustomer != null) {
+            _customerPortalState.value = current.copy(isCustomerPortalOpen = open)
+        }
+    }
+
+    fun updateLoggedInCustomerProfile(
+        fullName: String,
+        email: String,
+        address: String,
+        area: String,
+        pinCode: String
+    ) {
+        val current = _customerPortalState.value
+        val existing = current.authenticatedCustomer ?: return
+        val updated = existing.copy(
+            fullName = fullName.trim().ifBlank { existing.fullName },
+            email = email.trim(),
+            address = address.trim().ifBlank { existing.address },
+            area = area.trim(),
+            pinCode = pinCode.filter(Char::isDigit).take(6).ifBlank { existing.pinCode },
+            updatedAtMillis = System.currentTimeMillis()
+        )
+        _customerPortalState.value = current.copy(authenticatedCustomer = updated)
+
+        viewModelScope.launch {
+            val targetRecord = if (updated.id.startsWith("booking_")) {
+                updated.copy(id = updated.customerId.replace("/", "_"))
+            } else {
+                updated
+            }
+            firestoreBackend.upsertCustomer(targetRecord).fold(
+                onSuccess = {
+                    refreshCustomersSnapshotSilently()
+                    _snackbarMessage.value = "Profile updated & synced to Firestore!"
+                },
+                onFailure = { err ->
+                    _snackbarMessage.value = "Profile update error: ${err.message ?: "Check internet connection"}"
+                }
+            )
+        }
     }
 
     private fun startLiveCustomerSync(account: CustomerAccountRecord) {
