@@ -9,6 +9,7 @@ import okhttp3.MediaType.Companion.toMediaType
 import okhttp3.OkHttpClient
 import okhttp3.Request
 import okhttp3.RequestBody.Companion.toRequestBody
+import org.json.JSONArray
 import org.json.JSONObject
 import java.util.concurrent.TimeUnit
 
@@ -307,7 +308,14 @@ class OneClickBackendClient {
         title: String,
         body: String,
         topic: String = OneClickCatalog.FCM_TOPIC_ALL_CUSTOMERS,
-        category: String = "Notice"
+        category: String = "Notice",
+        priority: String = "Normal",
+        noticeType: String = "Service Down",
+        issueCategory: String = "",
+        titleMr: String = "",
+        bodyMr: String = "",
+        targetAreas: List<String> = emptyList(),
+        deviceTokens: List<String> = emptyList()
     ): Result<String> = withContext(Dispatchers.IO) {
         try {
             val payload = JSONObject().apply {
@@ -316,6 +324,16 @@ class OneClickBackendClient {
                 put("message", body.trim())
                 put("topic", topic)
                 put("category", category)
+                put("priority", priority)
+                put("noticeType", noticeType)
+                if (issueCategory.isNotBlank()) put("issueCategory", issueCategory)
+                if (titleMr.isNotBlank()) put("titleMr", titleMr.trim())
+                if (bodyMr.isNotBlank()) put("bodyMr", bodyMr.trim())
+                if (targetAreas.isNotEmpty()) put("targetAreas", JSONArray(targetAreas))
+                if (deviceTokens.isNotEmpty()) {
+                    put("device_tokens", JSONArray(deviceTokens))
+                    put("tokens", JSONArray(deviceTokens))
+                }
             }
             val request = Request.Builder()
                 .url("${OneClickCatalog.WEBSITE_BASE_URL}/api/send-push")

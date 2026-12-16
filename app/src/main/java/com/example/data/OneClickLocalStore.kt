@@ -375,7 +375,23 @@ class OneClickLocalStore(context: Context) {
                     bodyMr = o.optString("bodyMr"),
                     category = o.optString("category", "Notice"),
                     timestampLabel = o.optString("timestampLabel", "Now"),
-                    createdAtMillis = o.optLong("createdAtMillis", System.currentTimeMillis())
+                    createdAtMillis = o.optLong("createdAtMillis", System.currentTimeMillis()),
+                    noticeType = o.optString("noticeType", "Service Down"),
+                    issueCategory = o.optString("issueCategory", o.optString("category", "Notice")),
+                    priority = o.optString("priority", "Normal"),
+                    status = o.optString("status", "active"),
+                    isActive = o.optBoolean("isActive", true),
+                    targetAudienceType = o.optString("targetAudienceType", "all"),
+                    targetAreas = o.optJSONArray("targetAreas")?.let { a ->
+                        List(a.length()) { i -> a.optString(i) }.filter { it.isNotBlank() }
+                    } ?: emptyList(),
+                    targetCustomerIds = o.optJSONArray("targetCustomerIds")?.let { a ->
+                        List(a.length()) { i -> a.optString(i) }.filter { it.isNotBlank() }
+                    } ?: emptyList(),
+                    startTimeMillis = o.optLong("startTimeMillis", 0L),
+                    estRestorationMillis = o.optLong("estRestorationMillis", 0L),
+                    endTimeMillis = o.optLong("endTimeMillis", 0L),
+                    pushSent = o.optBoolean("pushSent", false)
                 )
             }
         } catch (_: Exception) {
@@ -398,10 +414,32 @@ class OneClickLocalStore(context: Context) {
                     put("category", a.category)
                     put("timestampLabel", a.timestampLabel)
                     put("createdAtMillis", a.createdAtMillis)
+                    put("noticeType", a.noticeType)
+                    put("issueCategory", a.issueCategory)
+                    put("priority", a.priority)
+                    put("status", a.status)
+                    put("isActive", a.isActive)
+                    put("targetAudienceType", a.targetAudienceType)
+                    put("targetAreas", JSONArray(a.targetAreas))
+                    put("targetCustomerIds", JSONArray(a.targetCustomerIds))
+                    put("startTimeMillis", a.startTimeMillis)
+                    put("estRestorationMillis", a.estRestorationMillis)
+                    put("endTimeMillis", a.endTimeMillis)
+                    put("pushSent", a.pushSent)
                 }
             )
         }
         prefs.edit().putString("alerts_json", arr.toString()).apply()
+    }
+
+    fun getAcknowledgedEmergencyIds(): Set<String> {
+        return prefs.getStringSet("acknowledged_emergency_alert_ids", emptySet())?.toSet() ?: emptySet()
+    }
+
+    fun acknowledgeEmergencyId(id: String) {
+        if (id.isBlank()) return
+        val next = getAcknowledgedEmergencyIds().toMutableSet().apply { add(id) }
+        prefs.edit().putStringSet("acknowledged_emergency_alert_ids", next).apply()
     }
 
     fun getAdminPassword(defaultPassword: String = "9619"): String {

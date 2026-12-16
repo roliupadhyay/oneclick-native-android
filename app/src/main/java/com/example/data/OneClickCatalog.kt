@@ -42,7 +42,19 @@ data class PushAlert(
     val bodyMr: String = "",
     val category: String = "Notice",
     val timestampLabel: String = "Just now",
-    val createdAtMillis: Long = System.currentTimeMillis()
+    val createdAtMillis: Long = System.currentTimeMillis(),
+    val noticeType: String = "Service Down",
+    val issueCategory: String = "Fiber Cable Cut",
+    val priority: String = "Normal",
+    val status: String = "active",
+    val isActive: Boolean = true,
+    val targetAudienceType: String = "all",
+    val targetAreas: List<String> = emptyList(),
+    val targetCustomerIds: List<String> = emptyList(),
+    val startTimeMillis: Long = 0L,
+    val estRestorationMillis: Long = 0L,
+    val endTimeMillis: Long = 0L,
+    val pushSent: Boolean = false
 ) {
     fun localizedTitle(lang: AlertLanguage): String = when (lang) {
         AlertLanguage.EN -> title
@@ -54,6 +66,161 @@ data class PushAlert(
         AlertLanguage.EN -> body
         AlertLanguage.HI -> bodyHi.ifBlank { body }
         AlertLanguage.MR -> bodyMr.ifBlank { bodyHi.ifBlank { body } }
+    }
+
+    val isLiveForCustomers: Boolean
+        get() {
+            val now = System.currentTimeMillis()
+            val normalizedStatus = status.trim().lowercase(Locale.ENGLISH)
+            if (!isActive || normalizedStatus == "draft" || normalizedStatus == "inactive" || normalizedStatus == "paused") {
+                return false
+            }
+            if (normalizedStatus == "scheduled" && startTimeMillis > now) {
+                return false
+            }
+            if (endTimeMillis in 1 until now) {
+                return false
+            }
+            return true
+        }
+
+    val isEmergency: Boolean
+        get() = priority.equals("Emergency", ignoreCase = true)
+}
+
+data class ServiceAlertTypeOption(
+    val key: String,
+    val labelEn: String,
+    val labelMr: String,
+    val defaultIssueCategory: String,
+    val defaultPriority: String
+)
+
+object ServiceAlertTemplates {
+    val notificationTypes = listOf(
+        ServiceAlertTypeOption(
+            key = "Service Down",
+            labelEn = "Service Down",
+            labelMr = "सेवा बंद",
+            defaultIssueCategory = "Area-wise Internet Outage",
+            defaultPriority = "Important"
+        ),
+        ServiceAlertTypeOption(
+            key = "Maintenance",
+            labelEn = "Maintenance",
+            labelMr = "देखभाल कार्य",
+            defaultIssueCategory = "Planned Maintenance",
+            defaultPriority = "Normal"
+        ),
+        ServiceAlertTypeOption(
+            key = "Fiber Cut",
+            labelEn = "Fiber Cut",
+            labelMr = "फायबर कट",
+            defaultIssueCategory = "Fiber Cable Cut",
+            defaultPriority = "Emergency"
+        ),
+        ServiceAlertTypeOption(
+            key = "Slow Internet",
+            labelEn = "Slow Internet",
+            labelMr = "इंटरनेट वेग कमी",
+            defaultIssueCategory = "Upstream ISP Problem",
+            defaultPriority = "Important"
+        ),
+        ServiceAlertTypeOption(
+            key = "Service Restored",
+            labelEn = "Service Restored",
+            labelMr = "सेवा पूर्ववत",
+            defaultIssueCategory = "Service Restored",
+            defaultPriority = "Normal"
+        )
+    )
+
+    val issueCategories = listOf(
+        "Fiber Cable Cut",
+        "Server Maintenance",
+        "OLT / Network Failure",
+        "Power Failure",
+        "Upstream ISP Problem",
+        "Area-wise Internet Outage",
+        "Emergency Maintenance",
+        "Planned Maintenance",
+        "Service Restored",
+        "Other Technical Issues"
+    )
+
+    val priorities = listOf("Normal", "Important", "Emergency")
+
+    val standardAreas = listOf(
+        "Kalyan East (421306)",
+        "Katemanivali",
+        "Tisgaon",
+        "Chinchpada",
+        "Kolsewadi",
+        "Vitthalwadi",
+        "Ulhasnagar",
+        "Nandivali"
+    )
+
+    data class BilingualTemplate(
+        val titleEn: String,
+        val bodyEn: String,
+        val titleMr: String,
+        val bodyMr: String
+    )
+
+    fun generate(
+        noticeType: String,
+        issueCategory: String,
+        areaLabel: String,
+        estRestorationLabel: String?
+    ): BilingualTemplate {
+        val areaEn = areaLabel.ifBlank { "Kalyan East (421306)" }
+        val areaMr = if (areaEn.contains("Kalyan East", ignoreCase = true) || areaEn.contains("All", ignoreCase = true)) {
+            "कल्याण पूर्व (421306)"
+        } else {
+            areaEn
+        }
+        val etaEn = estRestorationLabel?.takeIf { it.isNotBlank() }?.let { " Estimated restoration: $it." } ?: " Our NOC field engineers are resolving this on priority."
+        val etaMr = estRestorationLabel?.takeIf { it.isNotBlank() }?.let { " अंदाजे दुरुस्ती वेळ: $it." } ?: " आमचे NOC अभियंते लवकरात लवकर सेवा पूर्ववत करण्यासाठी कार्यरत आहेत."
+
+        return when (noticeType) {
+            "Service Down" -> BilingualTemplate(
+                titleEn = "Service Alert: Temporary Internet Outage in $areaEn",
+                bodyEn = "Broadband services in $areaEn are temporarily down due to $issueCategory.$etaEn Thank you for your patience.",
+                titleMr = "सेवा सूचना: $areaMr भागात इंटरनेट सेवा तात्पुरती बंद",
+                bodyMr = "$areaMr भागात तांत्रिक कारणास्तव ($issueCategory) इंटरनेट सेवा तात्पुरती बंद आहे.$etaMr सहकार्याबद्दल धन्यवाद."
+            )
+            "Maintenance" -> BilingualTemplate(
+                titleEn = "Scheduled Fiber Maintenance in $areaEn",
+                bodyEn = "Routine $issueCategory is scheduled in $areaEn to boost network stability and speed.$etaEn Brief interruptions may occur.",
+                titleMr = "नियोजित देखभाल कार्य: $areaMr",
+                bodyMr = "$areaMr भागात नेटवर्क अधिक मजबूत करण्यासाठी नियमित देखभाल ($issueCategory) नियोजित आहे.$etaMr कृपया सहकार्य करावे."
+            )
+            "Fiber Cut" -> BilingualTemplate(
+                titleEn = "URGENT: Main Fiber Cable Cut Detected in $areaEn",
+                bodyEn = "Emergency Fiber Splicing is underway in $areaEn following a backbone cable cut.$etaEn Helpline: 7208749934.",
+                titleMr = "तातडीची सूचना: $areaMr भागात मुख्य फायबर केबल तुटली आहे",
+                bodyMr = "$areaMr भागात फायबर केबल तुटल्यामुळे सेवा खंडित झाली असून तातडीचे फायबर जोडकाम सुरू आहे.$etaMr संपर्क: 7208749934."
+            )
+            "Slow Internet" -> BilingualTemplate(
+                titleEn = "Speed Advisory: Slow Internet / Latency in $areaEn",
+                bodyEn = "Some subscribers in $areaEn may experience slower speeds due to $issueCategory.$etaEn Traffic rerouting is in progress.",
+                titleMr = "इंटरनेट वेग सूचना: $areaMr भागात इंटरनेट वेग कमी",
+                bodyMr = "$areaMr भागातील काही ग्राहकांना $issueCategory मुळे इंटरनेट वेग कमी जाणवू शकतो.$etaMr लवकरच वेग पूर्ववत होईल."
+            )
+            "Service Restored" -> BilingualTemplate(
+                titleEn = "Service Restored: 100% Fiber Back Online in $areaEn",
+                bodyEn = "All fiber broadband services in $areaEn have been fully restored. Please restart your Wi-Fi router if you still face any issue. Support: 7208749934.",
+                titleMr = "सेवा पूर्ववत: $areaMr भागात इंटरनेट सेवा सुरळीत सुरू झाली आहे",
+                bodyMr = "$areaMr भागातील फायबर इंटरनेट सेवा पूर्णपणे पूर्ववत झाली आहे. अडचण असल्यास कृपया वाय-फाय राउटर रीस्टार्ट करा. मदत: 7208749934."
+            )
+            else -> BilingualTemplate(
+                titleEn = "OneClick Fiber Notice ($areaEn)",
+                bodyEn = "Important update regarding $issueCategory for $areaEn.$etaEn",
+                titleMr = "वनक्लिक फायबर सूचना ($areaMr)",
+                bodyMr = "$areaMr भागासाठी $issueCategory बाबत महत्त्वाची सूचना.$etaMr"
+            )
+        }
     }
 }
 

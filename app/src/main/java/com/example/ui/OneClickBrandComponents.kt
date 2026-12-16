@@ -49,6 +49,7 @@ import androidx.compose.material.icons.filled.Notifications
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.filled.SystemUpdate
 import androidx.compose.material.icons.filled.Verified
+import androidx.compose.material.icons.filled.Warning
 import androidx.compose.material.icons.outlined.AccountCircle
 import androidx.compose.material.icons.outlined.AddCircleOutline
 import androidx.compose.material.icons.outlined.AdminPanelSettings
@@ -86,6 +87,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
@@ -103,6 +105,8 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.compose.ui.window.Dialog
+import androidx.compose.ui.window.DialogProperties
 import androidx.core.content.FileProvider
 import com.example.R
 import com.example.data.AlertLanguage
@@ -1295,3 +1299,203 @@ fun OneClickSideDrawerContent(
         }
     }
 }
+
+@Composable
+fun EmergencyServiceAlertDialog(
+    alert: PushAlert,
+    onAcknowledge: () -> Unit
+) {
+    val areasLabel = remember(alert.targetAreas) {
+        if (alert.targetAreas.isEmpty()) "All Kalyan East Areas (421306)"
+        else alert.targetAreas.joinToString(", ")
+    }
+    val etaLabel = remember(alert.estRestorationMillis) {
+        if (alert.estRestorationMillis > 0L) {
+            java.text.SimpleDateFormat("dd MMM yyyy, hh:mm a", java.util.Locale.ENGLISH)
+                .format(java.util.Date(alert.estRestorationMillis))
+        } else ""
+    }
+
+    Dialog(
+        onDismissRequest = onAcknowledge,
+        properties = DialogProperties(
+            usePlatformDefaultWidth = false,
+            decorFitsSystemWindows = false,
+            dismissOnBackPress = true,
+            dismissOnClickOutside = false
+        )
+    ) {
+        Box(
+            modifier = Modifier
+                .fillMaxSize()
+                .background(
+                    Brush.verticalGradient(
+                        colors = listOf(
+                            Color(0xFF1A0710),
+                            Color(0xFF0A1228),
+                            Color(0xFF060B18)
+                        )
+                    )
+                )
+                .statusBarsPadding()
+                .navigationBarsPadding()
+        ) {
+            Column(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .verticalScroll(rememberScrollState())
+                    .padding(horizontal = 20.dp, vertical = 20.dp),
+                verticalArrangement = Arrangement.spacedBy(16.dp),
+                horizontalAlignment = Alignment.CenterHorizontally
+            ) {
+                Surface(
+                    color = Color(0xFFEF4444).copy(alpha = 0.2f),
+                    border = BorderStroke(1.5.dp, Color(0xFFEF4444)),
+                    shape = CircleShape,
+                    modifier = Modifier.size(74.dp)
+                ) {
+                    Box(contentAlignment = Alignment.Center) {
+                        Icon(
+                            imageVector = Icons.Filled.Warning,
+                            contentDescription = "Emergency Service Alert",
+                            tint = Color(0xFFFCA5A5),
+                            modifier = Modifier.size(38.dp)
+                        )
+                    }
+                }
+
+                Text(
+                    text = "🚨 EMERGENCY SERVICE ALERT",
+                    color = Color(0xFFFCA5A5),
+                    fontSize = 18.sp,
+                    fontWeight = FontWeight.ExtraBold,
+                    letterSpacing = 0.6.sp,
+                    modifier = Modifier.testTag("emergency_alert_heading")
+                )
+
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Surface(
+                        color = Color(0xFFEF4444),
+                        shape = RoundedCornerShape(50)
+                    ) {
+                        Text(
+                            text = alert.priority.uppercase(java.util.Locale.ENGLISH),
+                            color = Color.White,
+                            fontSize = 11.sp,
+                            fontWeight = FontWeight.ExtraBold,
+                            modifier = Modifier.padding(horizontal = 12.dp, vertical = 5.dp)
+                        )
+                    }
+                    Surface(
+                        color = Color(0xFF1E293B),
+                        border = BorderStroke(1.dp, Color(0xFF38BDF8).copy(alpha = 0.5f)),
+                        shape = RoundedCornerShape(50)
+                    ) {
+                        Text(
+                            text = alert.issueCategory.ifBlank { alert.category },
+                            color = Color(0xFF38BDF8),
+                            fontSize = 11.sp,
+                            fontWeight = FontWeight.Bold,
+                            modifier = Modifier.padding(horizontal = 12.dp, vertical = 5.dp)
+                        )
+                    }
+                }
+
+                Surface(
+                    color = Color(0xFF0F1B36),
+                    border = BorderStroke(1.dp, Color(0xFFEF4444).copy(alpha = 0.45f)),
+                    shape = RoundedCornerShape(16.dp),
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    Column(
+                        modifier = Modifier.padding(16.dp),
+                        verticalArrangement = Arrangement.spacedBy(10.dp)
+                    ) {
+                        Text(
+                            text = "ENGLISH NOTICE",
+                            color = Color(0xFF38BDF8),
+                            fontSize = 10.5.sp,
+                            fontWeight = FontWeight.ExtraBold,
+                            letterSpacing = 0.8.sp
+                        )
+                        Text(
+                            text = alert.title,
+                            color = Color.White,
+                            fontSize = 17.sp,
+                            fontWeight = FontWeight.ExtraBold
+                        )
+                        Text(
+                            text = alert.body,
+                            color = Color(0xFFE2E8F0),
+                            fontSize = 14.sp,
+                            lineHeight = 20.sp
+                        )
+
+                        if (alert.titleMr.isNotBlank() || alert.bodyMr.isNotBlank()) {
+                            HorizontalDivider(color = Color(0xFF334155), modifier = Modifier.padding(vertical = 4.dp))
+                            Text(
+                                text = "मराठी सूचना (MARATHI)",
+                                color = OneClickOrangeBright,
+                                fontSize = 10.5.sp,
+                                fontWeight = FontWeight.ExtraBold,
+                                letterSpacing = 0.8.sp
+                            )
+                            if (alert.titleMr.isNotBlank()) {
+                                Text(
+                                    text = alert.titleMr,
+                                    color = OneClickOrangeBright,
+                                    fontSize = 16.5.sp,
+                                    fontWeight = FontWeight.ExtraBold
+                                )
+                            }
+                            if (alert.bodyMr.isNotBlank()) {
+                                Text(
+                                    text = alert.bodyMr,
+                                    color = Color(0xFFF1F5F9),
+                                    fontSize = 14.sp,
+                                    lineHeight = 20.sp
+                                )
+                            }
+                        }
+
+                        HorizontalDivider(color = Color(0xFF334155), modifier = Modifier.padding(vertical = 4.dp))
+                        Text(
+                            text = "Affected Areas: $areasLabel",
+                            color = Color(0xFF93C5FD),
+                            fontSize = 12.sp,
+                            fontWeight = FontWeight.SemiBold
+                        )
+                        if (etaLabel.isNotBlank()) {
+                            Text(
+                                text = "Estimated Restoration: $etaLabel",
+                                color = Color(0xFFFDE68A),
+                                fontSize = 12.sp,
+                                fontWeight = FontWeight.Bold
+                            )
+                        }
+                    }
+                }
+
+                Spacer(modifier = Modifier.weight(1f, fill = false))
+
+                Button(
+                    onClick = onAcknowledge,
+                    colors = ButtonDefaults.buttonColors(containerColor = OneClickOrange),
+                    shape = RoundedCornerShape(14.dp),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .heightIn(min = 52.dp)
+                        .testTag("emergency_alert_acknowledge_btn")
+                ) {
+                    Text(
+                        text = "Acknowledge & Dismiss",
+                        color = Color.White,
+                        fontSize = 15.sp,
+                        fontWeight = FontWeight.ExtraBold
+                    )
+                }
+            }
+        }
+    }
+}
+

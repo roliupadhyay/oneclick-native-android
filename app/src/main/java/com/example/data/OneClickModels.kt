@@ -250,6 +250,12 @@ data class AndroidUpdateConfig(
     val releaseNotes: String = ""
 )
 
+data class TopBannerSettings(
+    val isEnabled: Boolean = true,
+    val updatedAtMillis: Long = 0L,
+    val updatedBy: String = "NOC Admin"
+)
+
 data class AppUpdateInfo(
     val latestVersion: String,
     val currentVersion: String,

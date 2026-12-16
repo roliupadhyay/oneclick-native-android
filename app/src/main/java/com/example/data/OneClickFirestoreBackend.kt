@@ -115,7 +115,7 @@ class OneClickFirestoreBackend(context: Context) {
         awaitClose { registration.remove() }
     }
 
-    // 3. Real-time snapshot listener for 'notices' (EN / HI / MR)
+    // 3. Real-time snapshot listener for active customer-facing 'notices' (EN / HI / MR)
     fun observeNotices(): Flow<List<PushAlert>> = callbackFlow {
         val firestore = db
         if (firestore == null) {
@@ -131,7 +131,32 @@ class OneClickFirestoreBackend(context: Context) {
                     return@addSnapshotListener
                 }
                 val parsed = snapshot.documents
-                    .mapNotNull { parseNoticeDoc(it) }
+                    .mapNotNull { parseNoticeDoc(it, includeInactive = false) }
+                    .filter { it.isLiveForCustomers }
+                    .sortedByDescending { it.createdAtMillis }
+                trySend(parsed)
+            }
+
+        awaitClose { registration.remove() }
+    }
+
+    // 3a. Real-time snapshot listener for ALL 'notices' for NOC Console (Active, Scheduled, Draft, Inactive)
+    fun observeAllConsoleNotices(): Flow<List<PushAlert>> = callbackFlow {
+        val firestore = db
+        if (firestore == null) {
+            trySend(emptyList())
+            close()
+            return@callbackFlow
+        }
+
+        val registration = firestore.collection(COLLECTION_NOTICES)
+            .addSnapshotListener { snapshot, error ->
+                if (error != null || snapshot == null) {
+                    if (error != null) Log.w(TAG, "Console notices listener error", error)
+                    return@addSnapshotListener
+                }
+                val parsed = snapshot.documents
+                    .mapNotNull { parseNoticeDoc(it, includeInactive = true) }
                     .sortedByDescending { it.createdAtMillis }
                 trySend(parsed)
             }
@@ -155,9 +180,71 @@ class OneClickFirestoreBackend(context: Context) {
                     return@addSnapshotListener
                 }
                 val parsed = snapshot.documents
-                    .mapNotNull { parseNoticeDoc(it) }
+                    .mapNotNull { parseNoticeDoc(it, includeInactive = false) }
+                    .filter { it.isLiveForCustomers }
                     .sortedByDescending { it.createdAtMillis }
                 trySend(parsed)
+            }
+
+        awaitClose { registration.remove() }
+    }
+
+    // 3c. Real-time snapshot listener for 'app_config/banner_settings'
+    fun observeTopBannerSettings(): Flow<TopBannerSettings> = callbackFlow {
+        val firestore = db
+        if (firestore == null) {
+            trySend(TopBannerSettings())
+            close()
+            return@callbackFlow
+        }
+
+        val registration = firestore.collection(COLLECTION_APP_CONFIG)
+            .document(DOC_BANNER_SETTINGS)
+            .addSnapshotListener { doc, error ->
+                if (error != null) {
+                    Log.w(TAG, "Banner settings listener error", error)
+                    return@addSnapshotListener
+                }
+                if (doc == null || !doc.exists()) {
+                    trySend(TopBannerSettings(isEnabled = true))
+                    return@addSnapshotListener
+                }
+                val enabled = readBooleanField(
+                    doc,
+                    "isEnabled",
+                    "is_enabled",
+                    "enabled",
+                    "topBannerEnabled",
+                    "top_banner_enabled",
+                    "bannerEnabled",
+                    "banner_enabled",
+                    "showBanner"
+                ) ?: true
+                trySend(
+                    TopBannerSettings(
+                        isEnabled = enabled,
+                        updatedAtMillis = extractUpdatedMillis(doc),
+                        updatedBy = readStringField(doc, "updatedBy", "updated_by") ?: "NOC Admin"
+                    )
+                )
+            }
+
+        awaitClose { registration.remove() }
+    }
+
+    // 3d. Real-time snapshot listener for 'device_tokens' count
+    fun observeDeviceTokensCount(): Flow<Int> = callbackFlow {
+        val firestore = db
+        if (firestore == null) {
+            trySend(0)
+            close()
+            return@callbackFlow
+        }
+
+        val registration = firestore.collection(COLLECTION_DEVICE_TOKENS)
+            .addSnapshotListener { snapshot, error ->
+                if (error != null || snapshot == null) return@addSnapshotListener
+                trySend(snapshot.size())
             }
 
         awaitClose { registration.remove() }
@@ -1531,7 +1618,8 @@ class OneClickFirestoreBackend(context: Context) {
             val docId = alert.id.ifBlank { "notice_${System.currentTimeMillis()}" }
             val createdMs = if (alert.createdAtMillis > 0L) alert.createdAtMillis else System.currentTimeMillis()
             val createdIso = formatIsoUtc(createdMs)
-            val payload = mapOf(
+            val isLive = alert.isActive && alert.status.equals("active", ignoreCase = true)
+            val payload = hashMapOf<String, Any>(
                 "id" to docId,
                 "title" to alert.title,
                 "title_en" to alert.title,
@@ -1550,10 +1638,31 @@ class OneClickFirestoreBackend(context: Context) {
                 "body_mr" to alert.bodyMr,
                 "message_mr" to alert.bodyMr,
                 "category" to alert.category,
-                "type" to alert.category,
-                "is_active" to true,
-                "active" to true,
-                "isActive" to true,
+                "type" to alert.noticeType,
+                "noticeType" to alert.noticeType,
+                "notice_type" to alert.noticeType,
+                "issueCategory" to alert.issueCategory,
+                "issue_category" to alert.issueCategory,
+                "priority" to alert.priority,
+                "severity" to alert.priority,
+                "status" to alert.status,
+                "is_active" to isLive,
+                "active" to isLive,
+                "isActive" to isLive,
+                "targetAudienceType" to alert.targetAudienceType,
+                "target_audience_type" to alert.targetAudienceType,
+                "targetAreas" to alert.targetAreas,
+                "target_areas" to alert.targetAreas,
+                "targetCustomerIds" to alert.targetCustomerIds,
+                "target_customer_ids" to alert.targetCustomerIds,
+                "startTimeMillis" to alert.startTimeMillis,
+                "start_time_ms" to alert.startTimeMillis,
+                "estRestorationMillis" to alert.estRestorationMillis,
+                "est_restoration_ms" to alert.estRestorationMillis,
+                "endTimeMillis" to alert.endTimeMillis,
+                "end_time_ms" to alert.endTimeMillis,
+                "pushSent" to alert.pushSent,
+                "push_sent" to alert.pushSent,
                 "source" to "Android App",
                 "created_at" to createdIso,
                 "created_at_ms" to createdMs,
@@ -1572,10 +1681,106 @@ class OneClickFirestoreBackend(context: Context) {
             } catch (e: Exception) {
                 Log.w(TAG, "Optional sync to network_alerts failed (notices succeeded)", e)
             }
+            logAdminActivity(
+                action = "Service Notice (${alert.status.uppercase(Locale.ENGLISH)})",
+                details = "${alert.priority} • ${alert.title}",
+                category = "Alerts"
+            )
             Result.success(docId)
         } catch (e: Exception) {
             Log.w(TAG, "Failed publishing notice to Firestore", e)
             Result.failure(e)
+        }
+    }
+
+    suspend fun updateNoticeStatus(noticeId: String, newStatus: String, isActive: Boolean): Result<Unit> {
+        val firestore = db ?: return Result.failure(IllegalStateException("Firestore unavailable"))
+        return try {
+            val nowMs = System.currentTimeMillis()
+            val update = mapOf(
+                "status" to newStatus,
+                "is_active" to isActive,
+                "active" to isActive,
+                "isActive" to isActive,
+                "updated_at" to formatIsoUtc(nowMs),
+                "updated_at_ms" to nowMs,
+                "updatedAt" to FieldValue.serverTimestamp()
+            )
+            firestore.collection(COLLECTION_NOTICES).document(noticeId)
+                .set(update, SetOptions.merge())
+                .await()
+            try {
+                firestore.collection(COLLECTION_NETWORK_ALERTS).document(noticeId)
+                    .set(update, SetOptions.merge())
+                    .await()
+            } catch (_: Exception) {}
+            logAdminActivity("Notice Updated", "Notice #$noticeId -> $newStatus (active=$isActive)", "Alerts")
+            Result.success(Unit)
+        } catch (e: Exception) {
+            Log.w(TAG, "Failed updating notice status $noticeId", e)
+            Result.failure(e)
+        }
+    }
+
+    suspend fun deleteNotice(noticeId: String): Result<Unit> {
+        val firestore = db ?: return Result.failure(IllegalStateException("Firestore unavailable"))
+        return try {
+            firestore.collection(COLLECTION_NOTICES).document(noticeId).delete().await()
+            try {
+                firestore.collection(COLLECTION_NETWORK_ALERTS).document(noticeId).delete().await()
+            } catch (_: Exception) {}
+            logAdminActivity("Notice Deleted", "Removed notice #$noticeId from Firestore", "Alerts")
+            Result.success(Unit)
+        } catch (e: Exception) {
+            Log.w(TAG, "Failed deleting notice $noticeId", e)
+            Result.failure(e)
+        }
+    }
+
+    suspend fun setTopBannerEnabled(enabled: Boolean): Result<Unit> {
+        val firestore = db ?: return Result.failure(IllegalStateException("Firestore unavailable"))
+        return try {
+            val nowMs = System.currentTimeMillis()
+            val payload = mapOf(
+                "isEnabled" to enabled,
+                "is_enabled" to enabled,
+                "enabled" to enabled,
+                "topBannerEnabled" to enabled,
+                "top_banner_enabled" to enabled,
+                "bannerEnabled" to enabled,
+                "banner_enabled" to enabled,
+                "showBanner" to enabled,
+                "updatedBy" to "NOC Admin",
+                "updated_at" to formatIsoUtc(nowMs),
+                "updated_at_ms" to nowMs,
+                "updatedAt" to FieldValue.serverTimestamp()
+            )
+            firestore.collection(COLLECTION_APP_CONFIG)
+                .document(DOC_BANNER_SETTINGS)
+                .set(payload, SetOptions.merge())
+                .await()
+            logAdminActivity(
+                action = "Top Banner ${if (enabled) "Enabled" else "Disabled"}",
+                details = "Synced across Web + Android APK + iPhone via app_config/banner_settings",
+                category = "Alerts"
+            )
+            Result.success(Unit)
+        } catch (e: Exception) {
+            Log.w(TAG, "Failed updating app_config/banner_settings", e)
+            Result.failure(e)
+        }
+    }
+
+    suspend fun fetchDeviceTokens(): List<String> {
+        val firestore = db ?: return emptyList()
+        return try {
+            val snap = firestore.collection(COLLECTION_DEVICE_TOKENS).get().await()
+            snap.documents.mapNotNull { doc ->
+                readStringField(doc, "token", "fcmToken", "fcm_token")
+            }.distinct()
+        } catch (e: Exception) {
+            Log.w(TAG, "fetchDeviceTokens failed", e)
+            emptyList()
         }
     }
 
@@ -2284,16 +2489,32 @@ class OneClickFirestoreBackend(context: Context) {
         }
     }
 
-    private fun parseNoticeDoc(doc: DocumentSnapshot): PushAlert? {
+    private fun parseNoticeDoc(doc: DocumentSnapshot, includeInactive: Boolean = false): PushAlert? {
         return try {
             val active = readBooleanField(doc, "is_active", "active", "isActive") ?: true
-            if (!active) return null
+            val rawStatus = readStringField(doc, "status")?.lowercase(Locale.ENGLISH)
+                ?: if (active) "active" else "inactive"
+            if (!includeInactive && (!active || rawStatus == "draft" || rawStatus == "inactive" || rawStatus == "paused")) {
+                return null
+            }
             val title = readStringField(doc, "title_en", "title", "en", "headline")
                 ?: readStringField(doc, "message_en", "message", "body_en", "body")
                 ?: return null
             val body = readStringField(doc, "body_en", "message_en", "body", "message", "text", "description")
                 .orEmpty()
             val millis = extractMillis(doc)
+            val category = readStringField(doc, "category", "issueCategory", "issue_category", "type") ?: "Notice"
+            val noticeType = readStringField(doc, "noticeType", "notice_type", "type") ?: category
+            val issueCategory = readStringField(doc, "issueCategory", "issue_category", "category") ?: category
+            val priority = readStringField(doc, "priority", "severity") ?: "Normal"
+            val targetAudienceType = readStringField(doc, "targetAudienceType", "target_audience_type", "targetAudience") ?: "all"
+            val targetAreas = readStringListField(doc, "targetAreas", "target_areas")
+            val targetCustomerIds = readStringListField(doc, "targetCustomerIds", "target_customer_ids")
+            val startMs = readMillisField(doc, "startTimeMillis", "start_time_ms", "scheduledStartAt") ?: 0L
+            val estRestMs = readMillisField(doc, "estRestorationMillis", "est_restoration_ms") ?: 0L
+            val endMs = readMillisField(doc, "endTimeMillis", "end_time_ms", "scheduledEndAt") ?: 0L
+            val pushSent = readBooleanField(doc, "pushSent", "push_sent") ?: false
+
             PushAlert(
                 id = doc.id,
                 title = title,
@@ -2302,13 +2523,50 @@ class OneClickFirestoreBackend(context: Context) {
                 bodyHi = readStringField(doc, "body_hi", "message_hi", "bodyHi").orEmpty(),
                 titleMr = readStringField(doc, "title_mr", "titleMr", "mr").orEmpty(),
                 bodyMr = readStringField(doc, "body_mr", "message_mr", "bodyMr").orEmpty(),
-                category = readStringField(doc, "category", "type", "severity") ?: "Notice",
+                category = category,
                 timestampLabel = formatMillisDate(millis),
-                createdAtMillis = millis
+                createdAtMillis = millis,
+                noticeType = noticeType,
+                issueCategory = issueCategory,
+                priority = priority,
+                status = rawStatus,
+                isActive = active,
+                targetAudienceType = targetAudienceType,
+                targetAreas = targetAreas,
+                targetCustomerIds = targetCustomerIds,
+                startTimeMillis = startMs,
+                estRestorationMillis = estRestMs,
+                endTimeMillis = endMs,
+                pushSent = pushSent
             )
         } catch (_: Exception) {
             null
         }
+    }
+
+    private fun readStringListField(doc: DocumentSnapshot, vararg keys: String): List<String> {
+        for (key in keys) {
+            val raw = doc.get(key) ?: continue
+            if (raw is List<*>) {
+                return raw.mapNotNull { it?.toString()?.trim()?.takeIf(String::isNotBlank) }
+            }
+            if (raw is String && raw.isNotBlank()) {
+                return raw.split(",").map { it.trim() }.filter { it.isNotBlank() }
+            }
+        }
+        return emptyList()
+    }
+
+    private fun readMillisField(doc: DocumentSnapshot, vararg keys: String): Long? {
+        for (key in keys) {
+            val raw = doc.get(key) ?: continue
+            when (raw) {
+                is Number -> if (raw.toLong() > 0L) return raw.toLong()
+                is Timestamp -> return raw.toDate().time
+                is String -> parseIsoTimestamp(raw)?.let { return it }
+            }
+        }
+        return null
     }
 
     private fun parseCustomerDoc(doc: DocumentSnapshot): CustomerAccountRecord {
@@ -2603,6 +2861,7 @@ class OneClickFirestoreBackend(context: Context) {
         const val COLLECTION_SETTINGS = "settings"
         const val COLLECTION_APP_CONFIG = "app_config"
         const val DOC_ANDROID_UPDATE = "android_update"
+        const val DOC_BANNER_SETTINGS = "banner_settings"
         const val COLLECTION_OPERATOR_ACCOUNTS = "operator_accounts"
         const val COLLECTION_DEVICE_TOKENS = "device_tokens"
         const val COLLECTION_TICKETS = "tickets"

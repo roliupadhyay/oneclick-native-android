@@ -114,6 +114,7 @@ import com.example.data.PushAlert
 import com.example.data.SiteSettings
 import com.example.data.SupportTicket
 import com.example.data.TicketStatus
+import com.example.data.TopBannerSettings
 import com.example.data.UiState
 import com.example.ui.theme.MonoFontFamily
 import com.example.ui.theme.OneClickOrangeBright
@@ -138,6 +139,9 @@ fun NocAdminPortalScreen(
     nocPayments: List<NocPaymentRecord>,
     ticketsState: UiState<List<SupportTicket>>,
     alerts: List<PushAlert>,
+    consoleNotices: List<PushAlert> = alerts,
+    topBannerSettings: TopBannerSettings = TopBannerSettings(),
+    deviceTokensCount: Int = 0,
     techJobs: List<NocTechJob>,
     visitorLogs: List<NocVisitorLog>,
     activityLogs: List<NocActivityLog>,
@@ -174,6 +178,10 @@ fun NocAdminPortalScreen(
         category: String,
         sendFcmPush: Boolean
     ) -> Unit,
+    onToggleTopBanner: (Boolean) -> Unit = {},
+    onPublishConsoleNotice: (PushAlert, Boolean) -> Unit = { _, _ -> },
+    onUpdateNoticeStatus: (String, String, Boolean) -> Unit = { _, _, _ -> },
+    onDeleteNotice: (String) -> Unit = {},
     onShowMessage: (String) -> Unit,
     onToggleAdminMode: () -> Unit,
     onLogoutNoc: () -> Unit = onToggleAdminMode
@@ -275,16 +283,19 @@ fun NocAdminPortalScreen(
                         tickets = tickets,
                         onNavigate = { sec, speed -> navigateTo(sec, speed) }
                     )
-                    NocSection.LIVE_ALERTS -> NocLiveAlertAndAreaNoticeModule(
-                        alerts = alerts,
-                        isAreaNoticeMode = false,
-                        onPublishNoticeAndPush = onPublishNoticeAndPush,
-                        onShowMessage = onShowMessage
-                    )
-                    NocSection.AREA_NOTICES -> NocLiveAlertAndAreaNoticeModule(
-                        alerts = alerts,
-                        isAreaNoticeMode = true,
-                        onPublishNoticeAndPush = onPublishNoticeAndPush,
+                    NocSection.LIVE_ALERTS,
+                    NocSection.AREA_NOTICES -> NocServiceAlertConsoleModule(
+                        notices = consoleNotices,
+                        allCustomers = allCustomers,
+                        topBannerSettings = topBannerSettings,
+                        deviceTokensCount = deviceTokensCount,
+                        activityLogs = activityLogs,
+                        isAreaNoticeMode = (currentSection == NocSection.AREA_NOTICES),
+                        onToggleTopBanner = onToggleTopBanner,
+                        onSyncNow = onRefresh,
+                        onPublishConsoleNotice = onPublishConsoleNotice,
+                        onUpdateNoticeStatus = onUpdateNoticeStatus,
+                        onDeleteNotice = onDeleteNotice,
                         onShowMessage = onShowMessage
                     )
                     NocSection.CUSTOMERS -> NocCustomersModule(

@@ -101,6 +101,7 @@ import com.example.ui.AppUpdateAvailableDialog
 import com.example.ui.BookConnectionTab
 import com.example.ui.CustomerPortalScreen
 import com.example.ui.DrawerMenuItemId
+import com.example.ui.EmergencyServiceAlertDialog
 import com.example.ui.HomeTab
 import com.example.ui.NocAdminPortalScreen
 import com.example.ui.NocOperatorLoginDialog
@@ -272,6 +273,10 @@ private fun OneClickMainHost(viewModel: OneClickViewModel) {
     val nocPayments by viewModel.nocPayments.collectAsStateWithLifecycle()
     val ticketsState by viewModel.ticketsState.collectAsStateWithLifecycle()
     val alerts by viewModel.alerts.collectAsStateWithLifecycle()
+    val consoleNotices by viewModel.consoleNotices.collectAsStateWithLifecycle()
+    val topBannerSettings by viewModel.topBannerSettings.collectAsStateWithLifecycle()
+    val deviceTokensCount by viewModel.deviceTokensCount.collectAsStateWithLifecycle()
+    val acknowledgedEmergencyIds by viewModel.acknowledgedEmergencyIds.collectAsStateWithLifecycle()
     val techJobs by viewModel.techJobs.collectAsStateWithLifecycle()
     val visitorLogs by viewModel.visitorLogs.collectAsStateWithLifecycle()
     val activityLogs by viewModel.activityLogs.collectAsStateWithLifecycle()
@@ -349,6 +354,9 @@ private fun OneClickMainHost(viewModel: OneClickViewModel) {
             nocPayments = nocPayments,
             ticketsState = ticketsState,
             alerts = alerts,
+            consoleNotices = consoleNotices.ifEmpty { alerts },
+            topBannerSettings = topBannerSettings,
+            deviceTokensCount = deviceTokensCount,
             techJobs = techJobs,
             visitorLogs = visitorLogs,
             activityLogs = activityLogs,
@@ -386,6 +394,10 @@ private fun OneClickMainHost(viewModel: OneClickViewModel) {
             onPublishNoticeAndPush = { tEn, bEn, tHi, bHi, tMr, bMr, cat, push ->
                 viewModel.publishNoticeAndPush(tEn, bEn, tHi, bHi, tMr, bMr, cat, push)
             },
+            onToggleTopBanner = { enabled -> viewModel.toggleTopBannerEnabled(enabled) },
+            onPublishConsoleNotice = { alert, push -> viewModel.publishConsoleNotice(alert, push) },
+            onUpdateNoticeStatus = { id, status, isActive -> viewModel.updateNoticeStatus(id, status, isActive) },
+            onDeleteNotice = { id -> viewModel.deleteNotice(id) },
             onShowMessage = { msg -> viewModel.showMessage(msg) },
             onToggleAdminMode = { viewModel.toggleAdminMode() },
             onLogoutNoc = { viewModel.logoutOperatorAdmin() }
@@ -566,7 +578,7 @@ private fun OneClickMainHost(viewModel: OneClickViewModel) {
                                 },
                                 onMenuClick = { coroutineScope.launch { drawerState.open() } }
                             )
-                            if (!portalState.isAdminMode) {
+                            if (!portalState.isAdminMode && topBannerSettings.isEnabled) {
                                 OneClickAlertTickerBar(
                                     alerts = alerts,
                                     selectedLanguage = selectedLanguage,
@@ -768,6 +780,17 @@ private fun OneClickMainHost(viewModel: OneClickViewModel) {
                 }
             },
             onDismiss = { viewModel.dismissUpdateDialog() }
+        )
+    }
+
+    val activeEmergencyAlert = remember(alerts, acknowledgedEmergencyIds, portalState.isAdminMode) {
+        if (portalState.isAdminMode) null
+        else alerts.firstOrNull { it.isLiveForCustomers && it.isEmergency && it.id !in acknowledgedEmergencyIds }
+    }
+    activeEmergencyAlert?.let { emergencyAlert ->
+        EmergencyServiceAlertDialog(
+            alert = emergencyAlert,
+            onAcknowledge = { viewModel.acknowledgeEmergencyAlert(emergencyAlert.id) }
         )
     }
 

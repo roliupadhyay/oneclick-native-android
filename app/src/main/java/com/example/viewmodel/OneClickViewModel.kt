@@ -36,6 +36,7 @@ import com.example.data.PushAlert
 import com.example.data.SiteSettings
 import com.example.data.SupportTicket
 import com.example.data.TicketStatus
+import com.example.data.TopBannerSettings
 import com.example.data.UiState
 import com.example.data.UtrPaymentSubmission
 import com.example.network.OneClickBackendClient
@@ -139,7 +140,16 @@ class OneClickViewModel(
     private var dismissedUpdateVersion: Int? = null
     private var hasRealtimeUpdateActive: Boolean = false
 
+    private val _acknowledgedEmergencyIds = MutableStateFlow<Set<String>>(localStore.getAcknowledgedEmergencyIds())
+    val acknowledgedEmergencyIds: StateFlow<Set<String>> = _acknowledgedEmergencyIds.asStateFlow()
+
     private val _manualCustomersSnapshot = MutableStateFlow<List<CustomerAccountRecord>>(emptyList())
+
+    val topBannerSettings: StateFlow<TopBannerSettings> = firestoreBackend.observeTopBannerSettings()
+        .stateIn(viewModelScope, SharingStarted.Eagerly, TopBannerSettings())
+
+    val deviceTokensCount: StateFlow<Int> = firestoreBackend.observeDeviceTokensCount()
+        .stateIn(viewModelScope, SharingStarted.Eagerly, 0)
 
     val siteSettings: StateFlow<SiteSettings> = firestoreBackend.observeSettings()
         .stateIn(viewModelScope, SharingStarted.Eagerly, SiteSettings())
@@ -360,16 +370,19 @@ class OneClickViewModel(
         localStore.alerts
     ) { remoteNotices, remoteNetworkAlerts, local ->
         val merged = LinkedHashMap<String, PushAlert>()
-        remoteNotices.forEach { merged[it.id] = it }
-        remoteNetworkAlerts.forEach { alert ->
+        remoteNotices.filter { it.isLiveForCustomers }.forEach { merged[it.id] = it }
+        remoteNetworkAlerts.filter { it.isLiveForCustomers }.forEach { alert ->
             if (!merged.containsKey(alert.id)) merged[alert.id] = alert
         }
-        local.forEach { alert ->
+        local.filter { it.isLiveForCustomers }.forEach { alert ->
             if (!merged.containsKey(alert.id)) merged[alert.id] = alert
         }
         val list = merged.values.sortedByDescending { it.createdAtMillis }
         list.ifEmpty { OneClickCatalog.defaultAlerts }
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000L), OneClickCatalog.defaultAlerts)
+
+    val consoleNotices: StateFlow<List<PushAlert>> = firestoreBackend.observeAllConsoleNotices()
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000L), emptyList())
 
     fun setAlertLanguage(language: AlertLanguage) {
         _selectedLanguage.value = language
@@ -1010,28 +1023,101 @@ class OneClickViewModel(
             bodyMr = bodyMr.trim(),
             category = category.ifBlank { "Notice" },
             timestampLabel = "Just now",
-            createdAtMillis = System.currentTimeMillis()
+            createdAtMillis = System.currentTimeMillis(),
+            pushSent = sendFcmPush
         )
-        localStore.addAlert(alert)
+        publishConsoleNotice(alert = alert, sendFcmPush = sendFcmPush)
+    }
+
+    fun publishConsoleNotice(alert: PushAlert, sendFcmPush: Boolean) {
+        if (alert.title.isBlank() || alert.body.isBlank()) {
+            _snackbarMessage.value = "Please enter notice title and message before publishing."
+            return
+        }
+        val isLive = alert.status.equals("active", ignoreCase = true) && alert.isActive
+        if (isLive) {
+            localStore.addAlert(alert)
+        }
 
         viewModelScope.launch {
-            firestoreBackend.publishNotice(alert)
-            if (sendFcmPush) {
-                val pushResult = backendClient.sendPushNotification(
-                    title = alert.title,
-                    body = alert.body,
-                    topic = OneClickCatalog.FCM_TOPIC_ALL_CUSTOMERS,
-                    category = alert.category
-                )
-                _snackbarMessage.value = if (pushResult.isSuccess) {
-                    "Notice published & FCM push sent to all_customers!"
-                } else {
-                    "Notice published to ticker & Firestore (Push API: ${pushResult.exceptionOrNull()?.message ?: "offline"})"
+            val saveRes = firestoreBackend.publishNotice(alert.copy(pushSent = sendFcmPush && isLive))
+            if (saveRes.isFailure) {
+                _snackbarMessage.value = "Firestore save failed: ${saveRes.exceptionOrNull()?.message ?: "network error"}"
+                return@launch
+            }
+            when {
+                alert.status.equals("draft", ignoreCase = true) -> {
+                    _snackbarMessage.value = "Draft saved to Firestore 'notices'."
                 }
-            } else {
-                _snackbarMessage.value = "Notice published live to scrolling alert ticker!"
+                alert.status.equals("scheduled", ignoreCase = true) -> {
+                    _snackbarMessage.value = "Notice scheduled in Firestore 'notices'."
+                }
+                sendFcmPush -> {
+                    val tokens = firestoreBackend.fetchDeviceTokens()
+                    val pushResult = backendClient.sendPushNotification(
+                        title = alert.title,
+                        body = alert.body,
+                        topic = OneClickCatalog.FCM_TOPIC_ALL_CUSTOMERS,
+                        category = alert.category,
+                        priority = alert.priority,
+                        noticeType = alert.noticeType,
+                        issueCategory = alert.issueCategory,
+                        titleMr = alert.titleMr,
+                        bodyMr = alert.bodyMr,
+                        targetAreas = alert.targetAreas,
+                        deviceTokens = tokens
+                    )
+                    _snackbarMessage.value = if (pushResult.isSuccess) {
+                        "Notice saved to Firestore & FCM push sent (all_customers + ${tokens.size} device tokens)!"
+                    } else {
+                        "Saved to Firestore 'notices' & live ticker! (Push API: ${pushResult.exceptionOrNull()?.message ?: "queued"})"
+                    }
+                }
+                else -> {
+                    _snackbarMessage.value = "Notice published live to Firestore 'notices' & ticker!"
+                }
             }
         }
+    }
+
+    fun updateNoticeStatus(noticeId: String, newStatus: String, isActive: Boolean) {
+        viewModelScope.launch {
+            firestoreBackend.updateNoticeStatus(noticeId, newStatus, isActive).onSuccess {
+                _snackbarMessage.value = "Notice updated ($newStatus)."
+            }.onFailure { err ->
+                _snackbarMessage.value = "Failed updating notice: ${err.message ?: "error"}"
+            }
+        }
+    }
+
+    fun deleteNotice(noticeId: String) {
+        viewModelScope.launch {
+            firestoreBackend.deleteNotice(noticeId).onSuccess {
+                _snackbarMessage.value = "Notice deleted from Firestore."
+            }.onFailure { err ->
+                _snackbarMessage.value = "Failed deleting notice: ${err.message ?: "error"}"
+            }
+        }
+    }
+
+    fun toggleTopBannerEnabled(enabled: Boolean) {
+        viewModelScope.launch {
+            firestoreBackend.setTopBannerEnabled(enabled).onSuccess {
+                _snackbarMessage.value = if (enabled) {
+                    "Top Banner turned ON (Web + Android APK + iPhone)."
+                } else {
+                    "Top Banner turned OFF across Web + Android APK + iPhone."
+                }
+            }.onFailure { err ->
+                _snackbarMessage.value = "Banner toggle failed: ${err.message ?: "error"}"
+            }
+        }
+    }
+
+    fun acknowledgeEmergencyAlert(alertId: String) {
+        if (alertId.isBlank()) return
+        localStore.acknowledgeEmergencyId(alertId)
+        _acknowledgedEmergencyIds.value = localStore.getAcknowledgedEmergencyIds()
     }
 
     fun broadcastAlert(title: String, body: String) {
