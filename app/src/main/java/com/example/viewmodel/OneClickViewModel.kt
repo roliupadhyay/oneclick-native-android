@@ -1268,14 +1268,18 @@ class OneClickViewModel(
                     }
 
                     override fun onVerificationFailed(e: FirebaseException) {
-                        Log.w("OneClickViewModel", "Firebase Phone Auth notice: ${e.message}")
+                        Log.w("OneClickViewModel", "Firebase Phone Auth notice: ${e.message}", e)
                         val current = _customerPortalState.value
-                        if (current.step == CustomerPortalStep.VERIFY_OTP &&
-                            !current.sentEmailChannel &&
-                            !current.sentMobileApiChannel
-                        ) {
+                        val errDetail = e.localizedMessage ?: e.message ?: "SMS verification unavailable"
+                        val hasEmailFallback = current.pendingCustomer?.email?.contains("@") == true
+                        val fallbackMsg = if (hasEmailFallback) {
+                            "SMS Notice ($errDetail). Fallback: Use Email OTP sent to your registered email address."
+                        } else {
+                            "SMS Notice ($errDetail). Please verify via your registered mobile or contact support 7208749934."
+                        }
+                        if (current.step == CustomerPortalStep.VERIFY_OTP) {
                             _customerPortalState.value = current.copy(
-                                errorMessage = e.localizedMessage ?: "SMS OTP unavailable right now. Try Email OTP or tap Resend."
+                                errorMessage = fallbackMsg
                             )
                         }
                     }
