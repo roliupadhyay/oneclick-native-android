@@ -155,6 +155,106 @@ class OneClickBackendClient {
         }
     }
 
+    suspend fun sendMsg91WhatsAppOtp(
+        mobile: String,
+        customerId: String,
+        customerName: String = ""
+    ): Result<String> = withContext(Dispatchers.IO) {
+        try {
+            val tenDigits = mobile.filter(Char::isDigit).takeLast(10)
+            val payload = JSONObject().apply {
+                put("mobile", tenDigits)
+                put("phone", tenDigits)
+                put("mobileNumber", tenDigits)
+                put("customerId", customerId.trim())
+                put("user_id", customerId.trim())
+                if (customerName.isNotBlank()) put("customerName", customerName.trim())
+                put("channel", "whatsapp")
+                put("widgetId", "366c69424836343433313337")
+                put("tokenAuth", "599225TcDcaY0haBw6b1dT603P1")
+                put("action", "send")
+            }
+            val endpoints = listOf(
+                "${OneClickCatalog.WEBSITE_BASE_URL}/api/msg91-otp",
+                "${OneClickCatalog.WEBSITE_BASE_URL}/api/send-whatsapp-otp"
+            )
+            var lastError = "Unable to dispatch WhatsApp OTP via MSG91 widget"
+            for (url in endpoints) {
+                val request = Request.Builder()
+                    .url(url)
+                    .post(payload.toString().toRequestBody(jsonMediaType))
+                    .header("Accept", "application/json")
+                    .build()
+
+                client.newCall(request).execute().use { response ->
+                    val rawBody = response.body?.string().orEmpty()
+                    if (response.isSuccessful) {
+                        val msg = parseJsonMessage(rawBody) ?: "WhatsApp OTP sent via MSG91 to ${maskMobile(tenDigits)}"
+                        return@withContext Result.success(msg)
+                    } else if (response.code != 404 && response.code != 405) {
+                        lastError = parseJsonError(rawBody) ?: "Server returned HTTP ${response.code}"
+                        return@withContext Result.failure(IllegalStateException(lastError))
+                    }
+                }
+            }
+            Result.failure(IllegalStateException(lastError))
+        } catch (e: Exception) {
+            Log.w(TAG, "sendMsg91WhatsAppOtp failed", e)
+            Result.failure(e)
+        }
+    }
+
+    suspend fun verifyMsg91WhatsAppOtp(
+        mobile: String,
+        otp: String,
+        customerId: String
+    ): Result<Boolean> = withContext(Dispatchers.IO) {
+        try {
+            val tenDigits = mobile.filter(Char::isDigit).takeLast(10)
+            val payload = JSONObject().apply {
+                put("mobile", tenDigits)
+                put("phone", tenDigits)
+                put("mobileNumber", tenDigits)
+                put("otp", otp.trim())
+                put("code", otp.trim())
+                put("customerId", customerId.trim())
+                put("user_id", customerId.trim())
+                put("channel", "whatsapp")
+                put("widgetId", "366c69424836343433313337")
+                put("tokenAuth", "599225TcDcaY0haBw6b1dT603P1")
+                put("action", "verify")
+            }
+            val endpoints = listOf(
+                "${OneClickCatalog.WEBSITE_BASE_URL}/api/msg91-otp",
+                "${OneClickCatalog.WEBSITE_BASE_URL}/api/verify-whatsapp-otp"
+            )
+            var lastError = "Invalid or expired WhatsApp OTP."
+            for (url in endpoints) {
+                val request = Request.Builder()
+                    .url(url)
+                    .post(payload.toString().toRequestBody(jsonMediaType))
+                    .header("Accept", "application/json")
+                    .build()
+
+                client.newCall(request).execute().use { response ->
+                    val rawBody = response.body?.string().orEmpty()
+                    if (response.isSuccessful) {
+                        val verified = parseVerifiedFlag(rawBody)
+                        if (verified) return@withContext Result.success(true)
+                        lastError = parseJsonError(rawBody) ?: lastError
+                    } else if (response.code != 404 && response.code != 405) {
+                        lastError = parseJsonError(rawBody) ?: "WhatsApp OTP verification failed (HTTP ${response.code})"
+                        return@withContext Result.failure(IllegalStateException(lastError))
+                    }
+                }
+            }
+            Result.failure(IllegalStateException(lastError))
+        } catch (e: Exception) {
+            Log.w(TAG, "verifyMsg91WhatsAppOtp failed", e)
+            Result.failure(e)
+        }
+    }
+
     suspend fun verifyMobileOtp(
         mobile: String,
         otp: String,
@@ -173,9 +273,8 @@ class OneClickBackendClient {
                 put("action", "verify")
             }
             val endpoints = listOf(
-                "${OneClickCatalog.WEBSITE_BASE_URL}/api/verify-whatsapp-otp",
-                "${OneClickCatalog.WEBSITE_BASE_URL}/api/send-whatsapp-otp",
-                "${OneClickCatalog.WEBSITE_BASE_URL}/api/verify-mobile-otp"
+                "${OneClickCatalog.WEBSITE_BASE_URL}/api/verify-mobile-otp",
+                "${OneClickCatalog.WEBSITE_BASE_URL}/api/send-mobile-otp"
             )
             var lastError = "Invalid or expired Mobile OTP."
             for (url in endpoints) {

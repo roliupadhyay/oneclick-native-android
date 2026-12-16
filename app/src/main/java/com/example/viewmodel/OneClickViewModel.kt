@@ -72,9 +72,10 @@ enum class CustomerPortalStep {
 }
 
 enum class CustomerLoginMode(val label: String) {
-    USER_ID_BOTH("User ID (Both)"),
-    EMAIL_OTP("Email OTP"),
-    MOBILE_OTP("Mobile OTP")
+    USER_ID_BOTH("User ID (All)"),
+    WHATSAPP_OTP("WhatsApp OTP"),
+    MOBILE_SMS("Mobile SMS"),
+    EMAIL_OTP("Email OTP")
 }
 
 data class CustomerPortalUiState(
@@ -88,6 +89,7 @@ data class CustomerPortalUiState(
     val authenticatedCustomer: CustomerAccountRecord? = null,
     val sentEmailChannel: Boolean = false,
     val sentMobileApiChannel: Boolean = false,
+    val sentWhatsappChannel: Boolean = false,
     val firebaseVerificationId: String? = null,
     val maskedDeliverySummary: String = ""
 )
@@ -1013,10 +1015,11 @@ class OneClickViewModel(
     ) {
         val clean = identifier.trim()
         val inputDigits = clean.filter(Char::isDigit)
-        if (clean.length < 3 || (mode == CustomerLoginMode.MOBILE_OTP && inputDigits.length < 10 && !clean.contains("_"))) {
+        if (clean.length < 3 || (mode == CustomerLoginMode.MOBILE_SMS && inputDigits.length < 10 && !clean.contains("_"))) {
             val hint = when (mode) {
                 CustomerLoginMode.EMAIL_OTP -> "Enter your registered email address, User ID, or 10-digit mobile number."
-                CustomerLoginMode.MOBILE_OTP -> "Enter your registered 10-digit mobile number."
+                CustomerLoginMode.MOBILE_SMS -> "Enter your registered 10-digit mobile number."
+                CustomerLoginMode.WHATSAPP_OTP -> "Enter your registered 10-digit mobile number for WhatsApp OTP."
                 CustomerLoginMode.USER_ID_BOTH -> "Enter a valid Customer User ID, 10-digit Mobile, Email, or Tracking ID."
             }
             _customerPortalState.value = _customerPortalState.value.copy(
@@ -1121,6 +1124,7 @@ class OneClickViewModel(
 
         val wantEmail: Boolean
         val wantMobile: Boolean
+        val wantWhatsapp: Boolean
         when (mode) {
             CustomerLoginMode.EMAIL_OTP -> {
                 if (!hasEmail) {
@@ -1129,32 +1133,48 @@ class OneClickViewModel(
                         loginMode = mode,
                         isLoading = false,
                         errorMessage = if (hasMobile) {
-                            "No registered email is saved for ${account.fullName}. Switch to Mobile OTP tab to sign in via ${OneClickBackendClient.maskMobile(tenDigits)}."
+                            "No registered email is saved for ${account.fullName}. Switch to Mobile OTP or WhatsApp OTP tab."
                         } else {
-                            "No registered email found for ${account.fullName}. Contact support 7208749934 to update your account."
+                            "No registered email found for ${account.fullName}. Contact support 7208749934."
                         }
                     )
                     return
                 }
                 wantEmail = true
                 wantMobile = false
+                wantWhatsapp = false
             }
-            CustomerLoginMode.MOBILE_OTP -> {
+            CustomerLoginMode.MOBILE_SMS -> {
                 if (!hasMobile) {
                     _customerPortalState.value = CustomerPortalUiState(
                         step = CustomerPortalStep.LOOKUP,
                         loginMode = mode,
                         isLoading = false,
                         errorMessage = if (hasEmail) {
-                            "No 10-digit mobile number is saved for ${account.fullName}. Switch to Email OTP tab to sign in via ${OneClickBackendClient.maskEmail(cleanEmail)}."
+                            "No 10-digit mobile number is saved for ${account.fullName}. Switch to Email OTP tab."
                         } else {
-                            "No registered mobile number found for ${account.fullName}. Contact support 7208749934."
+                            "No registered mobile number found for ${account.fullName}."
                         }
                     )
                     return
                 }
                 wantEmail = false
                 wantMobile = true
+                wantWhatsapp = false
+            }
+            CustomerLoginMode.WHATSAPP_OTP -> {
+                if (!hasMobile) {
+                    _customerPortalState.value = CustomerPortalUiState(
+                        step = CustomerPortalStep.LOOKUP,
+                        loginMode = mode,
+                        isLoading = false,
+                        errorMessage = "No registered mobile number found for WhatsApp OTP for ${account.fullName}."
+                    )
+                    return
+                }
+                wantEmail = false
+                wantMobile = false
+                wantWhatsapp = true
             }
             CustomerLoginMode.USER_ID_BOTH -> {
                 if (!hasEmail && !hasMobile) {
@@ -1162,22 +1182,24 @@ class OneClickViewModel(
                         step = CustomerPortalStep.LOOKUP,
                         loginMode = mode,
                         isLoading = false,
-                        errorMessage = "No registered email or mobile found for ${account.fullName}. Contact support 7208749934 to update your contact details."
+                        errorMessage = "No registered email or mobile found for ${account.fullName}. Contact support 7208749934."
                     )
                     return
                 }
                 wantEmail = hasEmail
                 wantMobile = hasMobile
+                wantWhatsapp = hasMobile
             }
         }
 
         val maskedTargets = buildList {
             if (wantEmail) add("Email: ${OneClickBackendClient.maskEmail(cleanEmail)}")
-            if (wantMobile) add("Mobile: ${OneClickBackendClient.maskMobile(tenDigits)}")
+            if (wantWhatsapp || wantMobile) add("Mobile/WhatsApp: ${OneClickBackendClient.maskMobile(tenDigits)}")
         }.joinToString("  •  ")
 
         var emailOk = false
         var mobileApiOk = false
+        var whatsappOk = false
         val dispatchErrors = mutableListOf<String>()
 
         if (wantEmail) {
@@ -1187,7 +1209,18 @@ class OneClickViewModel(
                 mobile = tenDigits
             ).fold(
                 onSuccess = { emailOk = true },
-                onFailure = { err -> dispatchErrors.add("Email: ${err.message ?: "dispatch pending"}") }
+                onFailure = { err -> dispatchErrors.add("Email: ${err.message ?: "pending"}") }
+            )
+        }
+
+        if (wantWhatsapp) {
+            backendClient.sendMsg91WhatsAppOtp(
+                mobile = tenDigits,
+                customerId = account.customerId,
+                customerName = account.fullName
+            ).fold(
+                onSuccess = { whatsappOk = true },
+                onFailure = { err -> dispatchErrors.add("WhatsApp: ${err.message ?: "pending"}") }
             )
         }
 
@@ -1198,12 +1231,11 @@ class OneClickViewModel(
                 customerName = account.fullName
             ).fold(
                 onSuccess = { mobileApiOk = true },
-                onFailure = { err -> dispatchErrors.add("WhatsApp/SMS: ${err.message ?: "checking Firebase SMS"}") }
+                onFailure = { err -> dispatchErrors.add("SMS: ${err.message ?: "pending"}") }
             )
         }
 
-        // Also trigger Firebase Phone Auth SMS when mobile channel is requested and Activity is available
-        val startedPhoneAuth = if (wantMobile && activity != null) {
+        val startedPhoneAuth = if ((wantMobile || wantWhatsapp) && activity != null) {
             startFirebasePhoneAuth(tenDigits = tenDigits, activity = activity, account = account)
             true
         } else {
@@ -1211,12 +1243,13 @@ class OneClickViewModel(
         }
 
         val sentList = buildList {
-            if (emailOk) add(OneClickBackendClient.maskEmail(cleanEmail))
-            if (mobileApiOk || startedPhoneAuth) add(OneClickBackendClient.maskMobile(tenDigits))
+            if (emailOk) add("Email")
+            if (whatsappOk) add("WhatsApp")
+            if (mobileApiOk || startedPhoneAuth) add("SMS")
         }
 
         val infoText = when {
-            sentList.isNotEmpty() -> "6-digit OTP dispatched to ${sentList.joinToString(" & ")}. Enter either OTP below."
+            sentList.isNotEmpty() -> "OTP dispatched via ${sentList.joinToString(" + ")} to ${OneClickBackendClient.maskMobile(tenDigits)}. Enter 4 or 6-digit OTP below."
             else -> null
         }
 
@@ -1234,7 +1267,8 @@ class OneClickViewModel(
             errorMessage = errText,
             pendingCustomer = account,
             sentEmailChannel = emailOk,
-            sentMobileApiChannel = mobileApiOk,
+            sentMobileApiChannel = mobileApiOk || whatsappOk,
+            sentWhatsappChannel = whatsappOk,
             firebaseVerificationId = _customerPortalState.value.firebaseVerificationId,
             maskedDeliverySummary = maskedTargets
         )
@@ -1253,7 +1287,6 @@ class OneClickViewModel(
                 .setActivity(activity)
                 .setCallbacks(object : PhoneAuthProvider.OnVerificationStateChangedCallbacks() {
                     override fun onVerificationCompleted(credential: PhoneAuthCredential) {
-                        // Instant / auto-retrieval SMS verification succeeded
                         viewModelScope.launch {
                             try {
                                 auth.signInWithCredential(credential).await()
@@ -1269,19 +1302,6 @@ class OneClickViewModel(
 
                     override fun onVerificationFailed(e: FirebaseException) {
                         Log.w("OneClickViewModel", "Firebase Phone Auth notice: ${e.message}", e)
-                        val current = _customerPortalState.value
-                        val errDetail = e.localizedMessage ?: e.message ?: "SMS verification unavailable"
-                        val hasEmailFallback = current.pendingCustomer?.email?.contains("@") == true
-                        val fallbackMsg = if (hasEmailFallback) {
-                            "SMS Notice ($errDetail). Fallback: Use Email OTP sent to your registered email address."
-                        } else {
-                            "SMS Notice ($errDetail). Please verify via your registered mobile or contact support 7208749934."
-                        }
-                        if (current.step == CustomerPortalStep.VERIFY_OTP) {
-                            _customerPortalState.value = current.copy(
-                                errorMessage = fallbackMsg
-                            )
-                        }
                     }
 
                     override fun onCodeSent(
@@ -1290,12 +1310,8 @@ class OneClickViewModel(
                     ) {
                         val current = _customerPortalState.value
                         if (current.step == CustomerPortalStep.VERIFY_OTP || current.pendingCustomer?.id == account.id) {
-                            val existingInfo = current.infoMessage.orEmpty()
-                            val smsSuffix = "SMS OTP sent to ${OneClickBackendClient.maskMobile(tenDigits)}."
                             _customerPortalState.value = current.copy(
-                                firebaseVerificationId = verificationId,
-                                errorMessage = null,
-                                infoMessage = if (existingInfo.isBlank()) smsSuffix else existingInfo
+                                firebaseVerificationId = verificationId
                             )
                         }
                     }
@@ -1325,9 +1341,9 @@ class OneClickViewModel(
         val current = _customerPortalState.value
         val pending = current.pendingCustomer ?: return
         val cleanOtp = otpCode.filter(Char::isDigit)
-        if (cleanOtp.length != 6) {
+        if (cleanOtp.length !in 4..6) {
             _customerPortalState.value = current.copy(
-                errorMessage = "Enter the 6-digit OTP sent to your registered contact."
+                errorMessage = "Enter the 4 or 6-digit OTP sent to your registered contact."
             )
             return
         }
@@ -1342,9 +1358,23 @@ class OneClickViewModel(
             var verified = false
             var lastError: String? = null
 
-            // 1. Check Email OTP if sent or available for Email / Both modes
+            // 1. Check MSG91 WhatsApp OTP if requested or in WhatsApp/Both mode
+            if (!verified && tenDigits.length == 10 &&
+                (current.loginMode == CustomerLoginMode.WHATSAPP_OTP || current.loginMode == CustomerLoginMode.USER_ID_BOTH || current.sentWhatsappChannel)
+            ) {
+                backendClient.verifyMsg91WhatsAppOtp(
+                    mobile = tenDigits,
+                    otp = cleanOtp,
+                    customerId = pending.customerId
+                ).fold(
+                    onSuccess = { verified = true },
+                    onFailure = { err -> lastError = err.message }
+                )
+            }
+
+            // 2. Check Email OTP if sent or available for Email / Both modes
             if (!verified && cleanEmail.contains("@") &&
-                (current.sentEmailChannel || current.loginMode != CustomerLoginMode.MOBILE_OTP)
+                (current.sentEmailChannel || current.loginMode == CustomerLoginMode.EMAIL_OTP || current.loginMode == CustomerLoginMode.USER_ID_BOTH)
             ) {
                 backendClient.verifyEmailOtp(
                     email = cleanEmail,
@@ -1353,13 +1383,13 @@ class OneClickViewModel(
                     mobile = tenDigits
                 ).fold(
                     onSuccess = { verified = true },
-                    onFailure = { err -> lastError = err.message }
+                    onFailure = { err -> if (lastError == null) lastError = err.message }
                 )
             }
 
-            // 2. Check Mobile / WhatsApp backend OTP if sent or in Mobile / Both modes
+            // 3. Check Mobile SMS backend OTP
             if (!verified && tenDigits.length == 10 &&
-                (current.sentMobileApiChannel || current.loginMode != CustomerLoginMode.EMAIL_OTP)
+                (current.sentMobileApiChannel || current.loginMode == CustomerLoginMode.MOBILE_SMS || current.loginMode == CustomerLoginMode.USER_ID_BOTH)
             ) {
                 backendClient.verifyMobileOtp(
                     mobile = tenDigits,
@@ -1371,9 +1401,9 @@ class OneClickViewModel(
                 )
             }
 
-            // 3. Check Firebase Phone Auth SMS OTP if verificationId is active
+            // 4. Check Firebase Phone Auth SMS OTP if verificationId is active and 6-digit
             val fbVerificationId = _customerPortalState.value.firebaseVerificationId
-            if (!verified && !fbVerificationId.isNullOrBlank()) {
+            if (!verified && !fbVerificationId.isNullOrBlank() && cleanOtp.length == 6) {
                 try {
                     val credential = PhoneAuthProvider.getCredential(fbVerificationId, cleanOtp)
                     FirebaseAuth.getInstance().signInWithCredential(credential).await()
@@ -1388,7 +1418,7 @@ class OneClickViewModel(
             } else {
                 _customerPortalState.value = _customerPortalState.value.copy(
                     isLoading = false,
-                    errorMessage = lastError ?: "Invalid or expired 6-digit OTP. Please try again."
+                    errorMessage = lastError ?: "Invalid or expired OTP. Please check the code and try again."
                 )
             }
         }

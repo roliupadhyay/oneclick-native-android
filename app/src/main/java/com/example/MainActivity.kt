@@ -33,16 +33,22 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.AccountCircle
 import androidx.compose.material.icons.filled.AddCircle
 import androidx.compose.material.icons.filled.Chat
 import androidx.compose.material.icons.filled.HeadsetMic
 import androidx.compose.material.icons.filled.Home
+import androidx.compose.material.icons.filled.Payment
 import androidx.compose.material.icons.filled.Search
+import androidx.compose.material.icons.filled.Tv
 import androidx.compose.material.icons.filled.Wifi
+import androidx.compose.material.icons.outlined.AccountCircle
 import androidx.compose.material.icons.outlined.AddCircle
 import androidx.compose.material.icons.outlined.HeadsetMic
 import androidx.compose.material.icons.outlined.Home
+import androidx.compose.material.icons.outlined.Payment
 import androidx.compose.material.icons.outlined.Search
+import androidx.compose.material.icons.outlined.Tv
 import androidx.compose.material.icons.outlined.Wifi
 import androidx.compose.material3.DrawerValue
 import androidx.compose.material3.Icon
@@ -303,10 +309,26 @@ private fun OneClickMainHost(viewModel: OneClickViewModel) {
     val navTabs = listOf(
         NavTab("Home", Icons.Filled.Home, Icons.Outlined.Home, "tab_home"),
         NavTab("Plans", Icons.Filled.Wifi, Icons.Outlined.Wifi, "tab_plans"),
-        NavTab("Book ₹300", Icons.Filled.AddCircle, Icons.Outlined.AddCircle, "tab_book"),
-        NavTab("Support", Icons.Filled.HeadsetMic, Icons.Outlined.HeadsetMic, "tab_support"),
-        NavTab("Track/Admin", Icons.Filled.Search, Icons.Outlined.Search, "tab_track_admin")
+        NavTab("IPTV", Icons.Filled.Tv, Icons.Outlined.Tv, "tab_iptv"),
+        NavTab("Renew", Icons.Filled.Payment, Icons.Outlined.Payment, "tab_renew"),
+        NavTab("Account", Icons.Filled.AccountCircle, Icons.Outlined.AccountCircle, "tab_account")
     )
+
+    val handleTabClick: (Int) -> Unit = { index ->
+        when (index) {
+            0 -> viewModel.setActiveTab(0)
+            1 -> viewModel.setActiveTab(1, "Fiber")
+            2 -> viewModel.setActiveTab(1, "IPTV")
+            3 -> viewModel.openCheckout("100 Mbps Fiber • 1 Month (30 Days)", 650.0, 100, 30)
+            4 -> {
+                if (customerPortalState.step == CustomerPortalStep.AUTHENTICATED && customerPortalState.authenticatedCustomer != null) {
+                    viewModel.setCustomerPortalOpen(true)
+                } else {
+                    viewModel.setActiveTab(4)
+                }
+            }
+        }
+    }
 
     val drawerState = rememberDrawerState(initialValue = DrawerValue.Closed)
     val coroutineScope = rememberCoroutineScope()
@@ -510,7 +532,7 @@ private fun OneClickMainHost(viewModel: OneClickViewModel) {
                         navTabs.forEachIndexed { index, tab ->
                             NavigationRailItem(
                                 selected = portalState.activeTab == index,
-                                onClick = { viewModel.setActiveTab(index) },
+                                onClick = { handleTabClick(index) },
                                 icon = {
                                     Icon(
                                         imageVector = if (portalState.activeTab == index) tab.selectedIcon else tab.unselectedIcon,
@@ -570,7 +592,7 @@ private fun OneClickMainHost(viewModel: OneClickViewModel) {
                                 val selected = portalState.activeTab == index
                                 NavigationBarItem(
                                     selected = selected,
-                                    onClick = { viewModel.setActiveTab(index) },
+                                    onClick = { handleTabClick(index) },
                                     icon = {
                                         Icon(
                                             imageVector = if (selected) tab.selectedIcon else tab.unselectedIcon,

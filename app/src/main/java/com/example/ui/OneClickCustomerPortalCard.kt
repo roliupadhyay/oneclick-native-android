@@ -211,16 +211,7 @@ fun OneClickCustomerPortalCard(
                     color = Color.White
                 )
                 Text(
-                    text = when {
-                        portalState.step == CustomerPortalStep.VERIFY_OTP ->
-                            "Enter the 6-digit OTP sent to your registered OneClick contact channel(s)."
-                        selectedMode == CustomerLoginMode.USER_ID_BOTH ->
-                            "Enter your Customer User ID or Mobile for dual Email + Mobile OTP login."
-                        selectedMode == CustomerLoginMode.EMAIL_OTP ->
-                            "Enter your registered Email or User ID for secure Email OTP login."
-                        else ->
-                            "Enter your registered 10-digit Mobile Number for SMS / WhatsApp OTP login."
-                    },
+                    text = "Sign in instantly via WhatsApp OTP, Mobile SMS, or Email OTP using your registered User ID, Mobile, or Email.",
                     style = MaterialTheme.typography.bodySmall,
                     color = PortalMuted,
                     lineHeight = 18.sp
@@ -273,44 +264,107 @@ fun OneClickCustomerPortalCard(
 
             when (portalState.step) {
                 CustomerPortalStep.LOOKUP -> {
-                    // 3 Selector Tabs: User ID (Both) / Email OTP / Mobile OTP
-                    Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .clip(RoundedCornerShape(12.dp))
-                            .background(PortalInnerBg)
-                            .border(1.dp, PortalBorder, RoundedCornerShape(12.dp))
-                            .padding(4.dp),
-                        horizontalArrangement = Arrangement.spacedBy(4.dp)
+                    // 2x2 Grid Selector Cards ("Choose where you want to receive OTP:")
+                    Column(
+                        modifier = Modifier.fillMaxWidth(),
+                        verticalArrangement = Arrangement.spacedBy(8.dp)
                     ) {
-                        CustomerLoginMode.entries.forEach { mode ->
-                            val isSelected = selectedMode == mode
-                            val tag = when (mode) {
-                                CustomerLoginMode.USER_ID_BOTH -> "customer_login_tab_both"
-                                CustomerLoginMode.EMAIL_OTP -> "customer_login_tab_email"
-                                CustomerLoginMode.MOBILE_OTP -> "customer_login_tab_mobile"
-                            }
-                            Surface(
-                                onClick = { selectedMode = mode },
-                                color = if (isSelected) OneClickOrange else Color.Transparent,
-                                shape = RoundedCornerShape(9.dp),
-                                modifier = Modifier
-                                    .weight(1f)
-                                    .heightIn(min = 48.dp)
-                                    .testTag(tag)
+                        Text(
+                            text = "Choose where you want to receive OTP:",
+                            fontSize = 12.sp,
+                            fontWeight = FontWeight.Bold,
+                            color = Color.White
+                        )
+                        val gridModes = listOf(
+                            Triple(CustomerLoginMode.WHATSAPP_OTP, "WhatsApp OTP", "Instant on WhatsApp"),
+                            Triple(CustomerLoginMode.MOBILE_SMS, "Mobile SMS", "SMS OTP"),
+                            Triple(CustomerLoginMode.EMAIL_OTP, "Email OTP", "Registered Email"),
+                            Triple(CustomerLoginMode.USER_ID_BOTH, "All Channels (User ID)", "WhatsApp + SMS + Email")
+                        )
+                        gridModes.chunked(2).forEach { rowModes ->
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.spacedBy(8.dp)
                             ) {
-                                Box(
-                                    contentAlignment = Alignment.Center,
-                                    modifier = Modifier.padding(horizontal = 4.dp, vertical = 8.dp)
-                                ) {
-                                    Text(
-                                        text = mode.label,
-                                        fontSize = 11.sp,
-                                        fontWeight = if (isSelected) FontWeight.ExtraBold else FontWeight.SemiBold,
-                                        color = if (isSelected) Color.White else PortalMuted,
-                                        maxLines = 1,
-                                        overflow = TextOverflow.Ellipsis
-                                    )
+                                rowModes.forEach { (mode, label, desc) ->
+                                    val isSelected = selectedMode == mode
+                                    val tag = when (mode) {
+                                        CustomerLoginMode.USER_ID_BOTH -> "customer_login_tab_both"
+                                        CustomerLoginMode.WHATSAPP_OTP -> "customer_login_tab_whatsapp"
+                                        CustomerLoginMode.EMAIL_OTP -> "customer_login_tab_email"
+                                        CustomerLoginMode.MOBILE_SMS -> "customer_login_tab_mobile"
+                                    }
+                                    Surface(
+                                        onClick = { selectedMode = mode },
+                                        color = if (isSelected) OneClickOrange.copy(alpha = 0.22f) else PortalInnerBg,
+                                        shape = RoundedCornerShape(12.dp),
+                                        border = BorderStroke(
+                                            width = if (isSelected) 1.5.dp else 1.dp,
+                                            color = if (isSelected) OneClickOrangeBright else PortalBorder
+                                        ),
+                                        modifier = Modifier
+                                            .weight(1f)
+                                            .heightIn(min = 60.dp)
+                                            .testTag(tag)
+                                    ) {
+                                        Row(
+                                            modifier = Modifier.padding(10.dp),
+                                            verticalAlignment = Alignment.CenterVertically,
+                                            horizontalArrangement = Arrangement.spacedBy(8.dp)
+                                        ) {
+                                            Box(
+                                                modifier = Modifier
+                                                    .size(30.dp)
+                                                    .background(
+                                                        color = when (mode) {
+                                                            CustomerLoginMode.WHATSAPP_OTP -> Color(0xFF22C55E).copy(alpha = 0.2f)
+                                                            CustomerLoginMode.MOBILE_SMS -> Color(0xFF38BDF8).copy(alpha = 0.2f)
+                                                            CustomerLoginMode.EMAIL_OTP -> Color(0xFFA855F7).copy(alpha = 0.2f)
+                                                            CustomerLoginMode.USER_ID_BOTH -> OneClickOrange.copy(alpha = 0.2f)
+                                                        },
+                                                        shape = RoundedCornerShape(8.dp)
+                                                    ),
+                                                contentAlignment = Alignment.Center
+                                            ) {
+                                                Icon(
+                                                    imageVector = when (mode) {
+                                                        CustomerLoginMode.WHATSAPP_OTP -> Icons.Filled.PhoneAndroid
+                                                        CustomerLoginMode.MOBILE_SMS -> Icons.Filled.PhoneAndroid
+                                                        CustomerLoginMode.EMAIL_OTP -> Icons.Filled.Email
+                                                        CustomerLoginMode.USER_ID_BOTH -> Icons.Filled.VerifiedUser
+                                                    },
+                                                    contentDescription = null,
+                                                    tint = when (mode) {
+                                                        CustomerLoginMode.WHATSAPP_OTP -> Color(0xFF4ADE80)
+                                                        CustomerLoginMode.MOBILE_SMS -> Color(0xFF38BDF8)
+                                                        CustomerLoginMode.EMAIL_OTP -> Color(0xFFC084FC)
+                                                        CustomerLoginMode.USER_ID_BOTH -> OneClickOrangeBright
+                                                    },
+                                                    modifier = Modifier.size(15.dp)
+                                                )
+                                            }
+                                            Column(
+                                                modifier = Modifier.weight(1f),
+                                                verticalArrangement = Arrangement.spacedBy(1.dp)
+                                            ) {
+                                                Text(
+                                                    text = label,
+                                                    fontSize = 11.sp,
+                                                    fontWeight = FontWeight.Bold,
+                                                    color = Color.White,
+                                                    maxLines = 1,
+                                                    overflow = TextOverflow.Ellipsis
+                                                )
+                                                Text(
+                                                    text = desc,
+                                                    fontSize = 9.sp,
+                                                    color = PortalMuted,
+                                                    maxLines = 1,
+                                                    overflow = TextOverflow.Ellipsis
+                                                )
+                                            }
+                                        }
+                                    }
                                 }
                             }
                         }
@@ -321,8 +375,9 @@ fun OneClickCustomerPortalCard(
                         Text(
                             text = when (selectedMode) {
                                 CustomerLoginMode.USER_ID_BOTH -> "Customer User ID, Mobile, or Tracking ID"
+                                CustomerLoginMode.WHATSAPP_OTP -> "Registered 10-Digit Mobile Number (WhatsApp)"
                                 CustomerLoginMode.EMAIL_OTP -> "Registered Email Address (or User ID)"
-                                CustomerLoginMode.MOBILE_OTP -> "Registered 10-Digit Mobile Number"
+                                CustomerLoginMode.MOBILE_SMS -> "Registered 10-Digit Mobile Number (SMS)"
                             },
                             style = MaterialTheme.typography.labelMedium,
                             fontWeight = FontWeight.Bold,
@@ -332,7 +387,7 @@ fun OneClickCustomerPortalCard(
                         OutlinedTextField(
                             value = identifierInput,
                             onValueChange = { raw ->
-                                identifierInput = if (selectedMode == CustomerLoginMode.MOBILE_OTP) {
+                                identifierInput = if (selectedMode == CustomerLoginMode.MOBILE_SMS || selectedMode == CustomerLoginMode.WHATSAPP_OTP) {
                                     raw.filter { it.isDigit() || it == '+' || it == ' ' }.take(15)
                                 } else {
                                     raw
@@ -342,8 +397,9 @@ fun OneClickCustomerPortalCard(
                                 Text(
                                     text = when (selectedMode) {
                                         CustomerLoginMode.USER_ID_BOTH -> "Enter User ID, Mobile, or Tracking ID"
+                                        CustomerLoginMode.WHATSAPP_OTP -> "Enter 10-digit mobile number"
                                         CustomerLoginMode.EMAIL_OTP -> "Enter registered email address"
-                                        CustomerLoginMode.MOBILE_OTP -> "Enter 10-digit mobile number"
+                                        CustomerLoginMode.MOBILE_SMS -> "Enter 10-digit mobile number"
                                     },
                                     color = PortalMuted.copy(alpha = 0.72f),
                                     fontSize = 13.sp
@@ -353,8 +409,9 @@ fun OneClickCustomerPortalCard(
                                 Icon(
                                     imageVector = when (selectedMode) {
                                         CustomerLoginMode.USER_ID_BOTH -> Icons.Filled.Person
+                                        CustomerLoginMode.WHATSAPP_OTP -> Icons.Filled.PhoneAndroid
                                         CustomerLoginMode.EMAIL_OTP -> Icons.Filled.Email
-                                        CustomerLoginMode.MOBILE_OTP -> Icons.Filled.PhoneAndroid
+                                        CustomerLoginMode.MOBILE_SMS -> Icons.Filled.PhoneAndroid
                                     },
                                     contentDescription = null,
                                     tint = PortalMuted,
@@ -365,7 +422,7 @@ fun OneClickCustomerPortalCard(
                             keyboardOptions = KeyboardOptions(
                                 keyboardType = when (selectedMode) {
                                     CustomerLoginMode.EMAIL_OTP -> KeyboardType.Email
-                                    CustomerLoginMode.MOBILE_OTP -> KeyboardType.Phone
+                                    CustomerLoginMode.MOBILE_SMS, CustomerLoginMode.WHATSAPP_OTP -> KeyboardType.Phone
                                     CustomerLoginMode.USER_ID_BOTH -> KeyboardType.Text
                                 }
                             ),
@@ -388,10 +445,12 @@ fun OneClickCustomerPortalCard(
                             text = when (selectedMode) {
                                 CustomerLoginMode.USER_ID_BOTH ->
                                     "Works for all registered fiber subscribers & new booking applicants."
+                                CustomerLoginMode.WHATSAPP_OTP ->
+                                    "Sends instant OTP directly to your WhatsApp via MSG91 widget."
                                 CustomerLoginMode.EMAIL_OTP ->
                                     "Sends a 6-digit verification code to your registered account email."
-                                CustomerLoginMode.MOBILE_OTP ->
-                                    "Sends a 6-digit SMS / WhatsApp verification code to your registered mobile."
+                                CustomerLoginMode.MOBILE_SMS ->
+                                    "Sends a verification code to your registered mobile."
                             },
                             fontSize = 11.sp,
                             color = PortalMuted
@@ -462,7 +521,7 @@ fun OneClickCustomerPortalCard(
                                 } else {
                                     Icon(
                                         imageVector = when (selectedMode) {
-                                            CustomerLoginMode.MOBILE_OTP -> Icons.Filled.PhoneAndroid
+                                            CustomerLoginMode.MOBILE_SMS, CustomerLoginMode.WHATSAPP_OTP -> Icons.Filled.PhoneAndroid
                                             else -> Icons.Filled.MarkEmailRead
                                         },
                                         contentDescription = null,
@@ -472,9 +531,10 @@ fun OneClickCustomerPortalCard(
                                     Spacer(Modifier.width(8.dp))
                                     Text(
                                         text = when (selectedMode) {
-                                            CustomerLoginMode.USER_ID_BOTH -> "Send OTP (Email + Mobile)"
+                                            CustomerLoginMode.USER_ID_BOTH -> "Send OTP (All Channels)"
+                                            CustomerLoginMode.WHATSAPP_OTP -> "Send WhatsApp OTP"
                                             CustomerLoginMode.EMAIL_OTP -> "Send Email OTP"
-                                            CustomerLoginMode.MOBILE_OTP -> "Send Mobile OTP"
+                                            CustomerLoginMode.MOBILE_SMS -> "Send Mobile OTP"
                                         },
                                         color = Color.White,
                                         fontWeight = FontWeight.ExtraBold,
@@ -603,8 +663,8 @@ fun OneClickCustomerPortalCard(
                     OutlinedTextField(
                         value = otpInput,
                         onValueChange = { otpInput = it.filter(Char::isDigit).take(6) },
-                        label = { Text("Enter 6-Digit OTP *", color = PortalMuted) },
-                        placeholder = { Text("6-digit verification code", color = PortalMuted.copy(alpha = 0.65f)) },
+                        label = { Text("Enter 4 or 6-Digit OTP *", color = PortalMuted) },
+                        placeholder = { Text("4 or 6-digit verification code", color = PortalMuted.copy(alpha = 0.65f)) },
                         leadingIcon = {
                             Icon(
                                 imageVector = Icons.Filled.Key,
