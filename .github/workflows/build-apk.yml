@@ -42,6 +42,13 @@ jobs:
             fi
           fi
 
+      - name: Compute auto-incrementing APP_VERSION
+        run: |
+          APP_VERSION=$(( ${{ github.run_number }} + 2 ))
+          echo "APP_VERSION=$APP_VERSION" >> "$GITHUB_ENV"
+          echo "VITE_APP_VERSION=$APP_VERSION" >> "$GITHUB_ENV"
+          echo "Building OneClick APK v${APP_VERSION} (versionName=1.0.${APP_VERSION})"
+
       - name: Grant execute permission for gradlew
         run: chmod +x gradlew
 
@@ -55,8 +62,69 @@ jobs:
         uses: softprops/action-gh-release@v2
         with:
           tag_name: latest
-          name: OneClick Internet Latest APK
+          name: OneClick Internet Latest APK (v${{ env.APP_VERSION }})
           make_latest: true
           files: app/build/outputs/apk/debug/app-debug.apk
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Sync latestVersion to Firebase Firestore
+        env:
+          FIREBASE_SERVICE_ACCOUNT: ${{ secrets.FIREBASE_SERVICE_ACCOUNT }}
+        run: |
+          UPDATED_AT=$(date -u +"%Y-%m-%dT%H:%M:%SZ")
+          PAYLOAD="{\"fields\":{\"latestVersion\":{\"integerValue\":\"${APP_VERSION}\"},\"updatedAt\":{\"timestampValue\":\"${UPDATED_AT}\"}}}"
+          ENDPOINT="https://firestore.googleapis.com/v1/projects/oneclick-internet/databases/(default)/documents/app_config/android_update?updateMask.fieldPaths=latestVersion&updateMask.fieldPaths=updatedAt"
+          AUTH_HEADER=""
+          if [ -n "$FIREBASE_SERVICE_ACCOUNT" ]; then
+            ACCESS_TOKEN=$(python3 - <<'PY'
+          import base64, json, os, subprocess, tempfile, time, urllib.parse, urllib.request
+          sa = json.loads(os.environ["FIREBASE_SERVICE_ACCOUNT"])
+          now = int(time.time())
+          b64 = lambda data: base64.urlsafe_b64encode(data).rstrip(b"=").decode("ascii")
+          header = b64(json.dumps({"alg": "RS256", "typ": "JWT"}).encode())
+          claim = b64(json.dumps({
+              "iss": sa["client_email"],
+              "scope": "https://www.googleapis.com/auth/datastore",
+              "aud": "https://oauth2.googleapis.com/token",
+              "iat": now,
+              "exp": now + 3600
+          }).encode())
+          signing_input = f"{header}.{claim}".encode()
+          with tempfile.NamedTemporaryFile("w", delete=False) as kf:
+            kf.write(sa["private_key"])
+            key_path = kf.name
+          try:
+            sig = subprocess.check_output(["openssl", "dgst", "-sha256", "-sign", key_path], input=signing_input)
+          finally:
+            os.remove(key_path)
+          jwt_token = f"{header}.{claim}.{b64(sig)}"
+          req = urllib.request.Request(
+              "https://oauth2.googleapis.com/token",
+              data=urllib.parse.urlencode({
+                  "grant_type": "urn:ietf:params:oauth:grant-type:jwt-bearer",
+                  "assertion": jwt_token
+              }).encode(),
+              headers={"Content-Type": "application/x-www-form-urlencoded"}
+          )
+          with urllib.request.urlopen(req, timeout=15) as resp:
+            print(json.loads(resp.read().decode())["access_token"])
+          PY
+            )
+            AUTH_HEADER="Authorization: Bearer ${ACCESS_TOKEN}"
+          fi
+          if [ -n "$AUTH_HEADER" ]; then
+            curl -fsSL -X PATCH "$ENDPOINT" \
+              -H "Content-Type: application/json" \
+              -H "$AUTH_HEADER" \
+              -d "$PAYLOAD"
+          else
+            HTTP_CODE=$(curl -sS -o /tmp/firestore_patch_resp.txt -w "%{http_code}" -X PATCH "$ENDPOINT" \
+              -H "Content-Type: application/json" \
+              -d "$PAYLOAD")
+            cat /tmp/firestore_patch_resp.txt || true
+            if [ "$HTTP_CODE" -ge 400 ]; then
+              echo "Notice: Firestore REST PATCH returned HTTP $HTTP_CODE. Add FIREBASE_SERVICE_ACCOUNT in GitHub repository secrets if app_config/android_update requires service-account auth."
+            fi
+          fi
+

@@ -208,7 +208,7 @@ class OneClickViewModel(
                             latestVersion = config.latestVersion.toString(),
                             currentVersion = installedVersion.toString(),
                             releaseNotes = config.releaseNotes.ifBlank {
-                                "A new version (v${config.latestVersion}) of OneClick Internet Broadband is available. Click below to download and update now."
+                                "A new update (v${config.latestVersion}) is available. Please update now."
                             },
                             downloadUrl = config.apkUrl.ifBlank { OneClickCatalog.WEBSITE_BASE_URL },
                             latestVersionNumber = config.latestVersion,

@@ -441,7 +441,7 @@ fun AppUpdateAvailableDialog(
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 Text(
-                    text = "A new version (v$latestTag) of OneClick Internet Broadband is available. Click below to download and update now.",
+                    text = "A new update (v$latestTag) is available. Please update now.",
                     style = MaterialTheme.typography.bodyMedium,
                     color = Color(0xFFE2E8F0),
                     fontWeight = FontWeight.Medium
