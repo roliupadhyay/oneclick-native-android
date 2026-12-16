@@ -79,6 +79,7 @@ import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.example.BuildConfig
 import com.example.data.AlertLanguage
 import com.example.data.ConnectionStatus
 import com.example.data.FiberPlanPackage
@@ -651,6 +652,20 @@ fun TrackAndAdminTab(
                     }
                 }
             }
+        }
+
+        item {
+            Text(
+                text = "App Version: v${BuildConfig.VERSION_CODE}",
+                style = MaterialTheme.typography.labelMedium,
+                color = OneClickTextMuted,
+                fontWeight = FontWeight.SemiBold,
+                textAlign = TextAlign.Center,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(vertical = 4.dp)
+                    .testTag("account_app_version_footer")
+            )
         }
 
         item { Spacer(modifier = Modifier.height(48.dp)) }

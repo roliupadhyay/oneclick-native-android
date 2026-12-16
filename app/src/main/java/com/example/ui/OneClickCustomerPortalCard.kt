@@ -68,6 +68,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.example.BuildConfig
 import com.example.data.AlertLanguage
 import com.example.data.PushAlert
 import com.example.network.OneClickBackendClient
@@ -581,6 +582,16 @@ fun OneClickCustomerPortalCard(
                             }
                         }
                     }
+
+                    Text(
+                        text = "App Version: v${BuildConfig.VERSION_CODE}",
+                        fontSize = 11.sp,
+                        fontWeight = FontWeight.SemiBold,
+                        color = PortalMuted,
+                        modifier = Modifier
+                            .align(Alignment.CenterHorizontally)
+                            .testTag("customer_login_app_version_footer")
+                    )
                 }
 
                 CustomerPortalStep.VERIFY_OTP -> {

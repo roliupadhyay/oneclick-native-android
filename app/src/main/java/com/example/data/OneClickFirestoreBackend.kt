@@ -611,6 +611,96 @@ class OneClickFirestoreBackend(context: Context) {
         awaitClose { registration.remove() }
     }
 
+    // 5b. Real-time snapshot listener for 'app_config/android_update'
+    fun observeAndroidUpdateConfig(): Flow<AndroidUpdateConfig?> = callbackFlow {
+        val firestore = db
+        if (firestore == null) {
+            trySend(null)
+            close()
+            return@callbackFlow
+        }
+
+        val registration = firestore.collection(COLLECTION_APP_CONFIG)
+            .document(DOC_ANDROID_UPDATE)
+            .addSnapshotListener { doc, error ->
+                if (error != null) {
+                    Log.w(TAG, "Android update config listener error", error)
+                    return@addSnapshotListener
+                }
+                if (doc == null || !doc.exists()) {
+                    trySend(null)
+                    return@addSnapshotListener
+                }
+
+                val versionNum = parseAndroidVersionNumber(
+                    doc.get("latestVersion")
+                        ?: doc.get("latest_version")
+                        ?: doc.get("latestBuild")
+                        ?: doc.get("latest_build")
+                        ?: doc.get("versionCode")
+                        ?: doc.get("version_code")
+                        ?: doc.get("version")
+                        ?: doc.get("buildNumber")
+                        ?: doc.get("build_number")
+                )
+
+                if (versionNum == null || versionNum <= 0) {
+                    trySend(null)
+                    return@addSnapshotListener
+                }
+
+                val rawApkUrl = readStringField(
+                    doc,
+                    "apkUrl",
+                    "apk_url",
+                    "downloadUrl",
+                    "download_url",
+                    "url",
+                    "updateUrl",
+                    "update_url"
+                )
+                val resolvedApkUrl = rawApkUrl?.takeIf {
+                    it.startsWith("http://", ignoreCase = true) ||
+                        it.startsWith("https://", ignoreCase = true)
+                } ?: OneClickCatalog.WEBSITE_BASE_URL
+
+                val notes = readStringField(
+                    doc,
+                    "message",
+                    "releaseNotes",
+                    "release_notes",
+                    "notes"
+                ).orEmpty()
+
+                trySend(
+                    AndroidUpdateConfig(
+                        latestVersion = versionNum,
+                        apkUrl = resolvedApkUrl,
+                        releaseNotes = notes
+                    )
+                )
+            }
+
+        awaitClose { registration.remove() }
+    }
+
+    private fun parseAndroidVersionNumber(raw: Any?): Int? {
+        return when (raw) {
+            is Number -> raw.toInt().takeIf { it > 0 }
+            is String -> {
+                val trimmed = raw.trim().removePrefix("v").removePrefix("V")
+                if (trimmed.isBlank()) return null
+                val numericPart = if (trimmed.contains(".")) {
+                    trimmed.split(".").lastOrNull()?.filter(Char::isDigit)
+                } else {
+                    trimmed.filter(Char::isDigit)
+                }
+                numericPart?.toIntOrNull()?.takeIf { it > 0 }
+            }
+            else -> null
+        }
+    }
+
     // Real-time snapshot listener for 'tickets'
     fun observeTickets(): Flow<List<SupportTicket>> = callbackFlow {
         val firestore = db
@@ -2511,6 +2601,8 @@ class OneClickFirestoreBackend(context: Context) {
         const val COLLECTION_NETWORK_ALERTS = "network_alerts"
         const val COLLECTION_CUSTOMERS = "customers"
         const val COLLECTION_SETTINGS = "settings"
+        const val COLLECTION_APP_CONFIG = "app_config"
+        const val DOC_ANDROID_UPDATE = "android_update"
         const val COLLECTION_OPERATOR_ACCOUNTS = "operator_accounts"
         const val COLLECTION_DEVICE_TOKENS = "device_tokens"
         const val COLLECTION_TICKETS = "tickets"

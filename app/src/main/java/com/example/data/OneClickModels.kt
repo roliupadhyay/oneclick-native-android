@@ -244,11 +244,21 @@ data class CustomerAccountRecord(
     val updatedAtMillis: Long = 0L
 )
 
+data class AndroidUpdateConfig(
+    val latestVersion: Int = 0,
+    val apkUrl: String = "https://oneclickinternetbroadbandservices.com",
+    val releaseNotes: String = ""
+)
+
 data class AppUpdateInfo(
     val latestVersion: String,
     val currentVersion: String,
     val releaseNotes: String,
-    val downloadUrl: String
+    val downloadUrl: String,
+    val latestVersionNumber: Int = latestVersion.removePrefix("v").removePrefix("V")
+        .split(".").lastOrNull()?.filter(Char::isDigit)?.toIntOrNull() ?: 0,
+    val currentVersionNumber: Int = currentVersion.removePrefix("v").removePrefix("V")
+        .split(".").lastOrNull()?.filter(Char::isDigit)?.toIntOrNull() ?: 0
 )
 
 data class SiteSettings(

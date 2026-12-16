@@ -487,15 +487,9 @@ private fun OneClickMainHost(viewModel: OneClickViewModel) {
                     onDownloadApk = {
                         val apkUrl = availableUpdate?.downloadUrl?.takeIf { it.isNotBlank() }
                             ?: siteSettings.latestApkUrl.takeIf { it.isNotBlank() }
-                        if (apkUrl != null && apkUrl.endsWith(".apk", ignoreCase = true)) {
-                            OneClickApkUpdater.downloadAndInstallApk(context, apkUrl) { msg ->
-                                viewModel.showMessage(msg)
-                            }
-                        } else {
-                            val fallbackUrl = apkUrl ?: "https://github.com/roliupadhyay/oneclick-native-android/releases/latest"
-                            launchExternalUrl(context, fallbackUrl) { msg ->
-                                viewModel.showMessage(msg)
-                            }
+                        val targetUrl = apkUrl ?: OneClickCatalog.WEBSITE_BASE_URL
+                        launchExternalUrl(context, targetUrl) { msg ->
+                            viewModel.showMessage(msg)
                         }
                     },
                     onShareApp = {
@@ -766,8 +760,10 @@ private fun OneClickMainHost(viewModel: OneClickViewModel) {
         AppUpdateAvailableDialog(
             updateInfo = update,
             onUpdateNow = {
+                val targetUrl = update.downloadUrl.takeIf { it.isNotBlank() }
+                    ?: OneClickCatalog.WEBSITE_BASE_URL
                 viewModel.dismissUpdateDialog()
-                OneClickApkUpdater.downloadAndInstallApk(context, update.downloadUrl) { msg ->
+                launchExternalUrl(context, targetUrl) { msg ->
                     viewModel.showMessage(msg)
                 }
             },

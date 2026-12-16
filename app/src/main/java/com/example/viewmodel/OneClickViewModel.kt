@@ -11,7 +11,9 @@ import com.google.firebase.auth.PhoneAuthOptions
 import com.google.firebase.auth.PhoneAuthProvider
 import kotlinx.coroutines.tasks.await
 import java.util.concurrent.TimeUnit
+import com.example.BuildConfig
 import com.example.data.AlertLanguage
+import com.example.data.AndroidUpdateConfig
 import com.example.data.AppUpdateInfo
 import com.example.data.BroadbandPlan
 import com.example.data.ConnectionStatus
@@ -134,6 +136,8 @@ class OneClickViewModel(
 
     private val _availableUpdate = MutableStateFlow<AppUpdateInfo?>(null)
     val availableUpdate: StateFlow<AppUpdateInfo?> = _availableUpdate.asStateFlow()
+    private var dismissedUpdateVersion: Int? = null
+    private var hasRealtimeUpdateActive: Boolean = false
 
     private val _manualCustomersSnapshot = MutableStateFlow<List<CustomerAccountRecord>>(emptyList())
 
@@ -180,6 +184,33 @@ class OneClickViewModel(
 
     init {
         refreshCustomersSnapshotSilently()
+        observeRealtimeAppUpdate()
+    }
+
+    private fun observeRealtimeAppUpdate() {
+        val installedVersion = BuildConfig.VERSION_CODE
+        viewModelScope.launch {
+            firestoreBackend.observeAndroidUpdateConfig().collect { config: AndroidUpdateConfig? ->
+                if (config != null && config.latestVersion > installedVersion) {
+                    hasRealtimeUpdateActive = true
+                    if (dismissedUpdateVersion != config.latestVersion) {
+                        _availableUpdate.value = AppUpdateInfo(
+                            latestVersion = config.latestVersion.toString(),
+                            currentVersion = installedVersion.toString(),
+                            releaseNotes = config.releaseNotes.ifBlank {
+                                "A new version (v${config.latestVersion}) of OneClick Internet Broadband is available. Click below to download and update now."
+                            },
+                            downloadUrl = config.apkUrl.ifBlank { OneClickCatalog.WEBSITE_BASE_URL },
+                            latestVersionNumber = config.latestVersion,
+                            currentVersionNumber = installedVersion
+                        )
+                    }
+                } else if (hasRealtimeUpdateActive) {
+                    hasRealtimeUpdateActive = false
+                    _availableUpdate.value = null
+                }
+            }
+        }
     }
 
     private fun refreshCustomersSnapshotSilently() {
@@ -1523,17 +1554,24 @@ class OneClickViewModel(
         _snackbarMessage.value = "Logged out of Customer Portal"
     }
 
-    // --- GitHub Releases Auto-Update Check ---
+    // --- GitHub Releases Auto-Update Check (Fallback if Firestore app_config/android_update not set) ---
     fun checkForAppUpdate(currentVersionName: String, releasesApiUrl: String) {
         viewModelScope.launch {
             val info = backendClient.checkGitHubUpdate(currentVersionName, releasesApiUrl)
-            if (info != null) {
-                _availableUpdate.value = info
+            if (info != null && !hasRealtimeUpdateActive && _availableUpdate.value == null) {
+                val targetBuild = info.latestVersionNumber
+                if (targetBuild == 0 || targetBuild > BuildConfig.VERSION_CODE) {
+                    _availableUpdate.value = info
+                }
             }
         }
     }
 
     fun dismissUpdateDialog() {
+        val current = _availableUpdate.value
+        if (current != null && current.latestVersionNumber > 0) {
+            dismissedUpdateVersion = current.latestVersionNumber
+        }
         _availableUpdate.value = null
     }
 

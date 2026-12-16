@@ -2,6 +2,7 @@ package com.example.ui
 
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -23,6 +24,8 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.relocation.BringIntoViewRequester
+import androidx.compose.foundation.relocation.bringIntoViewRequester
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -52,10 +55,12 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
@@ -78,9 +83,12 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
+import com.example.BuildConfig
 import com.example.R
 import com.example.data.OneClickCatalog
 import com.example.ui.theme.OneClickOrangeBright
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
 
 private val LoginBgDark = Color(0xFF080F1E)
 private val LoginBgMid = Color(0xFF0B1221)
@@ -95,6 +103,7 @@ private val LoginMutedText = Color(0xFF94A3B8)
 private val LoginPlaceholderGray = Color(0xFF64748B)
 private val LoginLabelLight = Color(0xFFCBD5E1)
 
+@OptIn(ExperimentalFoundationApi::class)
 @Composable
 fun NocOperatorLoginDialog(
     supportPhone: String = OneClickCatalog.SUPPORT_PHONE,
@@ -103,6 +112,10 @@ fun NocOperatorLoginDialog(
     onShowMessage: (String) -> Unit = {}
 ) {
     val context = LocalContext.current
+    val coroutineScope = rememberCoroutineScope()
+    val usernameBringIntoView = remember { BringIntoViewRequester() }
+    val passwordBringIntoView = remember { BringIntoViewRequester() }
+    val submitBringIntoView = remember { BringIntoViewRequester() }
     var usernameInput by remember { mutableStateOf("") }
     var passInput by remember { mutableStateOf("") }
     var passwordVisible by remember { mutableStateOf(false) }
@@ -148,121 +161,131 @@ fun NocOperatorLoginDialog(
                 .imePadding()
         ) {
             Column(
-                modifier = Modifier
-                    .fillMaxSize()
-                    .verticalScroll(rememberScrollState()),
-                horizontalAlignment = Alignment.CenterHorizontally
+                modifier = Modifier.fillMaxSize()
             ) {
-                // Sticky Top Navigation Bar with Back and Close (X) buttons
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .background(Color(0xFF0A1120).copy(alpha = 0.95f))
-                        .padding(horizontal = 16.dp, vertical = 10.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.SpaceBetween
+                // Pinned Sticky Top Navigation Bar with Back and Close (X) buttons
+                Surface(
+                    color = Color(0xFF0B132B).copy(alpha = 0.96f),
+                    shadowElevation = 6.dp,
+                    modifier = Modifier.fillMaxWidth()
                 ) {
                     Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(horizontal = 16.dp, vertical = 10.dp),
                         verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(8.dp),
-                        modifier = Modifier.weight(1f)
+                        horizontalArrangement = Arrangement.SpaceBetween
                     ) {
-                        OneClickBrandLogo(modifier = Modifier.size(32.dp))
-                        Column {
-                            Text(
-                                text = buildAnnotatedString {
-                                    withStyle(SpanStyle(color = Color.White, fontWeight = FontWeight.ExtraBold)) {
-                                        append("ONE")
-                                    }
-                                    withStyle(SpanStyle(color = OneClickOrangeBright, fontWeight = FontWeight.ExtraBold)) {
-                                        append("CLICK")
-                                    }
-                                },
-                                fontSize = 14.sp,
-                                lineHeight = 16.sp,
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis
-                            )
-                            Text(
-                                text = "NOC COMMAND CENTER",
-                                fontSize = 8.sp,
-                                lineHeight = 10.sp,
-                                fontWeight = FontWeight.Bold,
-                                color = LoginCyan,
-                                letterSpacing = 0.5.sp,
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis
-                            )
-                        }
-                    }
-
-                    Row(
-                        horizontalArrangement = Arrangement.spacedBy(8.dp),
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        Surface(
-                            onClick = onDismiss,
-                            color = Color(0xFF111B30),
-                            border = BorderStroke(1.dp, LoginCardBorder),
-                            shape = RoundedCornerShape(10.dp),
-                            modifier = Modifier
-                                .minimumInteractiveComponentSize()
-                                .testTag("noc_top_back_home_btn")
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                            modifier = Modifier.weight(1f)
                         ) {
-                            Row(
-                                modifier = Modifier.padding(horizontal = 10.dp, vertical = 7.dp),
-                                verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.spacedBy(4.dp)
-                            ) {
-                                Icon(
-                                    imageVector = Icons.Outlined.Home,
-                                    contentDescription = "Back",
-                                    tint = LoginOrange,
-                                    modifier = Modifier.size(14.dp)
+                            OneClickBrandLogo(modifier = Modifier.size(32.dp))
+                            Column {
+                                Text(
+                                    text = buildAnnotatedString {
+                                        withStyle(SpanStyle(color = Color.White, fontWeight = FontWeight.ExtraBold)) {
+                                            append("ONE")
+                                        }
+                                        withStyle(SpanStyle(color = OneClickOrangeBright, fontWeight = FontWeight.ExtraBold)) {
+                                            append("CLICK")
+                                        }
+                                    },
+                                    fontSize = 14.sp,
+                                    lineHeight = 16.sp,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis
                                 )
                                 Text(
-                                    text = "Back",
-                                    color = Color.White,
-                                    fontSize = 11.5.sp,
-                                    fontWeight = FontWeight.SemiBold,
-                                    maxLines = 1
+                                    text = "NOC COMMAND CENTER",
+                                    fontSize = 8.sp,
+                                    lineHeight = 10.sp,
+                                    fontWeight = FontWeight.Bold,
+                                    color = LoginCyan,
+                                    letterSpacing = 0.5.sp,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis
                                 )
                             }
                         }
 
-                        Surface(
-                            onClick = onDismiss,
-                            color = Color(0xFF1E293B),
-                            border = BorderStroke(1.dp, LoginCardBorder),
-                            shape = RoundedCornerShape(10.dp),
-                            modifier = Modifier
-                                .minimumInteractiveComponentSize()
-                                .testTag("noc_top_close_x_btn")
+                        Row(
+                            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                            verticalAlignment = Alignment.CenterVertically
                         ) {
-                            Box(
-                                modifier = Modifier.padding(horizontal = 10.dp, vertical = 7.dp),
-                                contentAlignment = Alignment.Center
+                            Surface(
+                                onClick = onDismiss,
+                                color = Color(0xFF111B30),
+                                border = BorderStroke(1.dp, LoginCardBorder),
+                                shape = RoundedCornerShape(10.dp),
+                                modifier = Modifier
+                                    .minimumInteractiveComponentSize()
+                                    .testTag("noc_top_back_home_btn")
                             ) {
-                                Text(
-                                    text = "✕",
-                                    color = Color.White,
-                                    fontSize = 13.sp,
-                                    fontWeight = FontWeight.Bold
-                                )
+                                Row(
+                                    modifier = Modifier.padding(horizontal = 12.dp, vertical = 10.dp),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(4.dp)
+                                ) {
+                                    Icon(
+                                        imageVector = Icons.Outlined.Home,
+                                        contentDescription = "Back",
+                                        tint = LoginOrange,
+                                        modifier = Modifier.size(14.dp)
+                                    )
+                                    Text(
+                                        text = "Back",
+                                        color = Color.White,
+                                        fontSize = 12.sp,
+                                        fontWeight = FontWeight.SemiBold,
+                                        maxLines = 1
+                                    )
+                                }
+                            }
+
+                            Surface(
+                                onClick = onDismiss,
+                                color = Color(0xFF1E293B),
+                                border = BorderStroke(1.dp, LoginCardBorder),
+                                shape = RoundedCornerShape(10.dp),
+                                modifier = Modifier
+                                    .minimumInteractiveComponentSize()
+                                    .testTag("noc_top_close_x_btn")
+                            ) {
+                                Box(
+                                    modifier = Modifier.padding(horizontal = 13.dp, vertical = 10.dp),
+                                    contentAlignment = Alignment.Center
+                                ) {
+                                    Text(
+                                        text = "✕",
+                                        color = Color.White,
+                                        fontSize = 13.sp,
+                                        fontWeight = FontWeight.Bold
+                                    )
+                                }
                             }
                         }
                     }
                 }
 
-                HorizontalDivider(color = Color.White.copy(alpha = 0.06f))
+                HorizontalDivider(color = Color.White.copy(alpha = 0.08f))
 
-                // Centered Dark-Navy Operator Login Card with compact padding
-                Box(
+                // Scrollable Body below Sticky Header
+                Column(
                     modifier = Modifier
+                        .weight(1f)
                         .fillMaxWidth()
-                        .padding(horizontal = 16.dp, vertical = 16.dp),
-                    contentAlignment = Alignment.Center
+                        .verticalScroll(rememberScrollState()),
+                    horizontalAlignment = Alignment.CenterHorizontally
                 ) {
+                    // Centered Dark-Navy Operator Login Card with compact padding
+                    Box(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(horizontal = 16.dp, vertical = 16.dp),
+                        contentAlignment = Alignment.Center
+                    ) {
                     Surface(
                         color = LoginCardBg,
                         shape = RoundedCornerShape(24.dp),
@@ -406,6 +429,15 @@ fun NocOperatorLoginDialog(
                                     ),
                                     modifier = Modifier
                                         .fillMaxWidth()
+                                        .bringIntoViewRequester(usernameBringIntoView)
+                                        .onFocusChanged { focusState ->
+                                            if (focusState.isFocused) {
+                                                coroutineScope.launch {
+                                                    delay(180)
+                                                    usernameBringIntoView.bringIntoView()
+                                                }
+                                            }
+                                        }
                                         .testTag("noc_username_input")
                                 )
                             }
@@ -496,6 +528,16 @@ fun NocOperatorLoginDialog(
                                     ),
                                     modifier = Modifier
                                         .fillMaxWidth()
+                                        .bringIntoViewRequester(passwordBringIntoView)
+                                        .onFocusChanged { focusState ->
+                                            if (focusState.isFocused) {
+                                                coroutineScope.launch {
+                                                    delay(220)
+                                                    passwordBringIntoView.bringIntoView()
+                                                    submitBringIntoView.bringIntoView()
+                                                }
+                                            }
+                                        }
                                         .testTag("noc_password_input")
                                 )
                             }
@@ -533,6 +575,7 @@ fun NocOperatorLoginDialog(
                                 modifier = Modifier
                                     .fillMaxWidth()
                                     .height(48.dp)
+                                    .bringIntoViewRequester(submitBringIntoView)
                                     .testTag("noc_login_submit_btn")
                             ) {
                                 Box(
@@ -702,12 +745,25 @@ fun NocOperatorLoginDialog(
                                     )
                                 }
                             }
+                            Spacer(modifier = Modifier.height(6.dp))
+
+                            Text(
+                                text = "App Version: v${BuildConfig.VERSION_CODE}",
+                                color = LoginMutedText,
+                                fontSize = 10.5.sp,
+                                fontWeight = FontWeight.SemiBold,
+                                textAlign = TextAlign.Center,
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .testTag("noc_login_app_version_footer")
+                            )
                         }
                     }
                 }
 
-                // Generous bottom spacer to guarantee fields stay visible above keyboard
-                Spacer(modifier = Modifier.height(280.dp))
+                // Generous bottom spacer (pb-96 equivalent) so password & Sign In never hide behind keyboard
+                Spacer(modifier = Modifier.height(384.dp))
+                }
             }
         }
     }

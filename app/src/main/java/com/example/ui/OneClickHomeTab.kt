@@ -78,6 +78,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.example.BuildConfig
 import com.example.R
 import com.example.data.ConnectionStatus
 import com.example.data.FiberPlanPackage
@@ -783,6 +784,36 @@ fun HomeTab(
                                 Text("WhatsApp", fontWeight = FontWeight.Bold, color = Color.White)
                             }
                         }
+                    }
+                }
+
+                Surface(
+                    color = OneClickWhite,
+                    shape = RoundedCornerShape(14.dp),
+                    border = BorderStroke(1.dp, OneClickBorderLight),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .testTag("home_app_version_footer")
+                ) {
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(horizontal = 16.dp, vertical = 12.dp),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Text(
+                            text = "OneClick Internet Broadband",
+                            style = MaterialTheme.typography.labelMedium,
+                            color = OneClickTextMuted,
+                            fontWeight = FontWeight.SemiBold
+                        )
+                        Text(
+                            text = "App Version: v${BuildConfig.VERSION_CODE}",
+                            style = MaterialTheme.typography.labelMedium,
+                            color = OneClickDeepNavy,
+                            fontWeight = FontWeight.Bold
+                        )
                     }
                 }
 

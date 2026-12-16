@@ -388,52 +388,119 @@ fun AppUpdateAvailableDialog(
     onUpdateNow: () -> Unit,
     onDismiss: () -> Unit
 ) {
+    val latestTag = if (updateInfo.latestVersionNumber > 0) {
+        updateInfo.latestVersionNumber.toString()
+    } else {
+        updateInfo.latestVersion.removePrefix("v").removePrefix("V")
+    }
+    val currentTag = if (updateInfo.currentVersionNumber > 0) {
+        updateInfo.currentVersionNumber.toString()
+    } else {
+        updateInfo.currentVersion.removePrefix("v").removePrefix("V")
+    }
+
     AlertDialog(
         onDismissRequest = onDismiss,
-        containerColor = OneClickWhite,
+        properties = androidx.compose.ui.window.DialogProperties(
+            dismissOnBackPress = true,
+            dismissOnClickOutside = false
+        ),
+        containerColor = Color(0xFF0F1B33),
+        titleContentColor = Color.White,
+        textContentColor = Color(0xFFCBD5E1),
         icon = {
-            Icon(
-                imageVector = Icons.Filled.SystemUpdate,
-                contentDescription = "App Update Available",
-                tint = OneClickOrange,
-                modifier = Modifier.size(34.dp)
-            )
+            Box(
+                modifier = Modifier
+                    .size(52.dp)
+                    .clip(CircleShape)
+                    .background(OneClickOrange.copy(alpha = 0.16f))
+                    .border(1.5.dp, OneClickOrange.copy(alpha = 0.5f), CircleShape),
+                contentAlignment = Alignment.Center
+            ) {
+                Icon(
+                    imageVector = Icons.Filled.SystemUpdate,
+                    contentDescription = "New Update Available",
+                    tint = OneClickOrangeBright,
+                    modifier = Modifier.size(28.dp)
+                )
+            }
         },
         title = {
             Text(
-                text = "New Update Available",
-                color = OneClickDeepNavy,
-                fontWeight = FontWeight.ExtraBold
+                text = "🔔 New Update Available: v$latestTag",
+                color = Color.White,
+                fontSize = 18.5.sp,
+                fontWeight = FontWeight.ExtraBold,
+                modifier = Modifier.testTag("update_dialog_title")
             )
         },
         text = {
-            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 Text(
-                    text = "Version ${updateInfo.latestVersion} is ready (Installed: v${updateInfo.currentVersion}).",
-                    style = MaterialTheme.typography.titleSmall,
-                    color = OneClickOrange,
-                    fontWeight = FontWeight.Bold
+                    text = "A new version (v$latestTag) of OneClick Internet Broadband is available. Click below to download and update now.",
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = Color(0xFFE2E8F0),
+                    fontWeight = FontWeight.Medium
                 )
+                Surface(
+                    color = Color(0xFF091224),
+                    shape = RoundedCornerShape(10.dp),
+                    border = BorderStroke(1.dp, Color(0xFF233457)),
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(horizontal = 12.dp, vertical = 8.dp),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Text(
+                            text = "Installed: v$currentTag",
+                            fontSize = 12.sp,
+                            color = Color(0xFF94A3B8),
+                            fontWeight = FontWeight.SemiBold
+                        )
+                        Text(
+                            text = "Latest: v$latestTag",
+                            fontSize = 12.sp,
+                            color = OneClickOrangeBright,
+                            fontWeight = FontWeight.ExtraBold
+                        )
+                    }
+                }
                 Text(
-                    text = updateInfo.releaseNotes,
+                    text = "Note: If Android asks for package conflict on older builds, uninstall the old app once before installing v$latestTag.",
                     style = MaterialTheme.typography.bodySmall,
-                    color = OneClickTextMuted
+                    color = Color(0xFF94A3B8),
+                    lineHeight = 16.sp
                 )
             }
         },
         confirmButton = {
             Button(
                 onClick = onUpdateNow,
-                shape = RoundedCornerShape(10.dp),
+                shape = RoundedCornerShape(12.dp),
                 colors = ButtonDefaults.buttonColors(containerColor = OneClickOrange),
-                modifier = Modifier.testTag("update_now_btn")
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .heightIn(min = 48.dp)
+                    .testTag("update_now_btn")
             ) {
-                Text("Update Now", fontWeight = FontWeight.Bold, color = Color.White)
+                Text(
+                    text = "Update Now (v$latestTag)",
+                    fontWeight = FontWeight.ExtraBold,
+                    color = Color.White,
+                    fontSize = 14.sp
+                )
             }
         },
         dismissButton = {
-            TextButton(onClick = onDismiss) {
-                Text("Later")
+            TextButton(
+                onClick = onDismiss,
+                modifier = Modifier.heightIn(min = 48.dp)
+            ) {
+                Text("Later", color = Color(0xFF94A3B8), fontWeight = FontWeight.SemiBold)
             }
         }
     )
