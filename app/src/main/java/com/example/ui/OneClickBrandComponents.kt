@@ -29,6 +29,7 @@ import androidx.compose.foundation.basicMarquee
 import androidx.compose.foundation.clickable
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.OpenInNew
+import androidx.compose.material.icons.filled.AccountCircle
 import androidx.compose.material.icons.filled.AdminPanelSettings
 import androidx.compose.material.icons.filled.Campaign
 import androidx.compose.material.icons.filled.Chat
@@ -117,6 +118,8 @@ fun OneClickWebsiteTopBar(
     isAdminMode: Boolean,
     unreadAlertsCount: Int,
     onNotificationsClick: () -> Unit,
+    onCustomerLoginClick: () -> Unit,
+    onOperatorLoginClick: () -> Unit,
     onTrackAdminClick: () -> Unit
 ) {
     Surface(
@@ -128,13 +131,13 @@ fun OneClickWebsiteTopBar(
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(horizontal = 14.dp, vertical = 10.dp),
+                    .padding(horizontal = 12.dp, vertical = 10.dp),
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.SpaceBetween
             ) {
                 Row(
                     verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(10.dp),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
                     modifier = Modifier.weight(1f)
                 ) {
                     OneClickBrandLogo()
@@ -148,16 +151,16 @@ fun OneClickWebsiteTopBar(
                                     append("CLICK")
                                 }
                             },
-                            fontSize = 18.sp,
-                            lineHeight = 20.sp,
+                            fontSize = 17.sp,
+                            lineHeight = 19.sp,
                             letterSpacing = 0.5.sp,
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis
                         )
                         Text(
                             text = if (isAdminMode) "OPERATOR ADMIN PORTAL" else "INTERNET BROADBAND",
-                            fontSize = 10.sp,
-                            lineHeight = 12.sp,
+                            fontSize = 9.sp,
+                            lineHeight = 11.sp,
                             fontWeight = FontWeight.Bold,
                             color = Color(0xFF38BDF8),
                             letterSpacing = 0.8.sp,
@@ -169,12 +172,12 @@ fun OneClickWebsiteTopBar(
 
                 Row(
                     verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(6.dp)
+                    horizontalArrangement = Arrangement.spacedBy(4.dp)
                 ) {
                     IconButton(
                         onClick = onNotificationsClick,
                         modifier = Modifier
-                            .size(48.dp)
+                            .size(40.dp)
                             .testTag("top_notifications_btn")
                     ) {
                         BadgedBox(
@@ -184,7 +187,7 @@ fun OneClickWebsiteTopBar(
                                         Text(
                                             text = unreadAlertsCount.toString(),
                                             color = Color.White,
-                                            fontSize = 10.sp
+                                            fontSize = 9.sp
                                         )
                                     }
                                 }
@@ -194,39 +197,60 @@ fun OneClickWebsiteTopBar(
                                 imageVector = Icons.Filled.Notifications,
                                 contentDescription = "Notifications & Alerts",
                                 tint = Color.White,
-                                modifier = Modifier.size(22.dp)
+                                modifier = Modifier.size(20.dp)
                             )
                         }
                     }
 
-                    Surface(
-                        onClick = onTrackAdminClick,
-                        color = if (isAdminMode) OneClickOrange else Color(0xFF16254D),
-                        border = BorderStroke(
-                            1.dp,
-                            if (isAdminMode) OneClickOrange else Color(0xFF38BDF8).copy(alpha = 0.45f)
-                        ),
-                        shape = RoundedCornerShape(50),
-                        modifier = Modifier.testTag("top_track_admin_btn")
-                    ) {
-                        Row(
-                            modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp),
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(5.dp)
+                    if (isAdminMode) {
+                        Surface(
+                            onClick = onTrackAdminClick,
+                            color = OneClickOrange,
+                            shape = RoundedCornerShape(50),
+                            modifier = Modifier.testTag("top_exit_admin_btn")
                         ) {
-                            Icon(
-                                imageVector = if (isAdminMode) Icons.Filled.AdminPanelSettings else Icons.Filled.Search,
-                                contentDescription = if (isAdminMode) "Exit Admin" else "Track or Admin",
-                                tint = Color.White,
-                                modifier = Modifier.size(15.dp)
-                            )
-                            Text(
-                                text = if (isAdminMode) "Admin" else "Track / Admin",
-                                style = MaterialTheme.typography.labelSmall,
-                                color = Color.White,
-                                fontWeight = FontWeight.Bold,
-                                maxLines = 1
-                            )
+                            Row(
+                                modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(4.dp)
+                            ) {
+                                Icon(Icons.Filled.AdminPanelSettings, contentDescription = null, tint = Color.White, modifier = Modifier.size(14.dp))
+                                Text("Exit Admin", style = MaterialTheme.typography.labelSmall, color = Color.White, fontWeight = FontWeight.Bold)
+                            }
+                        }
+                    } else {
+                        Surface(
+                            onClick = onCustomerLoginClick,
+                            color = Color(0xFF16254D),
+                            border = BorderStroke(1.dp, Color(0xFF38BDF8).copy(alpha = 0.4f)),
+                            shape = RoundedCornerShape(50),
+                            modifier = Modifier.testTag("top_customer_login_btn")
+                        ) {
+                            Row(
+                                modifier = Modifier.padding(horizontal = 8.dp, vertical = 5.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(3.dp)
+                            ) {
+                                Icon(Icons.Filled.AccountCircle, contentDescription = null, tint = Color.White, modifier = Modifier.size(13.dp))
+                                Text("Customer", style = MaterialTheme.typography.labelSmall, color = Color.White, fontWeight = FontWeight.Bold, fontSize = 11.sp)
+                            }
+                        }
+
+                        Surface(
+                            onClick = onOperatorLoginClick,
+                            color = Color(0xFF1E293B),
+                            border = BorderStroke(1.dp, OneClickOrange.copy(alpha = 0.5f)),
+                            shape = RoundedCornerShape(50),
+                            modifier = Modifier.testTag("top_operator_login_btn")
+                        ) {
+                            Row(
+                                modifier = Modifier.padding(horizontal = 8.dp, vertical = 5.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(3.dp)
+                            ) {
+                                Icon(Icons.Filled.AdminPanelSettings, contentDescription = null, tint = OneClickOrangeBright, modifier = Modifier.size(13.dp))
+                                Text("Admin/NOC", style = MaterialTheme.typography.labelSmall, color = Color.White, fontWeight = FontWeight.Bold, fontSize = 11.sp)
+                            }
                         }
                     }
                 }

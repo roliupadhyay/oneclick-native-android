@@ -254,6 +254,7 @@ private fun OneClickMainHost(viewModel: OneClickViewModel) {
     val customerPortalState by viewModel.customerPortalState.collectAsStateWithLifecycle()
     val pinCheckCode by viewModel.pinCheckCode.collectAsStateWithLifecycle()
     val pendingBookingId by viewModel.lastBookingIdPendingPayment.collectAsStateWithLifecycle()
+    val pendingTrackingId by viewModel.pendingBookingTrackingId.collectAsStateWithLifecycle()
     val checkoutRequest by viewModel.checkoutRequest.collectAsStateWithLifecycle()
     val availableUpdate by viewModel.availableUpdate.collectAsStateWithLifecycle()
     val snackbarMessage by viewModel.snackbarMessage.collectAsStateWithLifecycle()
@@ -318,6 +319,8 @@ private fun OneClickMainHost(viewModel: OneClickViewModel) {
                             isAdminMode = portalState.isAdminMode,
                             unreadAlertsCount = alerts.size,
                             onNotificationsClick = { showNotifications = true },
+                            onCustomerLoginClick = { viewModel.setActiveTab(4) },
+                            onOperatorLoginClick = { showOperatorLogin = true },
                             onTrackAdminClick = {
                                 if (portalState.isAdminMode) {
                                     viewModel.toggleAdminMode()
@@ -416,6 +419,7 @@ private fun OneClickMainHost(viewModel: OneClickViewModel) {
                                 onNavigateToPlans = { filter -> viewModel.setActiveTab(1, filter) },
                                 onNavigateToTrack = { viewModel.setActiveTab(4) },
                                 onOpenSpeedTest = { showSpeedTest = true },
+                                onOpenOperatorLogin = { showOperatorLogin = true },
                                 onShowMessage = { msg -> viewModel.showMessage(msg) }
                             )
                             1 -> PlansTab(
@@ -430,6 +434,7 @@ private fun OneClickMainHost(viewModel: OneClickViewModel) {
                                 defaultPin = pinCheckCode,
                                 preselectedPlan = portalState.preselectedBookingPlan,
                                 pendingBookingId = pendingBookingId,
+                                pendingTrackingId = pendingTrackingId,
                                 fiberPackages = fiberPackages,
                                 siteSettings = siteSettings,
                                 onCreateBookingStep1 = { name, mob, email, addr, pin, plan, gpsLoc, mapsUrl, lat, lng, kycDocs ->

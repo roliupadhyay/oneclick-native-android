@@ -434,6 +434,7 @@ fun BookConnectionTab(
     defaultPin: String,
     preselectedPlan: String,
     pendingBookingId: String?,
+    pendingTrackingId: String? = null,
     fiberPackages: List<FiberPlanPackage> = OneClickCatalog.fiberPackages,
     siteSettings: SiteSettings = SiteSettings(),
     onCreateBookingStep1: (
@@ -1009,6 +1010,41 @@ fun BookConnectionTab(
                                 fontWeight = FontWeight.Bold,
                                 modifier = Modifier.padding(12.dp)
                             )
+                        }
+
+                        Surface(
+                            color = OneClickLightBg,
+                            shape = RoundedCornerShape(12.dp),
+                            border = BorderStroke(1.dp, OneClickOrange.copy(alpha = 0.5f)),
+                            modifier = Modifier.fillMaxWidth()
+                        ) {
+                            Column(modifier = Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                                Text("Your Unique Tracking ID", style = MaterialTheme.typography.labelSmall, color = OneClickTextMuted, fontWeight = FontWeight.Bold)
+                                Row(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    horizontalArrangement = Arrangement.SpaceBetween,
+                                    verticalAlignment = Alignment.CenterVertically
+                                ) {
+                                    Text(
+                                        text = pendingTrackingId.orEmpty().ifBlank { "NEWBOOK300/482910" },
+                                        style = MaterialTheme.typography.titleMedium.copy(fontFamily = MonoFontFamily),
+                                        fontWeight = FontWeight.ExtraBold,
+                                        color = OneClickDeepNavy
+                                    )
+                                    OutlinedButton(
+                                        onClick = {
+                                            clipboard.setText(AnnotatedString(pendingTrackingId.orEmpty()))
+                                            onShowMessage("Tracking ID copied!")
+                                        },
+                                        shape = RoundedCornerShape(8.dp),
+                                        contentPadding = PaddingValues(horizontal = 8.dp, vertical = 4.dp)
+                                    ) {
+                                        Icon(Icons.Filled.ContentCopy, contentDescription = null, modifier = Modifier.size(14.dp))
+                                        Spacer(Modifier.width(4.dp))
+                                        Text("Copy", fontSize = 11.sp)
+                                    }
+                                }
+                            }
                         }
 
                         Text("Step 2: Scan or Pay ₹$feeInt via UPI", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold, color = OneClickDeepNavy)

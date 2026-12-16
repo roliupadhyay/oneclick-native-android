@@ -86,6 +86,9 @@ class OneClickViewModel(
     private val _lastBookingIdPendingPayment = MutableStateFlow<String?>(null)
     val lastBookingIdPendingPayment: StateFlow<String?> = _lastBookingIdPendingPayment.asStateFlow()
 
+    private val _pendingBookingTrackingId = MutableStateFlow<String?>(null)
+    val pendingBookingTrackingId: StateFlow<String?> = _pendingBookingTrackingId.asStateFlow()
+
     private val _selectedLanguage = MutableStateFlow(AlertLanguage.EN)
     val selectedLanguage: StateFlow<AlertLanguage> = _selectedLanguage.asStateFlow()
 
@@ -299,8 +302,9 @@ class OneClickViewModel(
             status = "Pending"
         )
         _lastBookingIdPendingPayment.value = created.id
+        _pendingBookingTrackingId.value = created.trackingId
         val kycNote = if (kycDocs.hasAny) " (${kycDocs.uploadedCount} KYC docs attached)" else ""
-        _snackbarMessage.value = "Booking saved$kycNote! Pay ₹${currentSettings.bookingFee.toInt()} via UPI (${currentSettings.upiId}) & submit UTR."
+        _snackbarMessage.value = "Booking saved (Tracking ID: ${created.trackingId})! Pay ₹${currentSettings.bookingFee.toInt()} via UPI & submit UTR."
 
         viewModelScope.launch {
             firestoreBackend.saveBooking(created)
@@ -311,6 +315,7 @@ class OneClickViewModel(
     fun submitBookingUtr(requestId: String, utrNumber: String) {
         localStore.attachBookingUtr(requestId, utrNumber)
         _lastBookingIdPendingPayment.value = null
+        _pendingBookingTrackingId.value = null
         _snackbarMessage.value = "Booking UTR submitted & synced live to Firestore!"
 
         viewModelScope.launch {
@@ -320,6 +325,7 @@ class OneClickViewModel(
 
     fun resetBookingStep() {
         _lastBookingIdPendingPayment.value = null
+        _pendingBookingTrackingId.value = null
     }
 
     fun submitUtrPayment(
@@ -341,8 +347,10 @@ class OneClickViewModel(
             utrNumber = utrNumber
         )
 
+        val renewTrId = "RENEW/${(100000..999999).random()}"
         val renewBooking = NewConnectionRequest(
             id = "renew_${payment.id}",
+            trackingId = renewTrId,
             fullName = customerName.ifBlank { "Customer ($mobileNumber)" },
             mobileNumber = mobileNumber.trim(),
             email = email.trim(),
@@ -361,7 +369,7 @@ class OneClickViewModel(
         viewModelScope.launch {
             firestoreBackend.saveBooking(renewBooking)
         }
-        _snackbarMessage.value = "Renewal UTR synced to Firestore! Verifying within 5–10 mins."
+        _snackbarMessage.value = "Renewal synced (Tracking ID: $renewTrId)! Verifying within 5–10 mins."
     }
 
     fun submitSupportTicket(

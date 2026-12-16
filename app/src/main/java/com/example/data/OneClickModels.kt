@@ -122,6 +122,7 @@ data class KycDocuments(
 @IgnoreExtraProperties
 data class NewConnectionRequest(
     @DocumentId val id: String = "",
+    val trackingId: String = "",
     val fullName: String = "",
     val mobileNumber: String = "",
     val email: String = "",

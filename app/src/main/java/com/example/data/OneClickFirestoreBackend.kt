@@ -254,8 +254,10 @@ class OneClickFirestoreBackend(context: Context) {
             val cleanMobile = request.mobileNumber.filter(Char::isDigit).takeLast(10)
             val isRenewal = request.bookingType.contains("Renew", ignoreCase = true)
             val normalizedType = if (isRenewal) "Renew Plan" else "New Connection"
+            val trId = request.trackingId.ifBlank { if (isRenewal) "RENEW/${(100000..999999).random()}" else "NEWBOOK300/${(100000..999999).random()}" }
             val payload = hashMapOf<String, Any>(
                 "id" to docRef.id,
+                "trackingId" to trId,
                 "customerName" to request.fullName,
                 "fullName" to request.fullName,
                 "name" to request.fullName,
@@ -863,8 +865,10 @@ class OneClickFirestoreBackend(context: Context) {
                 lightBill = (rawKyc?.get("lightBill") as? String).orEmpty(),
                 voterId = (rawKyc?.get("voterId") as? String).orEmpty()
             )
+            val trId = doc.getString("trackingId") ?: doc.getString("tracking_id") ?: "NEWBOOK300/${(100000..999999).random()}"
             NewConnectionRequest(
                 id = doc.id,
+                trackingId = trId,
                 fullName = fullName,
                 mobileNumber = mobile,
                 email = doc.getString("email").orEmpty(),

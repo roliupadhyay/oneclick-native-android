@@ -38,8 +38,11 @@ class OneClickLocalStore(context: Context) {
         longitude: Double? = null,
         kycDocs: KycDocuments = KycDocuments()
     ): NewConnectionRequest {
+        val isRenewal = selectedPlanName.contains("Renew", ignoreCase = true)
+        val trId = if (isRenewal) "RENEW/${(100000..999999).random()}" else "NEWBOOK300/${(100000..999999).random()}"
         val req = NewConnectionRequest(
             id = "req_${UUID.randomUUID().toString().take(8)}",
+            trackingId = trId,
             fullName = fullName.trim(),
             mobileNumber = mobileNumber.trim(),
             email = email.trim(),
