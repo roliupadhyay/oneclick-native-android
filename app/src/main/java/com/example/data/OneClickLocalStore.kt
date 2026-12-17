@@ -452,4 +452,28 @@ class OneClickLocalStore(context: Context) {
             prefs.edit().putString("noc_admin_password", clean).apply()
         }
     }
+
+    fun saveCustomerSession(customerIdOrMobile: String) {
+        prefs.edit().putString("oneclick_customer_session", customerIdOrMobile.trim()).apply()
+    }
+
+    fun getCustomerSession(): String? {
+        return prefs.getString("oneclick_customer_session", null)?.takeIf { it.isNotBlank() }
+    }
+
+    fun clearCustomerSession() {
+        prefs.edit().remove("oneclick_customer_session").apply()
+    }
+
+    fun saveOperatorSession(username: String) {
+        prefs.edit().putString("oneclick_operator_session", username.trim()).apply()
+    }
+
+    fun getOperatorSession(): String? {
+        return prefs.getString("oneclick_operator_session", null)?.takeIf { it.isNotBlank() }
+    }
+
+    fun clearOperatorSession() {
+        prefs.edit().remove("oneclick_operator_session").apply()
+    }
 }

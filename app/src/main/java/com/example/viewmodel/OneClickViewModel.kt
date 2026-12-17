@@ -197,6 +197,21 @@ class OneClickViewModel(
     init {
         refreshCustomersSnapshotSilently()
         observeRealtimeAppUpdate()
+
+        val savedOperator = localStore.getOperatorSession()
+        if (!savedOperator.isNullOrBlank()) {
+            _portalState.value = _portalState.value.copy(hasAdminAccess = true, isAdminMode = true)
+        }
+
+        val savedCustomer = localStore.getCustomerSession()
+        if (!savedCustomer.isNullOrBlank()) {
+            viewModelScope.launch {
+                val found = firestoreBackend.findCustomerByIdOrMobile(savedCustomer).getOrNull()
+                if (found != null) {
+                    unlockCustomerPortal(found, "Session restored for ${found.fullName}")
+                }
+            }
+        }
     }
 
     private fun observeRealtimeAppUpdate() {
@@ -462,6 +477,7 @@ class OneClickViewModel(
     }
 
     fun logoutOperatorAdmin() {
+        localStore.clearOperatorSession()
         _portalState.value = _portalState.value.copy(
             hasAdminAccess = false,
             isAdminMode = false,
@@ -489,6 +505,7 @@ class OneClickViewModel(
         return if (isMasterMatch || matchedSubOperator != null) {
             refreshCustomersSnapshotSilently()
             _portalState.value = _portalState.value.copy(hasAdminAccess = true, isAdminMode = true)
+            localStore.saveOperatorSession(cleanUser)
             val welcomeRole = matchedSubOperator?.let { "${it.fullName} (${it.role})" } ?: "OneClick NOC Command Center"
             _snackbarMessage.value = "Welcome to $welcomeRole!"
             true
@@ -1553,6 +1570,7 @@ class OneClickViewModel(
             authenticatedCustomer = account,
             infoMessage = infoMsg
         )
+        localStore.saveCustomerSession(account.id.ifBlank { account.mobileNumber })
         startLiveCustomerSync(account)
         _snackbarMessage.value = "Customer Portal unlocked for ${account.fullName}"
     }
@@ -1638,6 +1656,7 @@ class OneClickViewModel(
     }
 
     fun logoutCustomerPortal() {
+        localStore.clearCustomerSession()
         liveCustomerJob?.cancel()
         _customerPortalState.value = CustomerPortalUiState(step = CustomerPortalStep.LOOKUP)
         _snackbarMessage.value = "Logged out of Customer Portal"
