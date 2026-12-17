@@ -11,6 +11,7 @@ import android.content.pm.PackageManager
 import android.graphics.BitmapFactory
 import android.media.AudioAttributes
 import android.media.RingtoneManager
+import android.net.Uri
 import android.os.Build
 import android.util.Log
 import androidx.core.app.NotificationCompat
@@ -173,6 +174,67 @@ class OneClickFirebaseMessagingService : FirebaseMessagingService() {
             } catch (_: Exception) {
                 "1.0.0"
             }
+        }
+
+        fun showLockScreenUpdateNotification(
+            context: Context,
+            latestVersion: Int,
+            downloadUrl: String
+        ) {
+            if (latestVersion <= 0) return
+            ensureHighImportanceChannel(context)
+
+            val prefs = context.getSharedPreferences("oneclick_update_notif", Context.MODE_PRIVATE)
+            val lastNotified = prefs.getInt("last_notified_version", 0)
+            if (lastNotified >= latestVersion) return
+
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+                val granted = ContextCompat.checkSelfPermission(
+                    context,
+                    Manifest.permission.POST_NOTIFICATIONS
+                ) == PackageManager.PERMISSION_GRANTED
+                if (!granted) return
+            }
+
+            val resolvedUrl = downloadUrl.takeIf {
+                it.startsWith("http://", ignoreCase = true) ||
+                    it.startsWith("https://", ignoreCase = true)
+            } ?: OneClickCatalog.WEBSITE_BASE_URL
+
+            val browserIntent = Intent(Intent.ACTION_VIEW, Uri.parse(resolvedUrl)).apply {
+                flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP
+            }
+            val pendingIntent = PendingIntent.getActivity(
+                context,
+                9900 + latestVersion,
+                browserIntent,
+                PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
+            )
+
+            val largeIcon = BitmapFactory.decodeResource(context.resources, R.drawable.oneclick_logo)
+            val soundUri = RingtoneManager.getDefaultUri(RingtoneManager.TYPE_NOTIFICATION)
+            val title = "🚀 OneClick Internet Update v$latestVersion"
+            val body = "New version v$latestVersion is available! Tap here to download and update now."
+
+            val notification = NotificationCompat.Builder(context, CHANNEL_ID)
+                .setSmallIcon(R.drawable.ic_stat_oneclick)
+                .setLargeIcon(largeIcon)
+                .setColor(ContextCompat.getColor(context, R.color.oneclick_orange))
+                .setContentTitle(title)
+                .setContentText(body)
+                .setStyle(NotificationCompat.BigTextStyle().bigText(body))
+                .setPriority(NotificationCompat.PRIORITY_MAX)
+                .setVisibility(NotificationCompat.VISIBILITY_PUBLIC)
+                .setCategory(NotificationCompat.CATEGORY_MESSAGE)
+                .setSound(soundUri)
+                .setVibrate(VIBRATION_PATTERN)
+                .setDefaults(NotificationCompat.DEFAULT_ALL)
+                .setAutoCancel(true)
+                .setContentIntent(pendingIntent)
+                .build()
+
+            NotificationManagerCompat.from(context).notify(99999, notification)
+            prefs.edit().putInt("last_notified_version", latestVersion).apply()
         }
     }
 }

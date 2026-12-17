@@ -101,6 +101,7 @@ import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.dp
@@ -410,111 +411,146 @@ fun AppUpdateAvailableDialog(
         updateInfo.currentVersion.removePrefix("v").removePrefix("V")
     }
 
-    AlertDialog(
-        onDismissRequest = onDismiss,
-        properties = androidx.compose.ui.window.DialogProperties(
-            dismissOnBackPress = true,
+    Dialog(
+        onDismissRequest = {},
+        properties = DialogProperties(
+            usePlatformDefaultWidth = false,
+            decorFitsSystemWindows = false,
+            dismissOnBackPress = false,
             dismissOnClickOutside = false
-        ),
-        containerColor = Color(0xFF0F1B33),
-        titleContentColor = Color.White,
-        textContentColor = Color(0xFFCBD5E1),
-        icon = {
-            Box(
+        )
+    ) {
+        Box(
+            modifier = Modifier
+                .fillMaxSize()
+                .background(Color(0xF5060B19))
+                .statusBarsPadding()
+                .navigationBarsPadding()
+                .padding(20.dp),
+            contentAlignment = Alignment.Center
+        ) {
+            Surface(
+                color = Color(0xFF0F1B33),
+                shape = RoundedCornerShape(22.dp),
+                border = BorderStroke(1.5.dp, OneClickOrange.copy(alpha = 0.65f)),
                 modifier = Modifier
-                    .size(52.dp)
-                    .clip(CircleShape)
-                    .background(OneClickOrange.copy(alpha = 0.16f))
-                    .border(1.5.dp, OneClickOrange.copy(alpha = 0.5f), CircleShape),
-                contentAlignment = Alignment.Center
+                    .fillMaxWidth()
+                    .widthIn(max = 460.dp)
+                    .testTag("mandatory_update_modal")
             ) {
-                Icon(
-                    imageVector = Icons.Filled.SystemUpdate,
-                    contentDescription = "New Update Available",
-                    tint = OneClickOrangeBright,
-                    modifier = Modifier.size(28.dp)
-                )
-            }
-        },
-        title = {
-            Text(
-                text = "🚀 New Update Available: v$latestTag",
-                color = Color.White,
-                fontSize = 18.5.sp,
-                fontWeight = FontWeight.ExtraBold,
-                modifier = Modifier.testTag("update_dialog_title")
-            )
-        },
-        text = {
-            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                Text(
-                    text = "Installed: v$currentTag → New Version: v$latestTag. Please update now.",
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = Color(0xFFE2E8F0),
-                    fontWeight = FontWeight.SemiBold
-                )
-                Surface(
-                    color = Color(0xFF091224),
-                    shape = RoundedCornerShape(10.dp),
-                    border = BorderStroke(1.dp, Color(0xFF233457)),
-                    modifier = Modifier.fillMaxWidth()
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .verticalScroll(rememberScrollState())
+                        .padding(22.dp),
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                    verticalArrangement = Arrangement.spacedBy(14.dp)
                 ) {
-                    Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(horizontal = 12.dp, vertical = 8.dp),
-                        horizontalArrangement = Arrangement.SpaceBetween,
-                        verticalAlignment = Alignment.CenterVertically
+                    Surface(
+                        color = OneClickOrange.copy(alpha = 0.18f),
+                        shape = RoundedCornerShape(50),
+                        border = BorderStroke(1.dp, OneClickOrangeBright)
                     ) {
                         Text(
-                            text = "Installed: v$currentTag",
-                            fontSize = 12.sp,
-                            color = Color(0xFF94A3B8),
-                            fontWeight = FontWeight.SemiBold
-                        )
-                        Text(
-                            text = "Latest: v$latestTag",
-                            fontSize = 12.sp,
+                            text = "🚀 MANDATORY APP UPDATE",
                             color = OneClickOrangeBright,
-                            fontWeight = FontWeight.ExtraBold
+                            fontSize = 11.sp,
+                            fontWeight = FontWeight.ExtraBold,
+                            letterSpacing = 0.9.sp,
+                            modifier = Modifier.padding(horizontal = 14.dp, vertical = 6.dp)
+                        )
+                    }
+
+                    Box(
+                        modifier = Modifier
+                            .size(64.dp)
+                            .clip(CircleShape)
+                            .background(OneClickOrange.copy(alpha = 0.16f))
+                            .border(1.5.dp, OneClickOrangeBright, CircleShape),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Icon(
+                            imageVector = Icons.Filled.SystemUpdate,
+                            contentDescription = "Mandatory App Update",
+                            tint = OneClickOrangeBright,
+                            modifier = Modifier.size(32.dp)
+                        )
+                    }
+
+                    Text(
+                        text = "New Update Available: v$latestTag",
+                        color = Color.White,
+                        fontSize = 21.sp,
+                        fontWeight = FontWeight.ExtraBold,
+                        textAlign = TextAlign.Center,
+                        modifier = Modifier.testTag("update_dialog_title")
+                    )
+
+                    Text(
+                        text = "Your current version (v$currentTag) is outdated. Version v$latestTag is now live with new features and fixes. Please update now to continue.",
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = Color(0xFFE2E8F0),
+                        textAlign = TextAlign.Center,
+                        lineHeight = 21.sp
+                    )
+
+                    Surface(
+                        color = Color(0xFF091224),
+                        shape = RoundedCornerShape(12.dp),
+                        border = BorderStroke(1.dp, Color(0xFF233457)),
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(horizontal = 14.dp, vertical = 10.dp),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Text(
+                                text = "Installed: v$currentTag",
+                                fontSize = 12.5.sp,
+                                color = Color(0xFF94A3B8),
+                                fontWeight = FontWeight.SemiBold
+                            )
+                            Text(
+                                text = "New Live: v$latestTag",
+                                fontSize = 12.5.sp,
+                                color = OneClickOrangeBright,
+                                fontWeight = FontWeight.ExtraBold
+                            )
+                        }
+                    }
+
+                    Text(
+                        text = "Note: If Android asks for package conflict on older builds, uninstall the old app once before installing OneClickInternet-v$latestTag.apk.",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = Color(0xFF94A3B8),
+                        textAlign = TextAlign.Center,
+                        lineHeight = 16.sp
+                    )
+
+                    Button(
+                        onClick = onUpdateNow,
+                        shape = RoundedCornerShape(14.dp),
+                        colors = ButtonDefaults.buttonColors(containerColor = OneClickOrange),
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .heightIn(min = 52.dp)
+                            .testTag("update_now_btn")
+                    ) {
+                        Text(
+                            text = "Download & Update Now (OneClickInternet-v$latestTag.apk)",
+                            fontWeight = FontWeight.ExtraBold,
+                            color = Color.White,
+                            fontSize = 13.5.sp,
+                            textAlign = TextAlign.Center
                         )
                     }
                 }
-                Text(
-                    text = "Note: If Android asks for package conflict on older builds, uninstall the old app once before installing v$latestTag.",
-                    style = MaterialTheme.typography.bodySmall,
-                    color = Color(0xFF94A3B8),
-                    lineHeight = 16.sp
-                )
-            }
-        },
-        confirmButton = {
-            Button(
-                onClick = onUpdateNow,
-                shape = RoundedCornerShape(12.dp),
-                colors = ButtonDefaults.buttonColors(containerColor = OneClickOrange),
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .heightIn(min = 48.dp)
-                    .testTag("update_now_btn")
-            ) {
-                Text(
-                    text = "Update Now (OneClickInternet-v$latestTag.apk)",
-                    fontWeight = FontWeight.ExtraBold,
-                    color = Color.White,
-                    fontSize = 13.5.sp
-                )
-            }
-        },
-        dismissButton = {
-            TextButton(
-                onClick = onDismiss,
-                modifier = Modifier.heightIn(min = 48.dp)
-            ) {
-                Text("Later", color = Color(0xFF94A3B8), fontWeight = FontWeight.SemiBold)
             }
         }
-    )
+    }
 }
 
 @Composable

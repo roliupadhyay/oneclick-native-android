@@ -66,6 +66,7 @@ import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -88,7 +89,10 @@ import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.core.content.ContextCompat
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.ViewModelProvider.AndroidViewModelFactory.Companion.APPLICATION_KEY
+import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.lifecycle.viewmodel.initializer
@@ -297,6 +301,28 @@ private fun OneClickMainHost(viewModel: OneClickViewModel) {
         snackbarMessage?.let { msg ->
             snackbarHostState.showSnackbar(msg)
             viewModel.clearSnackbar()
+        }
+    }
+
+    val lifecycleOwner = LocalLifecycleOwner.current
+    DisposableEffect(lifecycleOwner) {
+        val observer = LifecycleEventObserver { _, event ->
+            if (event == Lifecycle.Event.ON_RESUME) {
+                viewModel.checkUpdateOnOpenOrResume()
+            }
+        }
+        lifecycleOwner.lifecycle.addObserver(observer)
+        onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
+    }
+
+    LaunchedEffect(availableUpdate?.latestVersionNumber) {
+        val update = availableUpdate ?: return@LaunchedEffect
+        if (update.latestVersionNumber > BuildConfig.INSTALLED_APP_VERSION) {
+            OneClickFirebaseMessagingService.showLockScreenUpdateNotification(
+                context = context,
+                latestVersion = update.latestVersionNumber,
+                downloadUrl = update.downloadUrl
+            )
         }
     }
 
@@ -777,12 +803,11 @@ private fun OneClickMainHost(viewModel: OneClickViewModel) {
             onUpdateNow = {
                 val targetUrl = update.downloadUrl.takeIf { it.isNotBlank() }
                     ?: OneClickCatalog.WEBSITE_BASE_URL
-                viewModel.dismissUpdateDialog()
                 launchExternalUrl(context, targetUrl) { msg ->
                     viewModel.showMessage(msg)
                 }
             },
-            onDismiss = { viewModel.dismissUpdateDialog() }
+            onDismiss = {}
         )
     }
 

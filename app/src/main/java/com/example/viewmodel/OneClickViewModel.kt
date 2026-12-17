@@ -206,18 +206,16 @@ class OneClickViewModel(
                 _androidUpdateStatus.value = config
                 if (config.latestVersion > installedVersion) {
                     hasRealtimeUpdateActive = true
-                    if (dismissedUpdateVersion != config.latestVersion) {
-                        _availableUpdate.value = AppUpdateInfo(
-                            latestVersion = config.latestVersion.toString(),
-                            currentVersion = installedVersion.toString(),
-                            releaseNotes = config.releaseNotes.ifBlank {
-                                "Installed: v$installedVersion → New Version: v${config.latestVersion}. Please update now."
-                            },
-                            downloadUrl = config.apkUrl.ifBlank { OneClickCatalog.WEBSITE_BASE_URL },
-                            latestVersionNumber = config.latestVersion,
-                            currentVersionNumber = installedVersion
-                        )
-                    }
+                    _availableUpdate.value = AppUpdateInfo(
+                        latestVersion = config.latestVersion.toString(),
+                        currentVersion = installedVersion.toString(),
+                        releaseNotes = config.releaseNotes.ifBlank {
+                            "Your current version (v$installedVersion) is outdated. Version v${config.latestVersion} is now live with new features and fixes. Please update now to continue."
+                        },
+                        downloadUrl = config.apkUrl.ifBlank { OneClickCatalog.WEBSITE_BASE_URL },
+                        latestVersionNumber = config.latestVersion,
+                        currentVersionNumber = installedVersion
+                    )
                 } else if (hasRealtimeUpdateActive) {
                     hasRealtimeUpdateActive = false
                     _availableUpdate.value = null
@@ -1643,6 +1641,28 @@ class OneClickViewModel(
         _snackbarMessage.value = "Logged out of Customer Portal"
     }
 
+    fun checkUpdateOnOpenOrResume() {
+        val installedVersion = BuildConfig.INSTALLED_APP_VERSION
+        viewModelScope.launch {
+            val latestConfig = firestoreBackend.fetchAndroidUpdateConfigNow()
+            _androidUpdateStatus.value = latestConfig
+            if (latestConfig.latestVersion > installedVersion) {
+                hasRealtimeUpdateActive = true
+                dismissedUpdateVersion = null
+                _availableUpdate.value = AppUpdateInfo(
+                    latestVersion = latestConfig.latestVersion.toString(),
+                    currentVersion = installedVersion.toString(),
+                    releaseNotes = latestConfig.releaseNotes.ifBlank {
+                        "Your current version (v$installedVersion) is outdated. Version v${latestConfig.latestVersion} is now live with new features and fixes. Please update now to continue."
+                    },
+                    downloadUrl = latestConfig.apkUrl.ifBlank { OneClickCatalog.WEBSITE_BASE_URL },
+                    latestVersionNumber = latestConfig.latestVersion,
+                    currentVersionNumber = installedVersion
+                )
+            }
+        }
+    }
+
     fun checkUpdateNow() {
         val installedVersion = BuildConfig.INSTALLED_APP_VERSION
         viewModelScope.launch {
@@ -1659,7 +1679,7 @@ class OneClickViewModel(
                         latestVersion = latestConfig.latestVersion.toString(),
                         currentVersion = installedVersion.toString(),
                         releaseNotes = latestConfig.releaseNotes.ifBlank {
-                            "Installed: v$installedVersion → New Version: v${latestConfig.latestVersion}. Please update now."
+                            "Your current version (v$installedVersion) is outdated. Version v${latestConfig.latestVersion} is now live with new features and fixes. Please update now to continue."
                         },
                         downloadUrl = latestConfig.apkUrl.ifBlank { OneClickCatalog.WEBSITE_BASE_URL },
                         latestVersionNumber = latestConfig.latestVersion,
