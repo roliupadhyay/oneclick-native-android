@@ -656,7 +656,7 @@ fun TrackAndAdminTab(
 
         item {
             Text(
-                text = "App Version: v${BuildConfig.VERSION_CODE}",
+                text = "App Version: ${BuildConfig.INSTALLED_VERSION_LABEL}",
                 style = MaterialTheme.typography.labelMedium,
                 color = OneClickTextMuted,
                 fontWeight = FontWeight.SemiBold,

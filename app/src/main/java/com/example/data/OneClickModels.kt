@@ -246,11 +246,41 @@ data class CustomerAccountRecord(
 
 data class AndroidUpdateConfig(
     val latestVersion: Int = 0,
+    val versionLabel: String = "",
     val apkUrl: String = "https://oneclickinternetbroadbandservices.com",
     val releaseNotes: String = "",
     val errorMessage: String? = null,
     val checkedOnce: Boolean = false
-)
+) {
+    val resolvedLabel: String
+        get() = versionLabel.takeIf { it.isNotBlank() }
+            ?: formatVersionLabelFromIndex(latestVersion)
+
+    companion object {
+        fun formatVersionLabelFromIndex(index: Int): String {
+            if (index <= 0) return ""
+            if (index <= 100) return "v$index"
+            val minor = index - 100
+            val major = (minor - 1) / 100 + 1
+            val patch = (minor - 1) % 100 + 1
+            return "v$major.${patch.toString().padStart(2, '0')}"
+        }
+
+        fun parseBuildIndexFromLabel(label: String): Int {
+            val clean = label.trim().removePrefix("v").removePrefix("V")
+            if (clean.isBlank()) return 0
+            val parts = clean.split(".")
+            if (parts.size == 2) {
+                val major = parts[0].filter(Char::isDigit).toIntOrNull() ?: return 0
+                val patch = parts[1].filter(Char::isDigit).toIntOrNull() ?: return 0
+                if (major >= 1 && patch in 1..100) {
+                    return 100 + (major - 1) * 100 + patch
+                }
+            }
+            return parts.lastOrNull()?.filter(Char::isDigit)?.toIntOrNull() ?: 0
+        }
+    }
+}
 
 data class TopBannerSettings(
     val isEnabled: Boolean = true,
@@ -263,10 +293,8 @@ data class AppUpdateInfo(
     val currentVersion: String,
     val releaseNotes: String,
     val downloadUrl: String,
-    val latestVersionNumber: Int = latestVersion.removePrefix("v").removePrefix("V")
-        .split(".").lastOrNull()?.filter(Char::isDigit)?.toIntOrNull() ?: 0,
-    val currentVersionNumber: Int = currentVersion.removePrefix("v").removePrefix("V")
-        .split(".").lastOrNull()?.filter(Char::isDigit)?.toIntOrNull() ?: 0
+    val latestVersionNumber: Int = AndroidUpdateConfig.parseBuildIndexFromLabel(latestVersion),
+    val currentVersionNumber: Int = AndroidUpdateConfig.parseBuildIndexFromLabel(currentVersion)
 )
 
 data class SiteSettings(

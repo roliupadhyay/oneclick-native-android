@@ -200,21 +200,23 @@ class OneClickViewModel(
     }
 
     private fun observeRealtimeAppUpdate() {
-        val installedVersion = BuildConfig.INSTALLED_APP_VERSION
+        val installedIndex = BuildConfig.INSTALLED_BUILD_INDEX
+        val installedLabel = BuildConfig.INSTALLED_VERSION_LABEL
         viewModelScope.launch {
             firestoreBackend.observeAndroidUpdateConfig().collect { config: AndroidUpdateConfig ->
                 _androidUpdateStatus.value = config
-                if (config.latestVersion > installedVersion) {
+                if (config.latestVersion > installedIndex) {
                     hasRealtimeUpdateActive = true
+                    val latestLabel = config.resolvedLabel.ifBlank { "v${config.latestVersion}" }
                     _availableUpdate.value = AppUpdateInfo(
-                        latestVersion = config.latestVersion.toString(),
-                        currentVersion = installedVersion.toString(),
+                        latestVersion = latestLabel,
+                        currentVersion = installedLabel,
                         releaseNotes = config.releaseNotes.ifBlank {
-                            "Your current version (v$installedVersion) is outdated. Version v${config.latestVersion} is now live with new features and fixes. Please update now to continue."
+                            "Your current version ($installedLabel) is outdated. Version $latestLabel is now live with new features and fixes. Please update now to continue."
                         },
                         downloadUrl = config.apkUrl.ifBlank { OneClickCatalog.WEBSITE_BASE_URL },
                         latestVersionNumber = config.latestVersion,
-                        currentVersionNumber = installedVersion
+                        currentVersionNumber = installedIndex
                     )
                 } else if (hasRealtimeUpdateActive) {
                     hasRealtimeUpdateActive = false
@@ -1642,29 +1644,32 @@ class OneClickViewModel(
     }
 
     fun checkUpdateOnOpenOrResume() {
-        val installedVersion = BuildConfig.INSTALLED_APP_VERSION
+        val installedIndex = BuildConfig.INSTALLED_BUILD_INDEX
+        val installedLabel = BuildConfig.INSTALLED_VERSION_LABEL
         viewModelScope.launch {
             val latestConfig = firestoreBackend.fetchAndroidUpdateConfigNow()
             _androidUpdateStatus.value = latestConfig
-            if (latestConfig.latestVersion > installedVersion) {
+            if (latestConfig.latestVersion > installedIndex) {
                 hasRealtimeUpdateActive = true
                 dismissedUpdateVersion = null
+                val latestLabel = latestConfig.resolvedLabel.ifBlank { "v${latestConfig.latestVersion}" }
                 _availableUpdate.value = AppUpdateInfo(
-                    latestVersion = latestConfig.latestVersion.toString(),
-                    currentVersion = installedVersion.toString(),
+                    latestVersion = latestLabel,
+                    currentVersion = installedLabel,
                     releaseNotes = latestConfig.releaseNotes.ifBlank {
-                        "Your current version (v$installedVersion) is outdated. Version v${latestConfig.latestVersion} is now live with new features and fixes. Please update now to continue."
+                        "Your current version ($installedLabel) is outdated. Version $latestLabel is now live with new features and fixes. Please update now to continue."
                     },
                     downloadUrl = latestConfig.apkUrl.ifBlank { OneClickCatalog.WEBSITE_BASE_URL },
                     latestVersionNumber = latestConfig.latestVersion,
-                    currentVersionNumber = installedVersion
+                    currentVersionNumber = installedIndex
                 )
             }
         }
     }
 
     fun checkUpdateNow() {
-        val installedVersion = BuildConfig.INSTALLED_APP_VERSION
+        val installedIndex = BuildConfig.INSTALLED_BUILD_INDEX
+        val installedLabel = BuildConfig.INSTALLED_VERSION_LABEL
         viewModelScope.launch {
             val latestConfig = firestoreBackend.fetchAndroidUpdateConfigNow()
             _androidUpdateStatus.value = latestConfig
@@ -1672,22 +1677,23 @@ class OneClickViewModel(
                 latestConfig.errorMessage != null -> {
                     _snackbarMessage.value = "Update check failed: ${latestConfig.errorMessage}"
                 }
-                latestConfig.latestVersion > installedVersion -> {
+                latestConfig.latestVersion > installedIndex -> {
                     hasRealtimeUpdateActive = true
                     dismissedUpdateVersion = null
+                    val latestLabel = latestConfig.resolvedLabel.ifBlank { "v${latestConfig.latestVersion}" }
                     _availableUpdate.value = AppUpdateInfo(
-                        latestVersion = latestConfig.latestVersion.toString(),
-                        currentVersion = installedVersion.toString(),
+                        latestVersion = latestLabel,
+                        currentVersion = installedLabel,
                         releaseNotes = latestConfig.releaseNotes.ifBlank {
-                            "Your current version (v$installedVersion) is outdated. Version v${latestConfig.latestVersion} is now live with new features and fixes. Please update now to continue."
+                            "Your current version ($installedLabel) is outdated. Version $latestLabel is now live with new features and fixes. Please update now to continue."
                         },
                         downloadUrl = latestConfig.apkUrl.ifBlank { OneClickCatalog.WEBSITE_BASE_URL },
                         latestVersionNumber = latestConfig.latestVersion,
-                        currentVersionNumber = installedVersion
+                        currentVersionNumber = installedIndex
                     )
                 }
                 else -> {
-                    _snackbarMessage.value = "You are on the latest version (v$installedVersion)"
+                    _snackbarMessage.value = "You are on the latest version ($installedLabel)"
                 }
             }
         }
@@ -1699,7 +1705,7 @@ class OneClickViewModel(
             val info = backendClient.checkGitHubUpdate(currentVersionName, releasesApiUrl)
             if (info != null && !hasRealtimeUpdateActive && _availableUpdate.value == null) {
                 val targetBuild = info.latestVersionNumber
-                if (targetBuild == 0 || targetBuild > BuildConfig.INSTALLED_APP_VERSION) {
+                if (targetBuild == 0 || targetBuild > BuildConfig.INSTALLED_BUILD_INDEX) {
                     _availableUpdate.value = info
                 }
             }

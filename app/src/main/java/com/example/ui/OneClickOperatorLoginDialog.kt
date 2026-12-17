@@ -748,7 +748,7 @@ fun NocOperatorLoginDialog(
                             Spacer(modifier = Modifier.height(6.dp))
 
                             Text(
-                                text = "App Version: v${BuildConfig.VERSION_CODE}",
+                                text = "App Version: ${BuildConfig.INSTALLED_VERSION_LABEL}",
                                 color = LoginMutedText,
                                 fontSize = 10.5.sp,
                                 fontWeight = FontWeight.SemiBold,

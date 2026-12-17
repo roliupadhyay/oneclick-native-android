@@ -400,15 +400,21 @@ fun AppUpdateAvailableDialog(
     onUpdateNow: () -> Unit,
     onDismiss: () -> Unit
 ) {
-    val latestTag = if (updateInfo.latestVersionNumber > 0) {
-        updateInfo.latestVersionNumber.toString()
-    } else {
-        updateInfo.latestVersion.removePrefix("v").removePrefix("V")
+    val latestDisplay = updateInfo.latestVersion.trim().let { raw ->
+        when {
+            raw.startsWith("v", ignoreCase = true) -> raw
+            raw.isNotBlank() -> "v$raw"
+            updateInfo.latestVersionNumber > 0 -> "v${updateInfo.latestVersionNumber}"
+            else -> "latest"
+        }
     }
-    val currentTag = if (updateInfo.currentVersionNumber > 0) {
-        updateInfo.currentVersionNumber.toString()
-    } else {
-        updateInfo.currentVersion.removePrefix("v").removePrefix("V")
+    val currentDisplay = updateInfo.currentVersion.trim().let { raw ->
+        when {
+            raw.startsWith("v", ignoreCase = true) -> raw
+            raw.isNotBlank() -> "v$raw"
+            updateInfo.currentVersionNumber > 0 -> "v${updateInfo.currentVersionNumber}"
+            else -> "installed"
+        }
     }
 
     Dialog(
@@ -478,7 +484,7 @@ fun AppUpdateAvailableDialog(
                     }
 
                     Text(
-                        text = "New Update Available: v$latestTag",
+                        text = "New Update Available: $latestDisplay",
                         color = Color.White,
                         fontSize = 21.sp,
                         fontWeight = FontWeight.ExtraBold,
@@ -487,7 +493,7 @@ fun AppUpdateAvailableDialog(
                     )
 
                     Text(
-                        text = "Your current version (v$currentTag) is outdated. Version v$latestTag is now live with new features and fixes. Please update now to continue.",
+                        text = "Your current version ($currentDisplay) is outdated. Version $latestDisplay is now live with new features and fixes. Please update now to continue.",
                         style = MaterialTheme.typography.bodyMedium,
                         color = Color(0xFFE2E8F0),
                         textAlign = TextAlign.Center,
@@ -508,13 +514,13 @@ fun AppUpdateAvailableDialog(
                             verticalAlignment = Alignment.CenterVertically
                         ) {
                             Text(
-                                text = "Installed: v$currentTag",
+                                text = "Installed: $currentDisplay",
                                 fontSize = 12.5.sp,
                                 color = Color(0xFF94A3B8),
                                 fontWeight = FontWeight.SemiBold
                             )
                             Text(
-                                text = "New Live: v$latestTag",
+                                text = "New Live: $latestDisplay",
                                 fontSize = 12.5.sp,
                                 color = OneClickOrangeBright,
                                 fontWeight = FontWeight.ExtraBold
@@ -523,7 +529,7 @@ fun AppUpdateAvailableDialog(
                     }
 
                     Text(
-                        text = "Note: If Android asks for package conflict on older builds, uninstall the old app once before installing OneClickInternet-v$latestTag.apk.",
+                        text = "Note: If Android asks for package conflict on older builds, uninstall the old app once before installing OneClickInternet-$latestDisplay.apk.",
                         style = MaterialTheme.typography.bodySmall,
                         color = Color(0xFF94A3B8),
                         textAlign = TextAlign.Center,
@@ -540,7 +546,7 @@ fun AppUpdateAvailableDialog(
                             .testTag("update_now_btn")
                     ) {
                         Text(
-                            text = "Download & Update Now (OneClickInternet-v$latestTag.apk)",
+                            text = "Download & Update Now (OneClickInternet-$latestDisplay.apk)",
                             fontWeight = FontWeight.ExtraBold,
                             color = Color.White,
                             fontSize = 13.5.sp,

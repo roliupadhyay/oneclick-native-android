@@ -148,13 +148,10 @@ fun HomeTab(
             ) {
                 Column(verticalArrangement = Arrangement.spacedBy(14.dp)) {
                     // Visible Live Diagnostic Version Status Pill
-                    val installedVer = BuildConfig.INSTALLED_APP_VERSION
-                    val latestLabel = if (androidUpdateStatus.latestVersion > 0) {
-                        "v${androidUpdateStatus.latestVersion}"
-                    } else {
-                        "v..."
-                    }
-                    val hasNewerUpdate = androidUpdateStatus.latestVersion > installedVer
+                    val installedIndex = BuildConfig.INSTALLED_BUILD_INDEX
+                    val installedLabel = BuildConfig.INSTALLED_VERSION_LABEL
+                    val latestLabel = androidUpdateStatus.resolvedLabel.ifBlank { "v..." }
+                    val hasNewerUpdate = androidUpdateStatus.latestVersion > installedIndex
                     Surface(
                         color = if (hasNewerUpdate) Color(0xFF2D1610) else Color(0xFF06102A),
                         shape = RoundedCornerShape(12.dp),
@@ -180,7 +177,7 @@ fun HomeTab(
                                 verticalAlignment = Alignment.CenterVertically
                             ) {
                                 Text(
-                                    text = "App: v$installedVer | Latest: $latestLabel",
+                                    text = "App: $installedLabel | Latest: $latestLabel",
                                     color = if (hasNewerUpdate) OneClickOrangeBright else Color(0xFFE2E8F0),
                                     fontSize = 12.sp,
                                     fontWeight = FontWeight.Bold,
@@ -204,7 +201,7 @@ fun HomeTab(
                                     )
                                     Spacer(Modifier.width(4.dp))
                                     Text(
-                                        text = if (hasNewerUpdate) "Update v${androidUpdateStatus.latestVersion}" else "Check Update",
+                                        text = if (hasNewerUpdate) "Update $latestLabel" else "Check Update",
                                         color = if (hasNewerUpdate) OneClickOrangeBright else Color(0xFF38BDF8),
                                         fontSize = 11.5.sp,
                                         fontWeight = FontWeight.ExtraBold
@@ -889,7 +886,7 @@ fun HomeTab(
                             fontWeight = FontWeight.SemiBold
                         )
                         Text(
-                            text = "App: v${BuildConfig.INSTALLED_APP_VERSION} | Latest: ${if (androidUpdateStatus.latestVersion > 0) "v${androidUpdateStatus.latestVersion}" else "v..."}",
+                            text = "App: ${BuildConfig.INSTALLED_VERSION_LABEL} | Latest: ${androidUpdateStatus.resolvedLabel.ifBlank { "v..." }}",
                             style = MaterialTheme.typography.labelMedium,
                             color = OneClickDeepNavy,
                             fontWeight = FontWeight.Bold

@@ -42,52 +42,12 @@ jobs:
             fi
           fi
 
-      - name: Compute auto-incrementing APP_VERSION
-        run: |
-          APP_VERSION=$(( ${{ github.run_number }} + 24 ))
-          echo "APP_VERSION=$APP_VERSION" >> "$GITHUB_ENV"
-          echo "VITE_APP_VERSION=$APP_VERSION" >> "$GITHUB_ENV"
-          echo "Building OneClick APK v${APP_VERSION} (versionName=1.0.${APP_VERSION})"
-
-      - name: Grant execute permission for gradlew
-        run: chmod +x gradlew
-
-      - name: Setup Gradle cache
-        uses: gradle/actions/setup-gradle@v4
-
-      - name: Build Debug APK
-        run: ./gradlew assembleDebug
-
-      - name: Prepare versioned APK artifact
-        run: |
-          VERSIONED_APK="OneClickInternet-v${APP_VERSION}.apk"
-          cp app/build/outputs/apk/debug/app-debug.apk "$VERSIONED_APK"
-          mkdir -p dist-apk
-          cp "$VERSIONED_APK" "dist-apk/${VERSIONED_APK}"
-          echo "VERSIONED_APK=$VERSIONED_APK" >> "$GITHUB_ENV"
-          ls -lh "$VERSIONED_APK"
-
-      - name: Upload APK to GitHub Releases
-        uses: softprops/action-gh-release@v2
-        with:
-          tag_name: latest
-          name: OneClick Internet Latest APK (v${{ env.APP_VERSION }})
-          make_latest: true
-          files: |
-            ${{ env.VERSIONED_APK }}
-        env:
-          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-
-      - name: Sync latestVersion, fileName & apkUrl to Firebase Firestore
+      - name: Fetch Firebase buildIndex & compute serial increment
         env:
           FIREBASE_SERVICE_ACCOUNT: ${{ secrets.FIREBASE_SERVICE_ACCOUNT }}
         run: |
-          UPDATED_AT=$(date -u +"%Y-%m-%dT%H:%M:%SZ")
-          FILE_NAME="OneClickInternet-v${APP_VERSION}.apk"
-          APK_URL="https://oneclickinternetbroadbandservices.com/${FILE_NAME}"
-          PAYLOAD="{\"fields\":{\"latestVersion\":{\"integerValue\":\"${APP_VERSION}\"},\"fileName\":{\"stringValue\":\"${FILE_NAME}\"},\"apkUrl\":{\"stringValue\":\"${APK_URL}\"},\"updatedAt\":{\"timestampValue\":\"${UPDATED_AT}\"}}}"
-          ENDPOINT="https://firestore.googleapis.com/v1/projects/oneclick-internet/databases/(default)/documents/app_config/android_update?updateMask.fieldPaths=latestVersion&updateMask.fieldPaths=fileName&updateMask.fieldPaths=apkUrl&updateMask.fieldPaths=updatedAt"
-          AUTH_HEADER=""
+          ENDPOINT="https://firestore.googleapis.com/v1/projects/oneclick-internet/databases/(default)/documents/app_config/android_update"
+          ACCESS_TOKEN=""
           if [ -n "$FIREBASE_SERVICE_ACCOUNT" ]; then
             ACCESS_TOKEN=$(python3 - <<'PY'
           import base64, json, os, subprocess, tempfile, time, urllib.parse, urllib.request
@@ -123,12 +83,87 @@ jobs:
             print(json.loads(resp.read().decode())["access_token"])
           PY
             )
-            AUTH_HEADER="Authorization: Bearer ${ACCESS_TOKEN}"
+            echo "::add-mask::$ACCESS_TOKEN"
+            echo "FIREBASE_ACCESS_TOKEN=$ACCESS_TOKEN" >> "$GITHUB_ENV"
           fi
-          if [ -n "$AUTH_HEADER" ]; then
+
+          if [ -n "$ACCESS_TOKEN" ]; then
+            CURRENT_JSON=$(curl -fsSL "$ENDPOINT" -H "Authorization: Bearer ${ACCESS_TOKEN}" || echo "{}")
+          else
+            CURRENT_JSON=$(curl -fsSL "$ENDPOINT" || echo "{}")
+          fi
+
+          CURRENT_INDEX=$(CURRENT_JSON="$CURRENT_JSON" python3 - <<'PY'
+          import json, os
+          try:
+            doc = json.loads(os.environ.get("CURRENT_JSON", "{}"))
+            fields = doc.get("fields", {})
+            def read_int(name):
+              v = fields.get(name, {})
+              return int(v.get("integerValue") or v.get("doubleValue") or 0)
+            best = max(read_int("buildIndex"), read_int("latestVersion"), 47)
+            print(best)
+          except Exception:
+            print(47)
+          PY
+          )
+
+          NEXT_INDEX=$(( CURRENT_INDEX + 1 ))
+          if [ "$NEXT_INDEX" -le 100 ]; then
+            VERSION_LABEL="v${NEXT_INDEX}"
+          else
+            MINOR=$(( NEXT_INDEX - 100 ))
+            MAJOR=$(( (MINOR - 1) / 100 + 1 ))
+            PATCH=$(printf "%02d" $(( (MINOR - 1) % 100 + 1 )))
+            VERSION_LABEL="v${MAJOR}.${PATCH}"
+          fi
+
+          echo "APP_BUILD_INDEX=$NEXT_INDEX" >> "$GITHUB_ENV"
+          echo "APP_VERSION=$NEXT_INDEX" >> "$GITHUB_ENV"
+          echo "VITE_APP_VERSION=$NEXT_INDEX" >> "$GITHUB_ENV"
+          echo "VITE_APP_VERSION_LABEL=$VERSION_LABEL" >> "$GITHUB_ENV"
+          echo "Serial build: CURRENT_INDEX=$CURRENT_INDEX -> NEXT_INDEX=$NEXT_INDEX ($VERSION_LABEL)"
+
+      - name: Grant execute permission for gradlew
+        run: chmod +x gradlew
+
+      - name: Setup Gradle cache
+        uses: gradle/actions/setup-gradle@v4
+
+      - name: Build Debug APK
+        run: ./gradlew assembleDebug
+
+      - name: Prepare versioned APK artifact
+        run: |
+          VERSIONED_APK="OneClickInternet-${VITE_APP_VERSION_LABEL}.apk"
+          cp app/build/outputs/apk/debug/app-debug.apk "$VERSIONED_APK"
+          mkdir -p dist-apk
+          cp "$VERSIONED_APK" "dist-apk/${VERSIONED_APK}"
+          echo "VERSIONED_APK=$VERSIONED_APK" >> "$GITHUB_ENV"
+          ls -lh "$VERSIONED_APK"
+
+      - name: Upload APK to GitHub Releases
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: latest
+          name: OneClick Internet Latest APK (${{ env.VITE_APP_VERSION_LABEL }})
+          make_latest: true
+          files: |
+            ${{ env.VERSIONED_APK }}
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Sync buildIndex, versionLabel, fileName & apkUrl to Firebase Firestore
+        run: |
+          UPDATED_AT=$(date -u +"%Y-%m-%dT%H:%M:%SZ")
+          FILE_NAME="OneClickInternet-${VITE_APP_VERSION_LABEL}.apk"
+          APK_URL="https://oneclickinternetbroadbandservices.com/${FILE_NAME}"
+          PAYLOAD="{\"fields\":{\"buildIndex\":{\"integerValue\":\"${APP_BUILD_INDEX}\"},\"latestVersion\":{\"integerValue\":\"${APP_BUILD_INDEX}\"},\"versionLabel\":{\"stringValue\":\"${VITE_APP_VERSION_LABEL}\"},\"fileName\":{\"stringValue\":\"${FILE_NAME}\"},\"apkUrl\":{\"stringValue\":\"${APK_URL}\"},\"updatedAt\":{\"timestampValue\":\"${UPDATED_AT}\"}}}"
+          ENDPOINT="https://firestore.googleapis.com/v1/projects/oneclick-internet/databases/(default)/documents/app_config/android_update?updateMask.fieldPaths=buildIndex&updateMask.fieldPaths=latestVersion&updateMask.fieldPaths=versionLabel&updateMask.fieldPaths=fileName&updateMask.fieldPaths=apkUrl&updateMask.fieldPaths=updatedAt"
+          if [ -n "${FIREBASE_ACCESS_TOKEN:-}" ]; then
             curl -fsSL -X PATCH "$ENDPOINT" \
               -H "Content-Type: application/json" \
-              -H "$AUTH_HEADER" \
+              -H "Authorization: Bearer ${FIREBASE_ACCESS_TOKEN}" \
               -d "$PAYLOAD"
           else
             HTTP_CODE=$(curl -sS -o /tmp/firestore_patch_resp.txt -w "%{http_code}" -X PATCH "$ENDPOINT" \

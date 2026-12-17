@@ -584,7 +584,7 @@ fun OneClickCustomerPortalCard(
                     }
 
                     Text(
-                        text = "App Version: v${BuildConfig.VERSION_CODE}",
+                        text = "App Version: ${BuildConfig.INSTALLED_VERSION_LABEL}",
                         fontSize = 11.sp,
                         fontWeight = FontWeight.SemiBold,
                         color = PortalMuted,

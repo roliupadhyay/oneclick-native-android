@@ -315,13 +315,14 @@ private fun OneClickMainHost(viewModel: OneClickViewModel) {
         onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
     }
 
-    LaunchedEffect(availableUpdate?.latestVersionNumber) {
+    LaunchedEffect(availableUpdate?.latestVersionNumber, availableUpdate?.latestVersion) {
         val update = availableUpdate ?: return@LaunchedEffect
-        if (update.latestVersionNumber > BuildConfig.INSTALLED_APP_VERSION) {
+        if (update.latestVersionNumber > BuildConfig.INSTALLED_BUILD_INDEX) {
             OneClickFirebaseMessagingService.showLockScreenUpdateNotification(
                 context = context,
                 latestVersion = update.latestVersionNumber,
-                downloadUrl = update.downloadUrl
+                downloadUrl = update.downloadUrl,
+                latestVersionLabel = update.latestVersion
             )
         }
     }

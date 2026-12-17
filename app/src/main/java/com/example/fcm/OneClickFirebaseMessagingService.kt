@@ -179,7 +179,8 @@ class OneClickFirebaseMessagingService : FirebaseMessagingService() {
         fun showLockScreenUpdateNotification(
             context: Context,
             latestVersion: Int,
-            downloadUrl: String
+            downloadUrl: String,
+            latestVersionLabel: String = ""
         ) {
             if (latestVersion <= 0) return
             ensureHighImportanceChannel(context)
@@ -211,10 +212,14 @@ class OneClickFirebaseMessagingService : FirebaseMessagingService() {
                 PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
             )
 
+            val displayLabel = latestVersionLabel.takeIf { it.isNotBlank() }?.let {
+                if (it.startsWith("v", ignoreCase = true)) it else "v$it"
+            } ?: "v$latestVersion"
+
             val largeIcon = BitmapFactory.decodeResource(context.resources, R.drawable.oneclick_logo)
             val soundUri = RingtoneManager.getDefaultUri(RingtoneManager.TYPE_NOTIFICATION)
-            val title = "🚀 OneClick Internet Update v$latestVersion"
-            val body = "New version v$latestVersion is available! Tap here to download and update now."
+            val title = "🚀 OneClick Internet Update $displayLabel"
+            val body = "New version $displayLabel is available! Tap here to download and update now."
 
             val notification = NotificationCompat.Builder(context, CHANNEL_ID)
                 .setSmallIcon(R.drawable.ic_stat_oneclick)

@@ -772,7 +772,9 @@ class OneClickFirestoreBackend(context: Context) {
         }
 
         val versionNum = parseAndroidVersionNumber(
-            doc.get("latestVersion")
+            doc.get("buildIndex")
+                ?: doc.get("build_index")
+                ?: doc.get("latestVersion")
                 ?: doc.get("latest_version")
                 ?: doc.get("latestBuild")
                 ?: doc.get("latest_build")
@@ -782,6 +784,16 @@ class OneClickFirestoreBackend(context: Context) {
                 ?: doc.get("buildNumber")
                 ?: doc.get("build_number")
         ) ?: 0
+
+        val versionLabel = readStringField(
+            doc,
+            "versionLabel",
+            "version_label",
+            "versionName",
+            "version_name"
+        ).orEmpty().ifBlank {
+            AndroidUpdateConfig.formatVersionLabelFromIndex(versionNum)
+        }
 
         val fileName = readStringField(
             doc,
@@ -817,6 +829,7 @@ class OneClickFirestoreBackend(context: Context) {
 
         return AndroidUpdateConfig(
             latestVersion = versionNum,
+            versionLabel = versionLabel,
             apkUrl = resolvedApkUrl,
             releaseNotes = notes,
             errorMessage = null,

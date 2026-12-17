@@ -16,13 +16,24 @@ android {
     applicationId = "com.oneclick.broadband"
     minSdk = 24
     targetSdk = 36
-    val resolvedAppVersion = System.getenv("VITE_APP_VERSION")?.toIntOrNull()
+    val resolvedBuildIndex = System.getenv("APP_BUILD_INDEX")?.toIntOrNull()
+      ?: System.getenv("VITE_APP_VERSION")?.toIntOrNull()
       ?: System.getenv("APP_VERSION")?.toIntOrNull()
-      ?: System.getenv("GITHUB_RUN_NUMBER")?.toIntOrNull()?.plus(24)
-      ?: 25
-    versionCode = resolvedAppVersion
-    versionName = "1.0.$resolvedAppVersion"
-    buildConfigField("int", "INSTALLED_APP_VERSION", "$resolvedAppVersion")
+      ?: 48
+    val resolvedVersionLabel = System.getenv("VITE_APP_VERSION_LABEL")?.takeIf { it.isNotBlank() }
+      ?: if (resolvedBuildIndex <= 100) {
+        "v$resolvedBuildIndex"
+      } else {
+        val minor = resolvedBuildIndex - 100
+        val major = (minor - 1) / 100 + 1
+        val patch = (minor - 1) % 100 + 1
+        "v$major.${patch.toString().padStart(2, '0')}"
+      }
+    versionCode = resolvedBuildIndex
+    versionName = resolvedVersionLabel
+    buildConfigField("int", "INSTALLED_APP_VERSION", "$resolvedBuildIndex")
+    buildConfigField("int", "INSTALLED_BUILD_INDEX", "$resolvedBuildIndex")
+    buildConfigField("String", "INSTALLED_VERSION_LABEL", "\"$resolvedVersionLabel\"")
 
     testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
   }
