@@ -338,11 +338,15 @@ private fun OneClickMainHost(viewModel: OneClickViewModel) {
     var showNotifications by remember { mutableStateOf(false) }
     var showOperatorLogin by remember { mutableStateOf(false) }
 
-    BackHandler(enabled = portalState.isAdminMode || portalState.activeTab != 0) {
-        if (portalState.isAdminMode) {
-            viewModel.toggleAdminMode()
-        } else {
-            viewModel.setActiveTab(0)
+    val isAnyModalOpen = showSpeedTest || showNotifications || showOperatorLogin || checkoutRequest != null
+    BackHandler(enabled = isAnyModalOpen || portalState.isAdminMode || portalState.activeTab != 0) {
+        when {
+            showSpeedTest -> showSpeedTest = false
+            showNotifications -> showNotifications = false
+            showOperatorLogin -> showOperatorLogin = false
+            checkoutRequest != null -> viewModel.dismissCheckout()
+            portalState.isAdminMode -> viewModel.toggleAdminMode()
+            portalState.activeTab != 0 -> viewModel.setActiveTab(0)
         }
     }
 
