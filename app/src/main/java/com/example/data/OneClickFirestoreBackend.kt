@@ -12,28 +12,56 @@ import com.google.firebase.firestore.Filter
 import com.google.firebase.firestore.FirebaseFirestore
 import com.google.firebase.firestore.SetOptions
 import com.google.firebase.firestore.Source
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.channels.awaitClose
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.callbackFlow
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.tasks.await
+import kotlinx.coroutines.withContext
+import okhttp3.OkHttpClient
+import okhttp3.Request
+import org.json.JSONObject
 import java.security.MessageDigest
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
 import java.util.TimeZone
+import java.util.concurrent.TimeUnit
 
 class OneClickFirestoreBackend(context: Context) {
 
     private val appContext = context.applicationContext
 
-    private val db: FirebaseFirestore? by lazy {
-        try {
-            FirebaseFirestore.getInstance()
-        } catch (e: Exception) {
-            Log.w(TAG, "Firestore unavailable, operating in offline fallback mode", e)
-            null
+    private val restClient: OkHttpClient by lazy {
+        OkHttpClient.Builder()
+            .connectTimeout(10, TimeUnit.SECONDS)
+            .readTimeout(10, TimeUnit.SECONDS)
+            .build()
+    }
+
+    @Volatile
+    private var cachedDb: FirebaseFirestore? = null
+
+    private fun ensureFirestore(): FirebaseFirestore? {
+        cachedDb?.let { return it }
+        return synchronized(this) {
+            cachedDb?.let { return@synchronized it }
+            try {
+                if (FirebaseApp.getApps(appContext).isEmpty()) {
+                    FirebaseApp.initializeApp(appContext)
+                }
+                val app = FirebaseApp.getInstance()
+                FirebaseFirestore.getInstance(app).also { cachedDb = it }
+            } catch (e: Exception) {
+                Log.w(TAG, "Firestore init failed (REST fallback active for updates)", e)
+                null
+            }
         }
     }
+
+    private val db: FirebaseFirestore?
+        get() = ensureFirestore()
 
     // 1. Real-time snapshot listener for 'plans'
     fun observePlans(): Flow<List<FiberPlanPackage>> = callbackFlow {
@@ -701,65 +729,245 @@ class OneClickFirestoreBackend(context: Context) {
         awaitClose { registration.remove() }
     }
 
-    // 5b. Real-time snapshot listener for 'app_config/android_update'
+    // 5b. Real-time snapshot listener for 'app_config/android_update' with direct HTTPS REST API fallback
     fun observeAndroidUpdateConfig(): Flow<AndroidUpdateConfig> = callbackFlow {
-        val firestore = db
-        if (firestore == null) {
-            trySend(
-                AndroidUpdateConfig(
-                    latestVersion = 0,
-                    errorMessage = "Firestore unavailable",
-                    checkedOnce = true
-                )
-            )
-            close()
-            return@callbackFlow
-        }
+        var latestEmittedVersion = 0
+        var hasValidRestResult = false
 
-        val registration = firestore.collection(COLLECTION_APP_CONFIG)
-            .document(DOC_ANDROID_UPDATE)
-            .addSnapshotListener { doc, error ->
-                if (error != null) {
-                    val errText = error.localizedMessage ?: "Firestore read error"
-                    Log.e(TAG, "Android update config listener error: $errText", error)
+        val restJob = launch {
+            val restResult = fetchAndroidUpdateConfigViaRest()
+            restResult.onSuccess { restConfig ->
+                hasValidRestResult = true
+                if (restConfig.latestVersion >= latestEmittedVersion) {
+                    latestEmittedVersion = restConfig.latestVersion
+                    trySend(restConfig)
+                }
+            }.onFailure { restErr ->
+                if (db == null) {
                     trySend(
                         AndroidUpdateConfig(
                             latestVersion = 0,
-                            errorMessage = errText,
+                            errorMessage = restErr.localizedMessage ?: "Unable to reach update server",
                             checkedOnce = true
                         )
                     )
+                }
+            }
+        }
+
+        val firestore = db
+        val registration = firestore?.collection(COLLECTION_APP_CONFIG)
+            ?.document(DOC_ANDROID_UPDATE)
+            ?.addSnapshotListener { doc, error ->
+                if (error != null) {
+                    val errText = error.localizedMessage ?: "Firestore read error"
+                    Log.w(TAG, "Android update listener error ($errText), verifying via REST API", error)
+                    launch {
+                        val fallback = fetchAndroidUpdateConfigViaRest()
+                        fallback.onSuccess { restConfig ->
+                            hasValidRestResult = true
+                            if (restConfig.latestVersion >= latestEmittedVersion) {
+                                latestEmittedVersion = restConfig.latestVersion
+                                trySend(restConfig)
+                            }
+                        }.onFailure { restErr ->
+                            if (!hasValidRestResult) {
+                                trySend(
+                                    AndroidUpdateConfig(
+                                        latestVersion = 0,
+                                        errorMessage = restErr.localizedMessage ?: errText,
+                                        checkedOnce = true
+                                    )
+                                )
+                            }
+                        }
+                    }
                     return@addSnapshotListener
                 }
-                trySend(parseAndroidUpdateSnapshot(doc))
+                val parsed = parseAndroidUpdateSnapshot(doc)
+                if (parsed.latestVersion >= latestEmittedVersion) {
+                    latestEmittedVersion = parsed.latestVersion
+                    trySend(parsed)
+                }
             }
 
-        awaitClose { registration.remove() }
+        awaitClose {
+            restJob.cancel()
+            registration?.remove()
+        }
     }
 
     suspend fun fetchAndroidUpdateConfigNow(): AndroidUpdateConfig {
-        val firestore = db ?: return AndroidUpdateConfig(
-            latestVersion = 0,
-            errorMessage = "Firestore unavailable",
+        val firestore = db
+        val sdkResult: AndroidUpdateConfig? = if (firestore != null) {
+            try {
+                val docRef = firestore.collection(COLLECTION_APP_CONFIG).document(DOC_ANDROID_UPDATE)
+                val snap = try {
+                    docRef.get(Source.SERVER).await()
+                } catch (_: Exception) {
+                    docRef.get().await()
+                }
+                parseAndroidUpdateSnapshot(snap)
+            } catch (e: Exception) {
+                Log.w(TAG, "Firestore SDK update fetch failed, using REST API fallback: ${e.message}")
+                null
+            }
+        } else {
+            null
+        }
+
+        // Always verify via direct HTTPS REST API when SDK failed or returned empty/older version
+        val restResult = fetchAndroidUpdateConfigViaRest()
+        val restConfig = restResult.getOrNull()
+
+        return when {
+            sdkResult != null && restConfig != null -> {
+                if (restConfig.latestVersion >= sdkResult.latestVersion) restConfig else sdkResult
+            }
+            restConfig != null -> restConfig
+            sdkResult != null -> sdkResult
+            else -> {
+                val err = restResult.exceptionOrNull()?.localizedMessage
+                    ?: "Unable to reach update server. Check mobile data / Wi-Fi."
+                AndroidUpdateConfig(
+                    latestVersion = 0,
+                    errorMessage = err,
+                    checkedOnce = true
+                )
+            }
+        }
+    }
+
+    private suspend fun fetchAndroidUpdateConfigViaRest(): Result<AndroidUpdateConfig> = withContext(Dispatchers.IO) {
+        try {
+            val url = "${ANDROID_UPDATE_REST_ENDPOINT}?t=${System.currentTimeMillis()}"
+            val request = Request.Builder()
+                .url(url)
+                .header("Cache-Control", "no-cache, no-store, must-revalidate")
+                .header("Pragma", "no-cache")
+                .get()
+                .build()
+
+            restClient.newCall(request).execute().use { response ->
+                val body = response.body?.string().orEmpty()
+                if (!response.isSuccessful) {
+                    return@withContext Result.failure(
+                        IllegalStateException("Update check HTTP ${response.code}")
+                    )
+                }
+                if (body.isBlank()) {
+                    return@withContext Result.failure(IllegalStateException("Empty response from update server"))
+                }
+                val root = JSONObject(body)
+                val fields = root.optJSONObject("fields") ?: JSONObject()
+                Result.success(parseAndroidUpdateRestFields(fields))
+            }
+        } catch (e: Exception) {
+            Log.e(TAG, "REST android_update fetch failed: ${e.message}", e)
+            Result.failure(e)
+        }
+    }
+
+    private fun parseAndroidUpdateRestFields(fields: JSONObject): AndroidUpdateConfig {
+        fun readRestRaw(vararg keys: String): Any? {
+            for (key in keys) {
+                val valueObj = fields.optJSONObject(key) ?: continue
+                when {
+                    valueObj.has("integerValue") -> {
+                        val rawInt = valueObj.optString("integerValue").toLongOrNull()
+                        if (rawInt != null) return rawInt
+                    }
+                    valueObj.has("doubleValue") -> {
+                        return valueObj.optDouble("doubleValue")
+                    }
+                    valueObj.has("stringValue") -> {
+                        val rawStr = valueObj.optString("stringValue").trim()
+                        if (rawStr.isNotEmpty()) return rawStr
+                    }
+                }
+            }
+            return null
+        }
+
+        fun readRestString(vararg keys: String): String? {
+            for (key in keys) {
+                val valueObj = fields.optJSONObject(key) ?: continue
+                if (valueObj.has("stringValue")) {
+                    val str = valueObj.optString("stringValue").trim()
+                    if (str.isNotEmpty()) return str
+                } else if (valueObj.has("integerValue")) {
+                    val str = valueObj.optString("integerValue").trim()
+                    if (str.isNotEmpty()) return str
+                }
+            }
+            return null
+        }
+
+        val versionNum = parseAndroidVersionNumber(
+            readRestRaw(
+                "buildIndex",
+                "build_index",
+                "latestVersion",
+                "latest_version",
+                "latestBuild",
+                "latest_build",
+                "versionCode",
+                "version_code",
+                "version",
+                "buildNumber",
+                "build_number"
+            )
+        ) ?: 0
+
+        val versionLabel = readRestString(
+            "versionLabel",
+            "version_label",
+            "versionName",
+            "version_name"
+        ).orEmpty().ifBlank {
+            AndroidUpdateConfig.formatVersionLabelFromIndex(versionNum)
+        }
+
+        val fileName = readRestString(
+            "fileName",
+            "file_name",
+            "apkFileName",
+            "apk_file_name"
+        )
+        val rawApkUrl = readRestString(
+            "apkUrl",
+            "apk_url",
+            "downloadUrl",
+            "download_url",
+            "url",
+            "updateUrl",
+            "update_url"
+        )
+        val resolvedApkUrl = rawApkUrl?.takeIf {
+            it.startsWith("http://", ignoreCase = true) ||
+                it.startsWith("https://", ignoreCase = true)
+        } ?: fileName?.takeIf { it.isNotBlank() }?.let {
+            "${OneClickCatalog.WEBSITE_BASE_URL.trimEnd('/')}/${it.trimStart('/')}"
+        } ?: versionLabel.takeIf { it.isNotBlank() }?.let {
+            val formatted = if (it.startsWith("v", ignoreCase = true)) it else "v$it"
+            "${OneClickCatalog.WEBSITE_BASE_URL.trimEnd('/')}/OneClickInternet-$formatted.apk"
+        } ?: OneClickCatalog.WEBSITE_BASE_URL
+
+        val notes = readRestString(
+            "message",
+            "releaseNotes",
+            "release_notes",
+            "notes"
+        ).orEmpty()
+
+        return AndroidUpdateConfig(
+            latestVersion = versionNum,
+            versionLabel = versionLabel,
+            apkUrl = resolvedApkUrl,
+            releaseNotes = notes,
+            errorMessage = null,
             checkedOnce = true
         )
-        return try {
-            val docRef = firestore.collection(COLLECTION_APP_CONFIG).document(DOC_ANDROID_UPDATE)
-            val snap = try {
-                docRef.get(Source.SERVER).await()
-            } catch (_: Exception) {
-                docRef.get().await()
-            }
-            parseAndroidUpdateSnapshot(snap)
-        } catch (e: Exception) {
-            val errText = e.localizedMessage ?: "Firestore update check failed"
-            Log.e(TAG, "fetchAndroidUpdateConfigNow error: $errText", e)
-            AndroidUpdateConfig(
-                latestVersion = 0,
-                errorMessage = errText,
-                checkedOnce = true
-            )
-        }
     }
 
     private fun parseAndroidUpdateSnapshot(doc: DocumentSnapshot?): AndroidUpdateConfig {
@@ -817,6 +1025,9 @@ class OneClickFirestoreBackend(context: Context) {
                 it.startsWith("https://", ignoreCase = true)
         } ?: fileName?.takeIf { it.isNotBlank() }?.let {
             "${OneClickCatalog.WEBSITE_BASE_URL.trimEnd('/')}/${it.trimStart('/')}"
+        } ?: versionLabel.takeIf { it.isNotBlank() }?.let {
+            val formatted = if (it.startsWith("v", ignoreCase = true)) it else "v$it"
+            "${OneClickCatalog.WEBSITE_BASE_URL.trimEnd('/')}/OneClickInternet-$formatted.apk"
         } ?: OneClickCatalog.WEBSITE_BASE_URL
 
         val notes = readStringField(
@@ -840,16 +1051,7 @@ class OneClickFirestoreBackend(context: Context) {
     private fun parseAndroidVersionNumber(raw: Any?): Int? {
         return when (raw) {
             is Number -> raw.toInt().takeIf { it > 0 }
-            is String -> {
-                val trimmed = raw.trim().removePrefix("v").removePrefix("V")
-                if (trimmed.isBlank()) return null
-                val numericPart = if (trimmed.contains(".")) {
-                    trimmed.split(".").lastOrNull()?.filter(Char::isDigit)
-                } else {
-                    trimmed.filter(Char::isDigit)
-                }
-                numericPart?.toIntOrNull()?.takeIf { it > 0 }
-            }
+            is String -> AndroidUpdateConfig.parseBuildIndexFromLabel(raw).takeIf { it > 0 }
             else -> null
         }
     }
@@ -2932,6 +3134,8 @@ class OneClickFirestoreBackend(context: Context) {
 
     companion object {
         private const val TAG = "OneClickFirestore"
+        private const val ANDROID_UPDATE_REST_ENDPOINT =
+            "https://firestore.googleapis.com/v1/projects/oneclick-internet/databases/(default)/documents/app_config/android_update"
         const val COLLECTION_PLANS = "plans"
         const val COLLECTION_BOOKINGS = "bookings"
         const val COLLECTION_NOTICES = "notices"
