@@ -289,6 +289,7 @@ private fun OneClickMainHost(viewModel: OneClickViewModel) {
     val pendingTrackingId by viewModel.pendingBookingTrackingId.collectAsStateWithLifecycle()
     val checkoutRequest by viewModel.checkoutRequest.collectAsStateWithLifecycle()
     val availableUpdate by viewModel.availableUpdate.collectAsStateWithLifecycle()
+    val androidUpdateStatus by viewModel.androidUpdateStatus.collectAsStateWithLifecycle()
     val snackbarMessage by viewModel.snackbarMessage.collectAsStateWithLifecycle()
 
     val snackbarHostState = remember { SnackbarHostState() }
@@ -638,6 +639,8 @@ private fun OneClickMainHost(viewModel: OneClickViewModel) {
                                 fiberPackages = fiberPackages,
                                 siteSettings = siteSettings,
                                 requestsState = requestsState,
+                                androidUpdateStatus = androidUpdateStatus,
+                                onCheckUpdateClick = { viewModel.checkUpdateNow() },
                                 onPinChange = { viewModel.updatePinCheck(it) },
                                 onBookConnectionClick = { planLabel -> viewModel.openBookingWithPlan(planLabel) },
                                 onRenewPlanClick = { plan, amt, speed, days -> viewModel.openCheckout(plan, amt, speed, days) },

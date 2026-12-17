@@ -137,6 +137,8 @@ class OneClickViewModel(
 
     private val _availableUpdate = MutableStateFlow<AppUpdateInfo?>(null)
     val availableUpdate: StateFlow<AppUpdateInfo?> = _availableUpdate.asStateFlow()
+    private val _androidUpdateStatus = MutableStateFlow(AndroidUpdateConfig())
+    val androidUpdateStatus: StateFlow<AndroidUpdateConfig> = _androidUpdateStatus.asStateFlow()
     private var dismissedUpdateVersion: Int? = null
     private var hasRealtimeUpdateActive: Boolean = false
 
@@ -198,17 +200,18 @@ class OneClickViewModel(
     }
 
     private fun observeRealtimeAppUpdate() {
-        val installedVersion = BuildConfig.VERSION_CODE
+        val installedVersion = BuildConfig.INSTALLED_APP_VERSION
         viewModelScope.launch {
-            firestoreBackend.observeAndroidUpdateConfig().collect { config: AndroidUpdateConfig? ->
-                if (config != null && config.latestVersion > installedVersion) {
+            firestoreBackend.observeAndroidUpdateConfig().collect { config: AndroidUpdateConfig ->
+                _androidUpdateStatus.value = config
+                if (config.latestVersion > installedVersion) {
                     hasRealtimeUpdateActive = true
                     if (dismissedUpdateVersion != config.latestVersion) {
                         _availableUpdate.value = AppUpdateInfo(
                             latestVersion = config.latestVersion.toString(),
                             currentVersion = installedVersion.toString(),
                             releaseNotes = config.releaseNotes.ifBlank {
-                                "A new update (v${config.latestVersion}) is available. Please update now."
+                                "Installed: v$installedVersion → New Version: v${config.latestVersion}. Please update now."
                             },
                             downloadUrl = config.apkUrl.ifBlank { OneClickCatalog.WEBSITE_BASE_URL },
                             latestVersionNumber = config.latestVersion,
@@ -1640,13 +1643,43 @@ class OneClickViewModel(
         _snackbarMessage.value = "Logged out of Customer Portal"
     }
 
+    fun checkUpdateNow() {
+        val installedVersion = BuildConfig.INSTALLED_APP_VERSION
+        viewModelScope.launch {
+            val latestConfig = firestoreBackend.fetchAndroidUpdateConfigNow()
+            _androidUpdateStatus.value = latestConfig
+            when {
+                latestConfig.errorMessage != null -> {
+                    _snackbarMessage.value = "Update check failed: ${latestConfig.errorMessage}"
+                }
+                latestConfig.latestVersion > installedVersion -> {
+                    hasRealtimeUpdateActive = true
+                    dismissedUpdateVersion = null
+                    _availableUpdate.value = AppUpdateInfo(
+                        latestVersion = latestConfig.latestVersion.toString(),
+                        currentVersion = installedVersion.toString(),
+                        releaseNotes = latestConfig.releaseNotes.ifBlank {
+                            "Installed: v$installedVersion → New Version: v${latestConfig.latestVersion}. Please update now."
+                        },
+                        downloadUrl = latestConfig.apkUrl.ifBlank { OneClickCatalog.WEBSITE_BASE_URL },
+                        latestVersionNumber = latestConfig.latestVersion,
+                        currentVersionNumber = installedVersion
+                    )
+                }
+                else -> {
+                    _snackbarMessage.value = "You are on the latest version (v$installedVersion)"
+                }
+            }
+        }
+    }
+
     // --- GitHub Releases Auto-Update Check (Fallback if Firestore app_config/android_update not set) ---
     fun checkForAppUpdate(currentVersionName: String, releasesApiUrl: String) {
         viewModelScope.launch {
             val info = backendClient.checkGitHubUpdate(currentVersionName, releasesApiUrl)
             if (info != null && !hasRealtimeUpdateActive && _availableUpdate.value == null) {
                 val targetBuild = info.latestVersionNumber
-                if (targetBuild == 0 || targetBuild > BuildConfig.VERSION_CODE) {
+                if (targetBuild == 0 || targetBuild > BuildConfig.INSTALLED_APP_VERSION) {
                     _availableUpdate.value = info
                 }
             }

@@ -11,6 +11,7 @@ import com.google.firebase.firestore.FieldValue
 import com.google.firebase.firestore.Filter
 import com.google.firebase.firestore.FirebaseFirestore
 import com.google.firebase.firestore.SetOptions
+import com.google.firebase.firestore.Source
 import kotlinx.coroutines.channels.awaitClose
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.callbackFlow
@@ -701,10 +702,16 @@ class OneClickFirestoreBackend(context: Context) {
     }
 
     // 5b. Real-time snapshot listener for 'app_config/android_update'
-    fun observeAndroidUpdateConfig(): Flow<AndroidUpdateConfig?> = callbackFlow {
+    fun observeAndroidUpdateConfig(): Flow<AndroidUpdateConfig> = callbackFlow {
         val firestore = db
         if (firestore == null) {
-            trySend(null)
+            trySend(
+                AndroidUpdateConfig(
+                    latestVersion = 0,
+                    errorMessage = "Firestore unavailable",
+                    checkedOnce = true
+                )
+            )
             close()
             return@callbackFlow
         }
@@ -713,64 +720,99 @@ class OneClickFirestoreBackend(context: Context) {
             .document(DOC_ANDROID_UPDATE)
             .addSnapshotListener { doc, error ->
                 if (error != null) {
-                    Log.w(TAG, "Android update config listener error", error)
-                    return@addSnapshotListener
-                }
-                if (doc == null || !doc.exists()) {
-                    trySend(null)
-                    return@addSnapshotListener
-                }
-
-                val versionNum = parseAndroidVersionNumber(
-                    doc.get("latestVersion")
-                        ?: doc.get("latest_version")
-                        ?: doc.get("latestBuild")
-                        ?: doc.get("latest_build")
-                        ?: doc.get("versionCode")
-                        ?: doc.get("version_code")
-                        ?: doc.get("version")
-                        ?: doc.get("buildNumber")
-                        ?: doc.get("build_number")
-                )
-
-                if (versionNum == null || versionNum <= 0) {
-                    trySend(null)
-                    return@addSnapshotListener
-                }
-
-                val rawApkUrl = readStringField(
-                    doc,
-                    "apkUrl",
-                    "apk_url",
-                    "downloadUrl",
-                    "download_url",
-                    "url",
-                    "updateUrl",
-                    "update_url"
-                )
-                val resolvedApkUrl = rawApkUrl?.takeIf {
-                    it.startsWith("http://", ignoreCase = true) ||
-                        it.startsWith("https://", ignoreCase = true)
-                } ?: OneClickCatalog.WEBSITE_BASE_URL
-
-                val notes = readStringField(
-                    doc,
-                    "message",
-                    "releaseNotes",
-                    "release_notes",
-                    "notes"
-                ).orEmpty()
-
-                trySend(
-                    AndroidUpdateConfig(
-                        latestVersion = versionNum,
-                        apkUrl = resolvedApkUrl,
-                        releaseNotes = notes
+                    val errText = error.localizedMessage ?: "Firestore read error"
+                    Log.e(TAG, "Android update config listener error: $errText", error)
+                    trySend(
+                        AndroidUpdateConfig(
+                            latestVersion = 0,
+                            errorMessage = errText,
+                            checkedOnce = true
+                        )
                     )
-                )
+                    return@addSnapshotListener
+                }
+                trySend(parseAndroidUpdateSnapshot(doc))
             }
 
         awaitClose { registration.remove() }
+    }
+
+    suspend fun fetchAndroidUpdateConfigNow(): AndroidUpdateConfig {
+        val firestore = db ?: return AndroidUpdateConfig(
+            latestVersion = 0,
+            errorMessage = "Firestore unavailable",
+            checkedOnce = true
+        )
+        return try {
+            val docRef = firestore.collection(COLLECTION_APP_CONFIG).document(DOC_ANDROID_UPDATE)
+            val snap = try {
+                docRef.get(Source.SERVER).await()
+            } catch (_: Exception) {
+                docRef.get().await()
+            }
+            parseAndroidUpdateSnapshot(snap)
+        } catch (e: Exception) {
+            val errText = e.localizedMessage ?: "Firestore update check failed"
+            Log.e(TAG, "fetchAndroidUpdateConfigNow error: $errText", e)
+            AndroidUpdateConfig(
+                latestVersion = 0,
+                errorMessage = errText,
+                checkedOnce = true
+            )
+        }
+    }
+
+    private fun parseAndroidUpdateSnapshot(doc: DocumentSnapshot?): AndroidUpdateConfig {
+        if (doc == null || !doc.exists()) {
+            return AndroidUpdateConfig(
+                latestVersion = 0,
+                apkUrl = OneClickCatalog.WEBSITE_BASE_URL,
+                checkedOnce = true
+            )
+        }
+
+        val versionNum = parseAndroidVersionNumber(
+            doc.get("latestVersion")
+                ?: doc.get("latest_version")
+                ?: doc.get("latestBuild")
+                ?: doc.get("latest_build")
+                ?: doc.get("versionCode")
+                ?: doc.get("version_code")
+                ?: doc.get("version")
+                ?: doc.get("buildNumber")
+                ?: doc.get("build_number")
+        ) ?: 0
+
+        val rawApkUrl = readStringField(
+            doc,
+            "apkUrl",
+            "apk_url",
+            "downloadUrl",
+            "download_url",
+            "url",
+            "updateUrl",
+            "update_url"
+        )
+        val resolvedApkUrl = rawApkUrl?.takeIf {
+            it.startsWith("http://", ignoreCase = true) ||
+                it.startsWith("https://", ignoreCase = true)
+        } ?: OneClickCatalog.WEBSITE_BASE_URL
+
+        val notes = readStringField(
+            doc,
+            "message",
+            "releaseNotes",
+            "release_notes",
+            "notes"
+        ).orEmpty()
+
+        return AndroidUpdateConfig(
+            latestVersion = versionNum,
+            apkUrl = resolvedApkUrl,
+            releaseNotes = notes,
+            errorMessage = null,
+            checkedOnce = true
+        )
     }
 
     private fun parseAndroidVersionNumber(raw: Any?): Int? {

@@ -247,7 +247,9 @@ data class CustomerAccountRecord(
 data class AndroidUpdateConfig(
     val latestVersion: Int = 0,
     val apkUrl: String = "https://oneclickinternetbroadbandservices.com",
-    val releaseNotes: String = ""
+    val releaseNotes: String = "",
+    val errorMessage: String? = null,
+    val checkedOnce: Boolean = false
 )
 
 data class TopBannerSettings(

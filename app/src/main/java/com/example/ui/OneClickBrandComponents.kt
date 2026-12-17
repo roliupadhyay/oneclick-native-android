@@ -438,7 +438,7 @@ fun AppUpdateAvailableDialog(
         },
         title = {
             Text(
-                text = "🔔 New Update Available: v$latestTag",
+                text = "🚀 New Update Available: v$latestTag",
                 color = Color.White,
                 fontSize = 18.5.sp,
                 fontWeight = FontWeight.ExtraBold,
@@ -448,10 +448,10 @@ fun AppUpdateAvailableDialog(
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 Text(
-                    text = "A new update (v$latestTag) is available. Please update now.",
+                    text = "Installed: v$currentTag → New Version: v$latestTag. Please update now.",
                     style = MaterialTheme.typography.bodyMedium,
                     color = Color(0xFFE2E8F0),
-                    fontWeight = FontWeight.Medium
+                    fontWeight = FontWeight.SemiBold
                 )
                 Surface(
                     color = Color(0xFF091224),

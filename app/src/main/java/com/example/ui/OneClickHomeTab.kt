@@ -12,6 +12,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -36,6 +37,7 @@ import androidx.compose.material.icons.filled.Share
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.filled.Speed
 import androidx.compose.material.icons.filled.Star
+import androidx.compose.material.icons.filled.SystemUpdate
 import androidx.compose.material.icons.filled.Tv
 import androidx.compose.material.icons.filled.Verified
 import androidx.compose.material.icons.filled.Wifi
@@ -80,6 +82,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.example.BuildConfig
 import com.example.R
+import com.example.data.AndroidUpdateConfig
 import com.example.data.ConnectionStatus
 import com.example.data.FiberPlanPackage
 import com.example.data.NewConnectionRequest
@@ -106,6 +109,8 @@ fun HomeTab(
     fiberPackages: List<FiberPlanPackage> = OneClickCatalog.fiberPackages,
     siteSettings: SiteSettings = SiteSettings(),
     requestsState: UiState<List<NewConnectionRequest>>,
+    androidUpdateStatus: AndroidUpdateConfig = AndroidUpdateConfig(),
+    onCheckUpdateClick: () -> Unit = {},
     onPinChange: (String) -> Unit,
     onBookConnectionClick: (String?) -> Unit,
     onRenewPlanClick: (planName: String, amount: Double, speedMbps: Int, days: Int) -> Unit,
@@ -142,6 +147,81 @@ fun HomeTab(
                     .padding(horizontal = 16.dp, vertical = 18.dp)
             ) {
                 Column(verticalArrangement = Arrangement.spacedBy(14.dp)) {
+                    // Visible Live Diagnostic Version Status Pill
+                    val installedVer = BuildConfig.INSTALLED_APP_VERSION
+                    val latestLabel = if (androidUpdateStatus.latestVersion > 0) {
+                        "v${androidUpdateStatus.latestVersion}"
+                    } else {
+                        "v..."
+                    }
+                    val hasNewerUpdate = androidUpdateStatus.latestVersion > installedVer
+                    Surface(
+                        color = if (hasNewerUpdate) Color(0xFF2D1610) else Color(0xFF06102A),
+                        shape = RoundedCornerShape(12.dp),
+                        border = BorderStroke(
+                            1.dp,
+                            when {
+                                androidUpdateStatus.errorMessage != null -> Color(0xFFEF4444).copy(alpha = 0.6f)
+                                hasNewerUpdate -> OneClickOrange
+                                else -> Color(0xFF38BDF8).copy(alpha = 0.38f)
+                            }
+                        ),
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .testTag("home_version_status_pill")
+                    ) {
+                        Column(
+                            modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp),
+                            verticalArrangement = Arrangement.spacedBy(4.dp)
+                        ) {
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.SpaceBetween,
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                Text(
+                                    text = "App: v$installedVer | Latest: $latestLabel",
+                                    color = if (hasNewerUpdate) OneClickOrangeBright else Color(0xFFE2E8F0),
+                                    fontSize = 12.sp,
+                                    fontWeight = FontWeight.Bold,
+                                    fontFamily = MonoFontFamily,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis,
+                                    modifier = Modifier.weight(1f)
+                                )
+                                TextButton(
+                                    onClick = onCheckUpdateClick,
+                                    contentPadding = PaddingValues(horizontal = 8.dp, vertical = 0.dp),
+                                    modifier = Modifier
+                                        .heightIn(min = 48.dp)
+                                        .testTag("home_check_update_btn")
+                                ) {
+                                    Icon(
+                                        imageVector = Icons.Filled.SystemUpdate,
+                                        contentDescription = "Check Update",
+                                        tint = if (hasNewerUpdate) OneClickOrangeBright else Color(0xFF38BDF8),
+                                        modifier = Modifier.size(16.dp)
+                                    )
+                                    Spacer(Modifier.width(4.dp))
+                                    Text(
+                                        text = if (hasNewerUpdate) "Update v${androidUpdateStatus.latestVersion}" else "Check Update",
+                                        color = if (hasNewerUpdate) OneClickOrangeBright else Color(0xFF38BDF8),
+                                        fontSize = 11.5.sp,
+                                        fontWeight = FontWeight.ExtraBold
+                                    )
+                                }
+                            }
+                            androidUpdateStatus.errorMessage?.let { err ->
+                                Text(
+                                    text = "Update check error: $err",
+                                    color = Color(0xFFFCA5A5),
+                                    fontSize = 10.5.sp,
+                                    fontWeight = FontWeight.Medium
+                                )
+                            }
+                        }
+                    }
+
                     Text(
                         text = buildAnnotatedString {
                             withStyle(SpanStyle(color = Color.White)) {
@@ -809,7 +889,7 @@ fun HomeTab(
                             fontWeight = FontWeight.SemiBold
                         )
                         Text(
-                            text = "App Version: v${BuildConfig.VERSION_CODE}",
+                            text = "App: v${BuildConfig.INSTALLED_APP_VERSION} | Latest: ${if (androidUpdateStatus.latestVersion > 0) "v${androidUpdateStatus.latestVersion}" else "v..."}",
                             style = MaterialTheme.typography.labelMedium,
                             color = OneClickDeepNavy,
                             fontWeight = FontWeight.Bold
