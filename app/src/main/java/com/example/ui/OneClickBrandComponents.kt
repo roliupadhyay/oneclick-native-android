@@ -499,10 +499,10 @@ fun AppUpdateAvailableDialog(
                     .testTag("update_now_btn")
             ) {
                 Text(
-                    text = "Update Now (v$latestTag)",
+                    text = "Update Now (OneClickInternet-v$latestTag.apk)",
                     fontWeight = FontWeight.ExtraBold,
                     color = Color.White,
-                    fontSize = 14.sp
+                    fontSize = 13.5.sp
                 )
             }
         },

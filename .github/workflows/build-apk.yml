@@ -44,7 +44,7 @@ jobs:
 
       - name: Compute auto-incrementing APP_VERSION
         run: |
-          APP_VERSION=$(( ${{ github.run_number }} + 2 ))
+          APP_VERSION=$(( ${{ github.run_number }} + 24 ))
           echo "APP_VERSION=$APP_VERSION" >> "$GITHUB_ENV"
           echo "VITE_APP_VERSION=$APP_VERSION" >> "$GITHUB_ENV"
           echo "Building OneClick APK v${APP_VERSION} (versionName=1.0.${APP_VERSION})"

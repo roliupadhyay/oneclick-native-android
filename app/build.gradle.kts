@@ -18,8 +18,8 @@ android {
     targetSdk = 36
     val resolvedAppVersion = System.getenv("VITE_APP_VERSION")?.toIntOrNull()
       ?: System.getenv("APP_VERSION")?.toIntOrNull()
-      ?: System.getenv("GITHUB_RUN_NUMBER")?.toIntOrNull()?.plus(2)
-      ?: 22
+      ?: System.getenv("GITHUB_RUN_NUMBER")?.toIntOrNull()?.plus(24)
+      ?: 25
     versionCode = resolvedAppVersion
     versionName = "1.0.$resolvedAppVersion"
     buildConfigField("int", "INSTALLED_APP_VERSION", "$resolvedAppVersion")
