@@ -211,6 +211,8 @@ class OneClickFirestoreBackend(context: Context) {
                 }
                 val enabled = readBooleanField(
                     doc,
+                    "showTopBanner",
+                    "show_top_banner",
                     "isEnabled",
                     "is_enabled",
                     "enabled",
@@ -1619,13 +1621,19 @@ class OneClickFirestoreBackend(context: Context) {
             val createdMs = if (alert.createdAtMillis > 0L) alert.createdAtMillis else System.currentTimeMillis()
             val createdIso = formatIsoUtc(createdMs)
             val isLive = alert.isActive && alert.status.equals("active", ignoreCase = true)
+            val typeSlug = ServiceAlertTemplates.toTypeSlug(alert.noticeType)
+            val startIso = if (alert.startTimeMillis > 0L) formatIsoUtc(alert.startTimeMillis) else createdIso
+            val endIso = if (alert.endTimeMillis > 0L) formatIsoUtc(alert.endTimeMillis) else ""
             val payload = hashMapOf<String, Any>(
                 "id" to docId,
                 "title" to alert.title,
+                "titleEn" to alert.title,
                 "title_en" to alert.title,
                 "body" to alert.body,
+                "bodyEn" to alert.body,
                 "body_en" to alert.body,
                 "message" to alert.body,
+                "messageEn" to alert.body,
                 "message_en" to alert.body,
                 "titleHi" to alert.titleHi,
                 "title_hi" to alert.titleHi,
@@ -1636,11 +1644,12 @@ class OneClickFirestoreBackend(context: Context) {
                 "title_mr" to alert.titleMr,
                 "bodyMr" to alert.bodyMr,
                 "body_mr" to alert.bodyMr,
+                "messageMr" to alert.bodyMr,
                 "message_mr" to alert.bodyMr,
                 "category" to alert.category,
-                "type" to alert.noticeType,
+                "type" to typeSlug,
                 "noticeType" to alert.noticeType,
-                "notice_type" to alert.noticeType,
+                "notice_type" to typeSlug,
                 "issueCategory" to alert.issueCategory,
                 "issue_category" to alert.issueCategory,
                 "priority" to alert.priority,
@@ -1649,16 +1658,19 @@ class OneClickFirestoreBackend(context: Context) {
                 "is_active" to isLive,
                 "active" to isLive,
                 "isActive" to isLive,
+                "targetAudience" to alert.targetAudienceType,
                 "targetAudienceType" to alert.targetAudienceType,
                 "target_audience_type" to alert.targetAudienceType,
                 "targetAreas" to alert.targetAreas,
                 "target_areas" to alert.targetAreas,
                 "targetCustomerIds" to alert.targetCustomerIds,
                 "target_customer_ids" to alert.targetCustomerIds,
+                "startTime" to startIso,
                 "startTimeMillis" to alert.startTimeMillis,
                 "start_time_ms" to alert.startTimeMillis,
                 "estRestorationMillis" to alert.estRestorationMillis,
                 "est_restoration_ms" to alert.estRestorationMillis,
+                "endTime" to endIso,
                 "endTimeMillis" to alert.endTimeMillis,
                 "end_time_ms" to alert.endTimeMillis,
                 "pushSent" to alert.pushSent,
@@ -1742,6 +1754,8 @@ class OneClickFirestoreBackend(context: Context) {
         return try {
             val nowMs = System.currentTimeMillis()
             val payload = mapOf(
+                "showTopBanner" to enabled,
+                "show_top_banner" to enabled,
                 "isEnabled" to enabled,
                 "is_enabled" to enabled,
                 "enabled" to enabled,
@@ -2300,9 +2314,9 @@ class OneClickFirestoreBackend(context: Context) {
         val firestore = db ?: return Result.failure(IllegalStateException("Firestore unavailable"))
         if (token.isBlank()) return Result.failure(IllegalArgumentException("Blank FCM token"))
         return try {
-            val docId = sha256Short(token)
+            val safeDocId = token.trim().replace("/", "_").take(1400)
             val payload = mapOf(
-                "token" to token,
+                "token" to token.trim(),
                 "platform" to "android",
                 "packageName" to appContext.packageName,
                 "appVersion" to appVersion,
@@ -2311,7 +2325,7 @@ class OneClickFirestoreBackend(context: Context) {
                 "createdAt" to FieldValue.serverTimestamp(),
                 "updatedAt" to FieldValue.serverTimestamp()
             )
-            firestore.collection(COLLECTION_DEVICE_TOKENS).document(docId)
+            firestore.collection(COLLECTION_DEVICE_TOKENS).document(safeDocId)
                 .set(payload, SetOptions.merge())
                 .await()
             Result.success(Unit)
@@ -2497,22 +2511,23 @@ class OneClickFirestoreBackend(context: Context) {
             if (!includeInactive && (!active || rawStatus == "draft" || rawStatus == "inactive" || rawStatus == "paused")) {
                 return null
             }
-            val title = readStringField(doc, "title_en", "title", "en", "headline")
-                ?: readStringField(doc, "message_en", "message", "body_en", "body")
+            val title = readStringField(doc, "titleEn", "title_en", "title", "en", "headline")
+                ?: readStringField(doc, "messageEn", "message_en", "message", "bodyEn", "body_en", "body")
                 ?: return null
-            val body = readStringField(doc, "body_en", "message_en", "body", "message", "text", "description")
+            val body = readStringField(doc, "messageEn", "bodyEn", "body_en", "message_en", "body", "message", "text", "description")
                 .orEmpty()
             val millis = extractMillis(doc)
             val category = readStringField(doc, "category", "issueCategory", "issue_category", "type") ?: "Notice"
-            val noticeType = readStringField(doc, "noticeType", "notice_type", "type") ?: category
+            val rawNoticeType = readStringField(doc, "type", "noticeType", "notice_type") ?: category
+            val noticeType = ServiceAlertTemplates.fromTypeSlug(rawNoticeType)
             val issueCategory = readStringField(doc, "issueCategory", "issue_category", "category") ?: category
             val priority = readStringField(doc, "priority", "severity") ?: "Normal"
-            val targetAudienceType = readStringField(doc, "targetAudienceType", "target_audience_type", "targetAudience") ?: "all"
+            val targetAudienceType = readStringField(doc, "targetAudience", "targetAudienceType", "target_audience_type") ?: "all"
             val targetAreas = readStringListField(doc, "targetAreas", "target_areas")
             val targetCustomerIds = readStringListField(doc, "targetCustomerIds", "target_customer_ids")
-            val startMs = readMillisField(doc, "startTimeMillis", "start_time_ms", "scheduledStartAt") ?: 0L
-            val estRestMs = readMillisField(doc, "estRestorationMillis", "est_restoration_ms") ?: 0L
-            val endMs = readMillisField(doc, "endTimeMillis", "end_time_ms", "scheduledEndAt") ?: 0L
+            val startMs = readMillisField(doc, "startTimeMillis", "start_time_ms", "startTime", "scheduledStartAt") ?: 0L
+            val estRestMs = readMillisField(doc, "estRestorationMillis", "est_restoration_ms", "estRestoration") ?: 0L
+            val endMs = readMillisField(doc, "endTimeMillis", "end_time_ms", "endTime", "scheduledEndAt") ?: 0L
             val pushSent = readBooleanField(doc, "pushSent", "push_sent") ?: false
 
             PushAlert(
@@ -2520,9 +2535,9 @@ class OneClickFirestoreBackend(context: Context) {
                 title = title,
                 body = body,
                 titleHi = readStringField(doc, "title_hi", "titleHi", "hi").orEmpty(),
-                bodyHi = readStringField(doc, "body_hi", "message_hi", "bodyHi").orEmpty(),
-                titleMr = readStringField(doc, "title_mr", "titleMr", "mr").orEmpty(),
-                bodyMr = readStringField(doc, "body_mr", "message_mr", "bodyMr").orEmpty(),
+                bodyHi = readStringField(doc, "body_hi", "message_hi", "bodyHi", "messageHi").orEmpty(),
+                titleMr = readStringField(doc, "titleMr", "title_mr", "mr").orEmpty(),
+                bodyMr = readStringField(doc, "messageMr", "bodyMr", "body_mr", "message_mr").orEmpty(),
                 category = category,
                 timestampLabel = formatMillisDate(millis),
                 createdAtMillis = millis,

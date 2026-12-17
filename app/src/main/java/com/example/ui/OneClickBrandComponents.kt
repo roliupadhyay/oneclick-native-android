@@ -307,7 +307,14 @@ fun OneClickAlertTickerBar(
             "OneClick Internet Kalyan East (421306) • 50–500 Mbps 100% Fiber • 24x7 Support: 7208749934"
         } else {
             alerts.joinToString("   ★   ") { alert ->
-                "${alert.localizedTitle(selectedLanguage)}: ${alert.localizedBody(selectedLanguage)}"
+                val enLine = "${alert.title}: ${alert.body}"
+                val hasMr = alert.titleMr.isNotBlank() || alert.bodyMr.isNotBlank()
+                val mrLine = "${alert.titleMr.ifBlank { alert.title }}: ${alert.bodyMr.ifBlank { alert.body }}"
+                when (selectedLanguage) {
+                    AlertLanguage.EN -> if (hasMr) "$enLine  |  $mrLine" else enLine
+                    AlertLanguage.HI -> "${alert.localizedTitle(AlertLanguage.HI)}: ${alert.localizedBody(AlertLanguage.HI)}"
+                    AlertLanguage.MR -> if (hasMr) "$mrLine  |  $enLine" else mrLine
+                }
             }
         }
     }

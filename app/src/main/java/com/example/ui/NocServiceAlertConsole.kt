@@ -121,20 +121,27 @@ fun NocServiceAlertConsoleModule(
     val context = LocalContext.current
     var activeTab by remember { mutableStateOf(ConsoleTab.CREATE) }
 
-    // Compose state
-    var selectedType by remember(isAreaNoticeMode) {
-        mutableStateOf(if (isAreaNoticeMode) "Maintenance" else "Service Down")
+    // Compose state (initialized immediately with ready-to-send EN + Marathi template)
+    val initialType = if (isAreaNoticeMode) "Maintenance" else "Service Down"
+    val initialCategory = if (isAreaNoticeMode) "Area-wise Internet Outage" else "Fiber Cable Cut"
+    val initialTemplate = remember(isAreaNoticeMode) {
+        ServiceAlertTemplates.generate(
+            noticeType = initialType,
+            issueCategory = initialCategory,
+            areaLabel = "Kalyan East (421306)",
+            estRestorationLabel = null
+        )
     }
-    var issueCategory by remember(isAreaNoticeMode) {
-        mutableStateOf(if (isAreaNoticeMode) "Area-wise Internet Outage" else "Fiber Cable Cut")
-    }
-    var issueDropdownExpanded by remember { mutableStateOf(false) }
-    var priority by remember { mutableStateOf("Important") }
 
-    var titleEn by remember { mutableStateOf("") }
-    var bodyEn by remember { mutableStateOf("") }
-    var titleMr by remember { mutableStateOf("") }
-    var bodyMr by remember { mutableStateOf("") }
+    var selectedType by remember(isAreaNoticeMode) { mutableStateOf(initialType) }
+    var issueCategory by remember(isAreaNoticeMode) { mutableStateOf(initialCategory) }
+    var issueDropdownExpanded by remember { mutableStateOf(false) }
+    var priority by remember(isAreaNoticeMode) { mutableStateOf("Important") }
+
+    var titleEn by remember(isAreaNoticeMode) { mutableStateOf(initialTemplate.titleEn) }
+    var bodyEn by remember(isAreaNoticeMode) { mutableStateOf(initialTemplate.bodyEn) }
+    var titleMr by remember(isAreaNoticeMode) { mutableStateOf(initialTemplate.titleMr) }
+    var bodyMr by remember(isAreaNoticeMode) { mutableStateOf(initialTemplate.bodyMr) }
 
     var audienceScope by remember(isAreaNoticeMode) {
         mutableStateOf(if (isAreaNoticeMode) AudienceScope.AREAS else AudienceScope.ALL)
@@ -189,27 +196,37 @@ fun NocServiceAlertConsoleModule(
         notices.count { it.status.equals("draft", ignoreCase = true) }
     }
 
-    val areaSummaryLabel = remember(audienceScope, selectedAreas, selectedCustomerIds) {
-        when (audienceScope) {
-            AudienceScope.ALL -> "Kalyan East (421306)"
-            AudienceScope.AREAS -> selectedAreas.joinToString(", ").ifBlank { "Kalyan East (421306)" }
-            AudienceScope.SPECIFIC -> "${selectedCustomerIds.size} Selected Subscribers"
-        }
+    fun computeAreaLabel(
+        scope: AudienceScope = audienceScope,
+        areas: Set<String> = selectedAreas,
+        pickedIds: Set<String> = selectedCustomerIds
+    ): String = when (scope) {
+        AudienceScope.ALL -> "Kalyan East (421306)"
+        AudienceScope.AREAS -> areas.joinToString(", ").ifBlank { "Kalyan East (421306)" }
+        AudienceScope.SPECIFIC -> if (pickedIds.isEmpty()) "Selected Subscribers" else "${pickedIds.size} Selected Subscribers"
     }
 
-    fun applyAutoFillTemplate() {
-        val etaLabel = estRestorationMillis.takeIf { it > 0L }?.let { formatConsoleDateTime(it) }
+    fun applyAutoFillTemplate(
+        type: String = selectedType,
+        category: String = issueCategory,
+        areaText: String = computeAreaLabel(),
+        etaMillis: Long = estRestorationMillis,
+        showToast: Boolean = false
+    ) {
+        val etaLabel = etaMillis.takeIf { it > 0L }?.let { formatConsoleDateTime(it) }
         val generated = ServiceAlertTemplates.generate(
-            noticeType = selectedType,
-            issueCategory = issueCategory,
-            areaLabel = areaSummaryLabel,
+            noticeType = type,
+            issueCategory = category,
+            areaLabel = areaText,
             estRestorationLabel = etaLabel
         )
         titleEn = generated.titleEn
         bodyEn = generated.bodyEn
         titleMr = generated.titleMr
         bodyMr = generated.bodyMr
-        onShowMessage("Auto-filled EN + मराठी template for $selectedType!")
+        if (showToast) {
+            onShowMessage("Auto-filled EN + मराठी template for $type!")
+        }
     }
 
     fun buildAlertObject(targetStatus: String, activeFlag: Boolean, pushFlag: Boolean): PushAlert {
@@ -238,12 +255,9 @@ fun NocServiceAlertConsoleModule(
     }
 
     fun clearComposer() {
-        titleEn = ""
-        bodyEn = ""
-        titleMr = ""
-        bodyMr = ""
         estRestorationMillis = 0L
         endTimeMillis = 0L
+        applyAutoFillTemplate(etaMillis = 0L, showToast = false)
     }
 
     LazyColumn(
@@ -458,7 +472,7 @@ fun NocServiceAlertConsoleModule(
                                 modifier = Modifier.weight(1f)
                             )
                             Button(
-                                onClick = { applyAutoFillTemplate() },
+                                onClick = { applyAutoFillTemplate(showToast = true) },
                                 colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF1D4ED8)),
                                 shape = RoundedCornerShape(10.dp),
                                 contentPadding = PaddingValues(horizontal = 12.dp, vertical = 8.dp),
@@ -494,6 +508,11 @@ fun NocServiceAlertConsoleModule(
                                                 selectedType = option.key
                                                 issueCategory = option.defaultIssueCategory
                                                 priority = option.defaultPriority
+                                                applyAutoFillTemplate(
+                                                    type = option.key,
+                                                    category = option.defaultIssueCategory,
+                                                    showToast = false
+                                                )
                                             },
                                             color = if (isSelected) NocOrange.copy(alpha = 0.2f) else NocFieldBg,
                                             border = BorderStroke(1.5.dp, if (isSelected) NocOrange else NocCardBorder),
@@ -535,10 +554,11 @@ fun NocServiceAlertConsoleModule(
 
                         // Detailed Issue Category Dropdown
                         Text(
-                            text = "Detailed Issue Category",
+                            text = "DETAILED ISSUE CATEGORY",
                             color = NocTextMuted,
-                            fontSize = 11.5.sp,
-                            fontWeight = FontWeight.Bold
+                            fontSize = 11.sp,
+                            fontWeight = FontWeight.ExtraBold,
+                            letterSpacing = 0.7.sp
                         )
                         ExposedDropdownMenuBox(
                             expanded = issueDropdownExpanded,
@@ -580,6 +600,19 @@ fun NocServiceAlertConsoleModule(
                                         onClick = {
                                             issueCategory = cat
                                             issueDropdownExpanded = false
+                                            val mappedType = when (cat) {
+                                                "Service Restored" -> "Service Restored"
+                                                "Server Maintenance", "Planned Maintenance" -> "Maintenance"
+                                                "Fiber Cable Cut" -> "Fiber Cut"
+                                                "Upstream ISP Problem" -> "Slow Internet"
+                                                else -> selectedType
+                                            }
+                                            selectedType = mappedType
+                                            applyAutoFillTemplate(
+                                                type = mappedType,
+                                                category = cat,
+                                                showToast = false
+                                            )
                                         }
                                     )
                                 }
@@ -735,7 +768,13 @@ fun NocServiceAlertConsoleModule(
                             AudienceScope.entries.forEach { scope ->
                                 val selected = audienceScope == scope
                                 Surface(
-                                    onClick = { audienceScope = scope },
+                                    onClick = {
+                                        audienceScope = scope
+                                        applyAutoFillTemplate(
+                                            areaText = computeAreaLabel(scope = scope),
+                                            showToast = false
+                                        )
+                                    },
                                     color = if (selected) NocCyan.copy(alpha = 0.14f) else NocFieldBg,
                                     border = BorderStroke(1.2.dp, if (selected) NocCyan else NocCardBorder),
                                     shape = RoundedCornerShape(10.dp),
@@ -787,7 +826,12 @@ fun NocServiceAlertConsoleModule(
                                     FilterChip(
                                         selected = checked,
                                         onClick = {
-                                            selectedAreas = if (checked) selectedAreas - area else selectedAreas + area
+                                            val updatedAreas = if (checked) selectedAreas - area else selectedAreas + area
+                                            selectedAreas = updatedAreas
+                                            applyAutoFillTemplate(
+                                                areaText = computeAreaLabel(areas = updatedAreas),
+                                                showToast = false
+                                            )
                                         },
                                         label = { Text(area, fontSize = 11.sp, fontWeight = FontWeight.SemiBold) },
                                         colors = FilterChipDefaults.filterChipColors(
@@ -890,9 +934,13 @@ fun NocServiceAlertConsoleModule(
                                     ?: (System.currentTimeMillis() + 2 * 3600 * 1000L)
                                 showDateTimePicker(context, seed) { picked ->
                                     estRestorationMillis = picked
+                                    applyAutoFillTemplate(etaMillis = picked, showToast = false)
                                 }
                             },
-                            onReset = { estRestorationMillis = 0L },
+                            onReset = {
+                                estRestorationMillis = 0L
+                                applyAutoFillTemplate(etaMillis = 0L, showToast = false)
+                            },
                             resetLabel = "Clear"
                         )
 
@@ -927,10 +975,11 @@ fun NocServiceAlertConsoleModule(
                             verticalAlignment = Alignment.CenterVertically
                         ) {
                             Text(
-                                text = "Live Bilingual Preview",
+                                text = "LIVE BILINGUAL PREVIEW",
                                 color = NocTextWhite,
-                                fontSize = 15.sp,
-                                fontWeight = FontWeight.ExtraBold
+                                fontSize = 13.5.sp,
+                                fontWeight = FontWeight.ExtraBold,
+                                letterSpacing = 0.8.sp
                             )
                             NocStatusChip("Firestore: notices", NocGreen)
                         }
