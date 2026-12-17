@@ -783,6 +783,13 @@ class OneClickFirestoreBackend(context: Context) {
                 ?: doc.get("build_number")
         ) ?: 0
 
+        val fileName = readStringField(
+            doc,
+            "fileName",
+            "file_name",
+            "apkFileName",
+            "apk_file_name"
+        )
         val rawApkUrl = readStringField(
             doc,
             "apkUrl",
@@ -796,6 +803,8 @@ class OneClickFirestoreBackend(context: Context) {
         val resolvedApkUrl = rawApkUrl?.takeIf {
             it.startsWith("http://", ignoreCase = true) ||
                 it.startsWith("https://", ignoreCase = true)
+        } ?: fileName?.takeIf { it.isNotBlank() }?.let {
+            "${OneClickCatalog.WEBSITE_BASE_URL.trimEnd('/')}/${it.trimStart('/')}"
         } ?: OneClickCatalog.WEBSITE_BASE_URL
 
         val notes = readStringField(
