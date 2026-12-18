@@ -200,7 +200,8 @@ fun AppContent() {
 
     var showSplash by remember { mutableStateOf(true) }
     LaunchedEffect(Unit) {
-        // Check GitHub Releases for newer APK version on startup
+        // Immediate direct HTTPS Firestore REST + GitHub Releases update check on startup
+        viewModel.checkUpdateOnOpenOrResume()
         val currentVersion = OneClickFirebaseMessagingService.getAppVersionName(context)
         val releasesUrl = context.getString(R.string.github_releases_api_url)
         viewModel.checkForAppUpdate(currentVersion, releasesUrl)
@@ -678,7 +679,12 @@ private fun OneClickMainHost(viewModel: OneClickViewModel) {
                                 siteSettings = siteSettings,
                                 requestsState = requestsState,
                                 androidUpdateStatus = androidUpdateStatus,
-                                onCheckUpdateClick = { viewModel.checkUpdateNow() },
+                                onCheckUpdateClick = {
+                                    viewModel.checkUpdateNow()
+                                    val currentVersion = OneClickFirebaseMessagingService.getAppVersionName(context)
+                                    val releasesUrl = context.getString(R.string.github_releases_api_url)
+                                    viewModel.checkForAppUpdate(currentVersion, releasesUrl)
+                                },
                                 onPinChange = { viewModel.updatePinCheck(it) },
                                 onBookConnectionClick = { planLabel -> viewModel.openBookingWithPlan(planLabel) },
                                 onRenewPlanClick = { plan, amt, speed, days -> viewModel.openCheckout(plan, amt, speed, days) },

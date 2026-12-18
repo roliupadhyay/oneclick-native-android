@@ -375,53 +375,81 @@ class OneClickBackendClient {
 
                 val json = JSONObject(raw)
                 val tag = json.optString("tag_name").trim()
-                val latestClean = tag.removePrefix("v").removePrefix("V")
-                if (latestClean.isBlank() || !isNewerVersion(latestClean, currentVersionName)) {
-                    return@withContext null
+                val releaseName = json.optString("name").trim()
+                val versionRegex = Regex("""v(\d+(?:\.\d+)?)""", RegexOption.IGNORE_CASE)
+
+                var bestIndex = 0
+                var bestLabel = ""
+                var bestDownloadUrl = json.optString("html_url")
+
+                // Check tag_name and release name (e.g. "OneClick Internet Latest APK (v52)")
+                listOf(tag, releaseName).forEach { source ->
+                    versionRegex.findAll(source).forEach { match ->
+                        val candidateLabel = "v${match.groupValues[1]}"
+                        val idx = com.example.data.AndroidUpdateConfig.parseBuildIndexFromLabel(candidateLabel)
+                        if (idx > bestIndex) {
+                            bestIndex = idx
+                            bestLabel = candidateLabel
+                        }
+                    }
                 }
 
-                var downloadUrl = json.optString("html_url")
+                // Scan APK assets and pick the highest versioned OneClickInternet-vXX.apk
                 val assets = json.optJSONArray("assets")
+                var fallbackApkUrl = ""
                 if (assets != null) {
                     for (i in 0 until assets.length()) {
                         val asset = assets.optJSONObject(i) ?: continue
                         val name = asset.optString("name")
                         val browserUrl = asset.optString("browser_download_url")
-                        if (name.endsWith(".apk", ignoreCase = true) && browserUrl.isNotBlank()) {
-                            downloadUrl = browserUrl
-                            break
+                        if (!name.endsWith(".apk", ignoreCase = true) || browserUrl.isBlank()) continue
+                        if (fallbackApkUrl.isBlank()) fallbackApkUrl = browserUrl
+
+                        val match = versionRegex.find(name)
+                        if (match != null) {
+                            val assetLabel = "v${match.groupValues[1]}"
+                            val assetIdx = com.example.data.AndroidUpdateConfig.parseBuildIndexFromLabel(assetLabel)
+                            if (assetIdx >= bestIndex) {
+                                bestIndex = assetIdx
+                                bestLabel = assetLabel
+                                bestDownloadUrl = browserUrl
+                            }
                         }
                     }
                 }
 
+                if (bestDownloadUrl.isBlank() || !bestDownloadUrl.endsWith(".apk", ignoreCase = true)) {
+                    if (fallbackApkUrl.isNotBlank()) bestDownloadUrl = fallbackApkUrl
+                }
+
+                val currentIndex = maxOf(
+                    com.example.BuildConfig.INSTALLED_BUILD_INDEX,
+                    com.example.data.AndroidUpdateConfig.parseBuildIndexFromLabel(currentVersionName)
+                )
+                if (bestIndex <= currentIndex || bestIndex <= 0) {
+                    return@withContext null
+                }
+
+                val resolvedLabel = bestLabel.ifBlank {
+                    com.example.data.AndroidUpdateConfig.formatVersionLabelFromIndex(bestIndex)
+                }
                 val notes = json.optString("body")
-                    .ifBlank { "Performance improvements, latest Kalyan East fiber plans & stability updates." }
+                    .ifBlank { "New version $resolvedLabel is now live with performance improvements and fixes. Please update now." }
                     .take(360)
 
                 AppUpdateInfo(
-                    latestVersion = latestClean,
-                    currentVersion = currentVersionName,
+                    latestVersion = resolvedLabel,
+                    currentVersion = com.example.BuildConfig.INSTALLED_VERSION_LABEL,
                     releaseNotes = notes,
-                    downloadUrl = downloadUrl
+                    downloadUrl = bestDownloadUrl,
+                    latestVersionNumber = bestIndex,
+                    currentVersionNumber = currentIndex
                 )
             }
         } catch (e: Exception) {
             Log.d(TAG, "GitHub update check skipped: ${e.message}")
             null
         }
-    }
-
-    private fun isNewerVersion(latest: String, current: String): Boolean {
-        val latestParts = latest.split(".").map { it.filter(Char::isDigit).toIntOrNull() ?: 0 }
-        val currentParts = current.split(".").map { it.filter(Char::isDigit).toIntOrNull() ?: 0 }
-        val maxLen = maxOf(latestParts.size, currentParts.size)
-        for (i in 0 until maxLen) {
-            val l = latestParts.getOrElse(i) { 0 }
-            val c = currentParts.getOrElse(i) { 0 }
-            if (l > c) return true
-            if (l < c) return false
-        }
-        return false
     }
 
     private fun parseVerifiedFlag(raw: String): Boolean {

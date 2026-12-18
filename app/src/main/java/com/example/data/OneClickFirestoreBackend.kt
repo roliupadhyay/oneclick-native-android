@@ -14,11 +14,13 @@ import com.google.firebase.firestore.SetOptions
 import com.google.firebase.firestore.Source
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.channels.awaitClose
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.callbackFlow
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.tasks.await
 import kotlinx.coroutines.withContext
+import kotlinx.coroutines.withTimeoutOrNull
 import okhttp3.OkHttpClient
 import okhttp3.Request
 import org.json.JSONObject
@@ -28,6 +30,7 @@ import java.util.Date
 import java.util.Locale
 import java.util.TimeZone
 import java.util.concurrent.TimeUnit
+import java.util.concurrent.atomic.AtomicInteger
 
 class OneClickFirestoreBackend(context: Context) {
 
@@ -729,28 +732,40 @@ class OneClickFirestoreBackend(context: Context) {
         awaitClose { registration.remove() }
     }
 
-    // 5b. Real-time snapshot listener for 'app_config/android_update' with direct HTTPS REST API fallback
+    // 5b. Real-time snapshot listener for 'app_config/android_update' with REST-first check & retry
     fun observeAndroidUpdateConfig(): Flow<AndroidUpdateConfig> = callbackFlow {
-        var latestEmittedVersion = 0
+        val highestEmitted = AtomicInteger(0)
         var hasValidRestResult = false
 
-        val restJob = launch {
+        suspend fun runRestCheckAndEmit(): Result<AndroidUpdateConfig> {
             val restResult = fetchAndroidUpdateConfigViaRest()
             restResult.onSuccess { restConfig ->
-                hasValidRestResult = true
-                if (restConfig.latestVersion >= latestEmittedVersion) {
-                    latestEmittedVersion = restConfig.latestVersion
-                    trySend(restConfig)
+                if (restConfig.latestVersion > 0) {
+                    hasValidRestResult = true
+                    if (restConfig.latestVersion >= highestEmitted.get()) {
+                        highestEmitted.set(restConfig.latestVersion)
+                        trySend(restConfig)
+                    }
                 }
-            }.onFailure { restErr ->
-                if (db == null) {
-                    trySend(
-                        AndroidUpdateConfig(
-                            latestVersion = 0,
-                            errorMessage = restErr.localizedMessage ?: "Unable to reach update server",
-                            checkedOnce = true
+            }
+            return restResult
+        }
+
+        val restJob = launch {
+            val firstAttempt = runRestCheckAndEmit()
+            if (firstAttempt.isFailure || (firstAttempt.getOrNull()?.latestVersion ?: 0) <= 0) {
+                delay(2500L)
+                val retryAttempt = runRestCheckAndEmit()
+                retryAttempt.onFailure { restErr ->
+                    if (!hasValidRestResult && highestEmitted.get() == 0 && db == null) {
+                        trySend(
+                            AndroidUpdateConfig(
+                                latestVersion = 0,
+                                errorMessage = restErr.localizedMessage ?: "Unable to reach update server",
+                                checkedOnce = true
+                            )
                         )
-                    )
+                    }
                 }
             }
         }
@@ -763,15 +778,9 @@ class OneClickFirestoreBackend(context: Context) {
                     val errText = error.localizedMessage ?: "Firestore read error"
                     Log.w(TAG, "Android update listener error ($errText), verifying via REST API", error)
                     launch {
-                        val fallback = fetchAndroidUpdateConfigViaRest()
-                        fallback.onSuccess { restConfig ->
-                            hasValidRestResult = true
-                            if (restConfig.latestVersion >= latestEmittedVersion) {
-                                latestEmittedVersion = restConfig.latestVersion
-                                trySend(restConfig)
-                            }
-                        }.onFailure { restErr ->
-                            if (!hasValidRestResult) {
+                        val fallback = runRestCheckAndEmit()
+                        fallback.onFailure { restErr ->
+                            if (!hasValidRestResult && highestEmitted.get() == 0) {
                                 trySend(
                                     AndroidUpdateConfig(
                                         latestVersion = 0,
@@ -785,8 +794,9 @@ class OneClickFirestoreBackend(context: Context) {
                     return@addSnapshotListener
                 }
                 val parsed = parseAndroidUpdateSnapshot(doc)
-                if (parsed.latestVersion >= latestEmittedVersion) {
-                    latestEmittedVersion = parsed.latestVersion
+                // Ignore empty/cached zero snapshots so they never wipe out a valid REST result
+                if (parsed.latestVersion > 0 && parsed.latestVersion >= highestEmitted.get()) {
+                    highestEmitted.set(parsed.latestVersion)
                     trySend(parsed)
                 }
             }
@@ -798,44 +808,40 @@ class OneClickFirestoreBackend(context: Context) {
     }
 
     suspend fun fetchAndroidUpdateConfigNow(): AndroidUpdateConfig {
+        // 1. Direct HTTPS REST API FIRST (~200ms, immune to Firestore gRPC stalls/cache)
+        val restResult = fetchAndroidUpdateConfigViaRest()
+        val restConfig = restResult.getOrNull()?.takeIf { it.latestVersion > 0 }
+        if (restConfig != null) {
+            return restConfig
+        }
+
+        // 2. Bounded Firestore SDK fallback (never blocks longer than 3.5s)
         val firestore = db
         val sdkResult: AndroidUpdateConfig? = if (firestore != null) {
-            try {
-                val docRef = firestore.collection(COLLECTION_APP_CONFIG).document(DOC_ANDROID_UPDATE)
-                val snap = try {
-                    docRef.get(Source.SERVER).await()
-                } catch (_: Exception) {
-                    docRef.get().await()
+            withTimeoutOrNull(3500L) {
+                try {
+                    val docRef = firestore.collection(COLLECTION_APP_CONFIG).document(DOC_ANDROID_UPDATE)
+                    val snap = try {
+                        docRef.get(Source.SERVER).await()
+                    } catch (_: Exception) {
+                        docRef.get().await()
+                    }
+                    parseAndroidUpdateSnapshot(snap).takeIf { it.latestVersion > 0 }
+                } catch (e: Exception) {
+                    Log.w(TAG, "Firestore SDK update fallback failed: ${e.message}")
+                    null
                 }
-                parseAndroidUpdateSnapshot(snap)
-            } catch (e: Exception) {
-                Log.w(TAG, "Firestore SDK update fetch failed, using REST API fallback: ${e.message}")
-                null
             }
         } else {
             null
         }
 
-        // Always verify via direct HTTPS REST API when SDK failed or returned empty/older version
-        val restResult = fetchAndroidUpdateConfigViaRest()
-        val restConfig = restResult.getOrNull()
-
-        return when {
-            sdkResult != null && restConfig != null -> {
-                if (restConfig.latestVersion >= sdkResult.latestVersion) restConfig else sdkResult
-            }
-            restConfig != null -> restConfig
-            sdkResult != null -> sdkResult
-            else -> {
-                val err = restResult.exceptionOrNull()?.localizedMessage
-                    ?: "Unable to reach update server. Check mobile data / Wi-Fi."
-                AndroidUpdateConfig(
-                    latestVersion = 0,
-                    errorMessage = err,
-                    checkedOnce = true
-                )
-            }
-        }
+        return sdkResult ?: AndroidUpdateConfig(
+            latestVersion = 0,
+            errorMessage = restResult.exceptionOrNull()?.localizedMessage
+                ?: "Unable to reach update server. Check mobile data / Wi-Fi.",
+            checkedOnce = true
+        )
     }
 
     private suspend fun fetchAndroidUpdateConfigViaRest(): Result<AndroidUpdateConfig> = withContext(Dispatchers.IO) {
@@ -869,24 +875,15 @@ class OneClickFirestoreBackend(context: Context) {
     }
 
     private fun parseAndroidUpdateRestFields(fields: JSONObject): AndroidUpdateConfig {
-        fun readRestRaw(vararg keys: String): Any? {
-            for (key in keys) {
-                val valueObj = fields.optJSONObject(key) ?: continue
-                when {
-                    valueObj.has("integerValue") -> {
-                        val rawInt = valueObj.optString("integerValue").toLongOrNull()
-                        if (rawInt != null) return rawInt
-                    }
-                    valueObj.has("doubleValue") -> {
-                        return valueObj.optDouble("doubleValue")
-                    }
-                    valueObj.has("stringValue") -> {
-                        val rawStr = valueObj.optString("stringValue").trim()
-                        if (rawStr.isNotEmpty()) return rawStr
-                    }
-                }
+        fun readRestNumber(key: String): Int {
+            val valueObj = fields.optJSONObject(key) ?: return 0
+            val raw: Any? = when {
+                valueObj.has("integerValue") -> valueObj.optString("integerValue").toLongOrNull()
+                valueObj.has("doubleValue") -> valueObj.optDouble("doubleValue")
+                valueObj.has("stringValue") -> valueObj.optString("stringValue").trim().takeIf { it.isNotEmpty() }
+                else -> null
             }
-            return null
+            return parseAndroidVersionNumber(raw) ?: 0
         }
 
         fun readRestString(vararg keys: String): String? {
@@ -903,28 +900,33 @@ class OneClickFirestoreBackend(context: Context) {
             return null
         }
 
-        val versionNum = parseAndroidVersionNumber(
-            readRestRaw(
-                "buildIndex",
-                "build_index",
-                "latestVersion",
-                "latest_version",
-                "latestBuild",
-                "latest_build",
-                "versionCode",
-                "version_code",
-                "version",
-                "buildNumber",
-                "build_number"
-            )
-        ) ?: 0
-
-        val versionLabel = readRestString(
+        val rawVersionLabel = readRestString(
             "versionLabel",
             "version_label",
             "versionName",
             "version_name"
-        ).orEmpty().ifBlank {
+        ).orEmpty()
+
+        val candidateVersions = listOf(
+            readRestNumber("buildIndex"),
+            readRestNumber("build_index"),
+            readRestNumber("latestVersion"),
+            readRestNumber("latest_version"),
+            readRestNumber("latestBuild"),
+            readRestNumber("latest_build"),
+            readRestNumber("versionCode"),
+            readRestNumber("version_code"),
+            readRestNumber("version"),
+            readRestNumber("buildNumber"),
+            readRestNumber("build_number"),
+            AndroidUpdateConfig.parseBuildIndexFromLabel(rawVersionLabel)
+        )
+        val versionNum = candidateVersions.maxOrNull() ?: 0
+
+        val parsedLabelIndex = AndroidUpdateConfig.parseBuildIndexFromLabel(rawVersionLabel)
+        val versionLabel = if (rawVersionLabel.isNotBlank() && parsedLabelIndex >= versionNum) {
+            if (rawVersionLabel.startsWith("v", ignoreCase = true)) rawVersionLabel else "v$rawVersionLabel"
+        } else {
             AndroidUpdateConfig.formatVersionLabelFromIndex(versionNum)
         }
 
@@ -979,27 +981,34 @@ class OneClickFirestoreBackend(context: Context) {
             )
         }
 
-        val versionNum = parseAndroidVersionNumber(
-            doc.get("buildIndex")
-                ?: doc.get("build_index")
-                ?: doc.get("latestVersion")
-                ?: doc.get("latest_version")
-                ?: doc.get("latestBuild")
-                ?: doc.get("latest_build")
-                ?: doc.get("versionCode")
-                ?: doc.get("version_code")
-                ?: doc.get("version")
-                ?: doc.get("buildNumber")
-                ?: doc.get("build_number")
-        ) ?: 0
-
-        val versionLabel = readStringField(
+        val rawVersionLabel = readStringField(
             doc,
             "versionLabel",
             "version_label",
             "versionName",
             "version_name"
-        ).orEmpty().ifBlank {
+        ).orEmpty()
+
+        val candidateVersions = listOf(
+            parseAndroidVersionNumber(doc.get("buildIndex")) ?: 0,
+            parseAndroidVersionNumber(doc.get("build_index")) ?: 0,
+            parseAndroidVersionNumber(doc.get("latestVersion")) ?: 0,
+            parseAndroidVersionNumber(doc.get("latest_version")) ?: 0,
+            parseAndroidVersionNumber(doc.get("latestBuild")) ?: 0,
+            parseAndroidVersionNumber(doc.get("latest_build")) ?: 0,
+            parseAndroidVersionNumber(doc.get("versionCode")) ?: 0,
+            parseAndroidVersionNumber(doc.get("version_code")) ?: 0,
+            parseAndroidVersionNumber(doc.get("version")) ?: 0,
+            parseAndroidVersionNumber(doc.get("buildNumber")) ?: 0,
+            parseAndroidVersionNumber(doc.get("build_number")) ?: 0,
+            AndroidUpdateConfig.parseBuildIndexFromLabel(rawVersionLabel)
+        )
+        val versionNum = candidateVersions.maxOrNull() ?: 0
+
+        val parsedLabelIndex = AndroidUpdateConfig.parseBuildIndexFromLabel(rawVersionLabel)
+        val versionLabel = if (rawVersionLabel.isNotBlank() && parsedLabelIndex >= versionNum) {
+            if (rawVersionLabel.startsWith("v", ignoreCase = true)) rawVersionLabel else "v$rawVersionLabel"
+        } else {
             AndroidUpdateConfig.formatVersionLabelFromIndex(versionNum)
         }
 
