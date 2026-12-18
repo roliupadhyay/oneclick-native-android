@@ -476,4 +476,24 @@ class OneClickLocalStore(context: Context) {
     fun clearOperatorSession() {
         prefs.edit().remove("oneclick_operator_session").apply()
     }
+
+    fun saveCachedLatestVersion(versionInt: Int, label: String, apkUrl: String) {
+        prefs.edit()
+            .putInt("cached_latest_version", versionInt)
+            .putString("cached_latest_label", label.trim())
+            .putString("cached_apk_url", apkUrl.trim())
+            .apply()
+    }
+
+    fun getCachedLatestVersion(): Int {
+        return prefs.getInt("cached_latest_version", 0)
+    }
+
+    fun getCachedLatestVersionLabel(): String {
+        return prefs.getString("cached_latest_label", "").orEmpty()
+    }
+
+    fun getCachedApkUrl(): String {
+        return prefs.getString("cached_apk_url", "").orEmpty()
+    }
 }

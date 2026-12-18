@@ -101,10 +101,10 @@ jobs:
             def read_int(name):
               v = fields.get(name, {})
               return int(v.get("integerValue") or v.get("doubleValue") or 0)
-            best = max(read_int("buildIndex"), read_int("latestVersion"), 47)
+            best = max(read_int("buildIndex"), read_int("latestVersion"), 52)
             print(best)
           except Exception:
-            print(47)
+            print(52)
           PY
           )
 

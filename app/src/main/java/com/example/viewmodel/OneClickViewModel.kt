@@ -137,7 +137,18 @@ class OneClickViewModel(
 
     private val _availableUpdate = MutableStateFlow<AppUpdateInfo?>(null)
     val availableUpdate: StateFlow<AppUpdateInfo?> = _availableUpdate.asStateFlow()
-    private val _androidUpdateStatus = MutableStateFlow(AndroidUpdateConfig())
+    private val cachedLatestVer = localStore.getCachedLatestVersion()
+    private val cachedLatestLbl = localStore.getCachedLatestVersionLabel()
+    private val cachedApkUrl = localStore.getCachedApkUrl()
+
+    private val _androidUpdateStatus = MutableStateFlow(
+        AndroidUpdateConfig(
+            latestVersion = cachedLatestVer.takeIf { it > 0 } ?: BuildConfig.INSTALLED_BUILD_INDEX,
+            versionLabel = cachedLatestLbl.ifBlank { BuildConfig.INSTALLED_VERSION_LABEL },
+            apkUrl = cachedApkUrl.ifBlank { OneClickCatalog.WEBSITE_BASE_URL },
+            checkedOnce = true
+        )
+    )
     val androidUpdateStatus: StateFlow<AndroidUpdateConfig> = _androidUpdateStatus.asStateFlow()
     private var dismissedUpdateVersion: Int? = null
     private var hasRealtimeUpdateActive: Boolean = false
@@ -223,6 +234,13 @@ class OneClickViewModel(
         // Never replace a known valid server version with an empty/zero error snapshot
         if (config.latestVersion > 0 || existingStatus.latestVersion == 0) {
             _androidUpdateStatus.value = config
+            if (config.latestVersion > 0) {
+                localStore.saveCachedLatestVersion(
+                    config.latestVersion,
+                    config.resolvedLabel,
+                    config.apkUrl
+                )
+            }
         }
 
         if (config.latestVersion > installedIndex) {
