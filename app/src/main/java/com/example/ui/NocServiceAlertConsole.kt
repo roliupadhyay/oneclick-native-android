@@ -27,6 +27,7 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.AutoAwesome
+import android.net.Uri
 import androidx.compose.material.icons.outlined.Campaign
 import androidx.compose.material.icons.outlined.CheckCircle
 import androidx.compose.material.icons.outlined.DeleteOutline
@@ -40,7 +41,9 @@ import androidx.compose.material.icons.outlined.Refresh
 import androidx.compose.material.icons.outlined.Save
 import androidx.compose.material.icons.outlined.Schedule
 import androidx.compose.material.icons.outlined.Search
+import androidx.compose.material.icons.outlined.Share
 import androidx.compose.material.icons.outlined.WarningAmber
+import com.example.data.OneClickCatalog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Checkbox
@@ -1080,6 +1083,32 @@ fun NocServiceAlertConsoleModule(
                             Icon(Icons.Outlined.NotificationsActive, contentDescription = null, tint = Color.White, modifier = Modifier.size(18.dp))
                             Spacer(Modifier.width(8.dp))
                             Text("Send Push Notification", color = Color.White, fontWeight = FontWeight.ExtraBold, fontSize = 14.sp)
+                        }
+
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.spacedBy(8.dp)
+                        ) {
+                            OutlinedButton(
+                                onClick = {
+                                    if (titleEn.isBlank() || bodyEn.isBlank()) {
+                                        onShowMessage("Enter title and message to share on WhatsApp.")
+                                    } else {
+                                        val shareText = Uri.encode("🚀 *${titleEn.trim()}*\n\n${bodyEn.trim()}\n\n*मराठी:* ${titleMr.trim()}\n${bodyMr.trim()}\n\n📞 OneClick Support: ${OneClickCatalog.SUPPORT_PHONE}")
+                                        val waUrl = "https://api.whatsapp.com/send?text=$shareText"
+                                        launchExternalUrl(context, waUrl, onShowMessage)
+                                    }
+                                },
+                                border = BorderStroke(1.dp, Color(0xFF22C55E)),
+                                shape = RoundedCornerShape(12.dp),
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .heightIn(min = 48.dp)
+                            ) {
+                                Icon(Icons.Outlined.Share, contentDescription = null, tint = Color(0xFF22C55E), modifier = Modifier.size(18.dp))
+                                Spacer(Modifier.width(6.dp))
+                                Text("Share Notice Directly via WhatsApp", color = Color(0xFF22C55E), fontSize = 13.sp, fontWeight = FontWeight.Bold)
+                            }
                         }
 
                         Row(
