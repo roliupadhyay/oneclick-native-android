@@ -157,7 +157,7 @@ jobs:
         run: |
           UPDATED_AT=$(date -u +"%Y-%m-%dT%H:%M:%SZ")
           FILE_NAME="OneClickInternet-${VITE_APP_VERSION_LABEL}.apk"
-          APK_URL="https://oneclickinternetbroadbandservices.com/${FILE_NAME}"
+          APK_URL="https://github.com/roliupadhyay/oneclick-native-android/releases/download/latest/${FILE_NAME}"
           PAYLOAD="{\"fields\":{\"buildIndex\":{\"integerValue\":\"${APP_BUILD_INDEX}\"},\"latestVersion\":{\"integerValue\":\"${APP_BUILD_INDEX}\"},\"versionLabel\":{\"stringValue\":\"${VITE_APP_VERSION_LABEL}\"},\"fileName\":{\"stringValue\":\"${FILE_NAME}\"},\"apkUrl\":{\"stringValue\":\"${APK_URL}\"},\"updatedAt\":{\"timestampValue\":\"${UPDATED_AT}\"}}}"
           ENDPOINT="https://firestore.googleapis.com/v1/projects/oneclick-internet/databases/(default)/documents/app_config/android_update?updateMask.fieldPaths=buildIndex&updateMask.fieldPaths=latestVersion&updateMask.fieldPaths=versionLabel&updateMask.fieldPaths=fileName&updateMask.fieldPaths=apkUrl&updateMask.fieldPaths=updatedAt"
           if [ -n "${FIREBASE_ACCESS_TOKEN:-}" ]; then

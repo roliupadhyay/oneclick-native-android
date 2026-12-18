@@ -430,7 +430,7 @@ fun NocWebsiteSettingsModule(
                 )
                 NocDarkTextField(heroSubtitle, { heroSubtitle = it }, "Website / App Hero Subtitle", singleLine = false, minLines = 2)
                 NocDarkTextField(reviewUrl, { reviewUrl = it }, "Google Review Link", OneClickCatalog.GOOGLE_REVIEW_URL)
-                NocDarkTextField(apkUrl, { apkUrl = it }, "Official Android APK Download URL", "https://github.com/roliupadhyay/oneclick-native-android/releases/latest")
+                NocDarkTextField(apkUrl, { apkUrl = it }, "Official Android APK Download URL", "https://github.com/roliupadhyay/oneclick-native-android/releases/latest/download/OneClickInternet-v58.apk")
 
                 Button(
                     onClick = {
