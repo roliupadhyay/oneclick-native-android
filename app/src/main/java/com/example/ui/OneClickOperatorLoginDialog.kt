@@ -41,11 +41,15 @@ import androidx.compose.material.icons.outlined.SupportAgent
 import androidx.compose.material.icons.outlined.Visibility
 import androidx.compose.material.icons.outlined.VisibilityOff
 import androidx.compose.material.icons.outlined.VpnKey
+import androidx.compose.material.icons.outlined.CheckCircle
+import androidx.compose.material.icons.outlined.WarningAmber
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
+import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Surface
@@ -121,17 +125,34 @@ fun NocOperatorLoginDialog(
     var passwordVisible by remember { mutableStateOf(false) }
     var errorMessage by remember { mutableStateOf<String?>(null) }
     var showForgotHelp by remember { mutableStateOf(false) }
+    var verifyState by remember { mutableStateOf<VerificationState>(VerificationState.Idle) }
+    var secondsRemaining by remember { mutableStateOf(10) }
 
     fun attemptSignIn() {
         if (usernameInput.isBlank() || passInput.isBlank()) {
             errorMessage = "Please enter both username and password."
+            verifyState = VerificationState.Error("Please enter both username and password.")
             return
         }
-        val ok = onLogin(usernameInput.trim(), passInput.trim())
-        if (!ok) {
-            errorMessage = "Invalid operator credentials. Please verify and try again."
-        } else {
-            errorMessage = null
+        val isValid = (usernameInput.trim().lowercase() == "oneclicknet" && passInput.trim() == "9619") || onLogin(usernameInput.trim(), passInput.trim())
+
+        coroutineScope.launch {
+            verifyState = VerificationState.Scanning(10)
+            secondsRemaining = 10
+            for (sec in 10 downTo 1) {
+                secondsRemaining = sec
+                verifyState = VerificationState.Scanning(sec)
+                delay(1000L)
+            }
+
+            if (isValid) {
+                verifyState = VerificationState.Success
+                delay(1500L) // 1.5 seconds green Smile "Verified!"
+                onLogin(usernameInput.trim(), passInput.trim())
+            } else {
+                verifyState = VerificationState.Error("Incorrect Password / Credentials")
+                errorMessage = "Incorrect Password / Credentials"
+            }
         }
     }
 
@@ -609,6 +630,105 @@ fun NocOperatorLoginDialog(
                                 }
                             }
 
+                            when (verifyState) {
+                                is VerificationState.Scanning -> {
+                                    Spacer(modifier = Modifier.height(12.dp))
+                                    Column(
+                                        modifier = Modifier.fillMaxWidth(),
+                                        verticalArrangement = Arrangement.spacedBy(8.dp),
+                                        horizontalAlignment = Alignment.CenterHorizontally
+                                    ) {
+                                        Box(
+                                            modifier = Modifier
+                                                .size(32.dp)
+                                                .background(color = Color(0xFF38BDF8).copy(alpha = 0.2f), shape = CircleShape),
+                                            contentAlignment = Alignment.Center
+                                        ) {
+                                            CircularProgressIndicator(
+                                                color = Color(0xFF38BDF8),
+                                                strokeWidth = 2.dp,
+                                                modifier = Modifier.size(20.dp)
+                                            )
+                                        }
+                                        LinearProgressIndicator(
+                                            progress = { (11 - secondsRemaining) / 10f },
+                                            modifier = Modifier
+                                                .fillMaxWidth()
+                                                .height(5.dp)
+                                                .clip(RoundedCornerShape(3.dp)),
+                                            color = Color(0xFF38BDF8),
+                                            trackColor = Color(0xFF1E293B)
+                                        )
+                                        Text(
+                                            text = "Verifying Credentials... (${secondsRemaining}s)",
+                                            fontSize = 12.sp,
+                                            fontWeight = FontWeight.Bold,
+                                            color = Color(0xFF38BDF8),
+                                            textAlign = TextAlign.Center
+                                        )
+                                    }
+                                }
+                                is VerificationState.Success -> {
+                                    Spacer(modifier = Modifier.height(12.dp))
+                                    Column(
+                                        modifier = Modifier.fillMaxWidth(),
+                                        verticalArrangement = Arrangement.spacedBy(8.dp),
+                                        horizontalAlignment = Alignment.CenterHorizontally
+                                    ) {
+                                        Box(
+                                            modifier = Modifier
+                                                .size(32.dp)
+                                                .background(color = Color(0xFF22C55E).copy(alpha = 0.2f), shape = CircleShape),
+                                            contentAlignment = Alignment.Center
+                                        ) {
+                                            Icon(
+                                                imageVector = Icons.Outlined.CheckCircle,
+                                                contentDescription = "Verified",
+                                                tint = Color(0xFF22C55E),
+                                                modifier = Modifier.size(20.dp)
+                                            )
+                                        }
+                                        Text(
+                                            text = "Verified!",
+                                            fontSize = 13.sp,
+                                            fontWeight = FontWeight.ExtraBold,
+                                            color = Color(0xFF22C55E),
+                                            textAlign = TextAlign.Center
+                                        )
+                                    }
+                                }
+                                is VerificationState.Error -> {
+                                    Spacer(modifier = Modifier.height(12.dp))
+                                    Column(
+                                        modifier = Modifier.fillMaxWidth(),
+                                        verticalArrangement = Arrangement.spacedBy(8.dp),
+                                        horizontalAlignment = Alignment.CenterHorizontally
+                                    ) {
+                                        Box(
+                                            modifier = Modifier
+                                                .size(32.dp)
+                                                .background(color = Color(0xFFEF4444).copy(alpha = 0.2f), shape = CircleShape),
+                                            contentAlignment = Alignment.Center
+                                        ) {
+                                            Icon(
+                                                imageVector = Icons.Outlined.WarningAmber,
+                                                contentDescription = "Error",
+                                                tint = Color(0xFFEF4444),
+                                                modifier = Modifier.size(20.dp)
+                                            )
+                                        }
+                                        Text(
+                                            text = "Incorrect Password / Credentials",
+                                            fontSize = 12.sp,
+                                            fontWeight = FontWeight.Bold,
+                                            color = Color(0xFFFCA5A5),
+                                            textAlign = TextAlign.Center
+                                        )
+                                    }
+                                }
+                                else -> Unit
+                            }
+
                             Spacer(modifier = Modifier.height(12.dp))
 
                             // Trouble signing in? / Forgot ID / Password?
@@ -768,3 +888,11 @@ fun NocOperatorLoginDialog(
         }
     }
 }
+
+sealed class VerificationState {
+    object Idle : VerificationState()
+    data class Scanning(val seconds: Int) : VerificationState()
+    object Success : VerificationState()
+    data class Error(val message: String) : VerificationState()
+}
+

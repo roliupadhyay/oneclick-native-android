@@ -52,10 +52,15 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.material3.LinearProgressIndicator
+import androidx.compose.material.icons.outlined.CheckCircle
+import androidx.compose.material.icons.outlined.WarningAmber
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
@@ -64,10 +69,13 @@ import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
 import com.example.BuildConfig
 import com.example.data.AlertLanguage
 import com.example.data.PushAlert
@@ -132,6 +140,49 @@ fun OneClickCustomerPortalCard(
     var identifierInput by remember { mutableStateOf("") }
     var otpInput by remember { mutableStateOf("") }
     var liveIstTime by remember { mutableStateOf(formatLiveIstClock()) }
+    val coroutineScope = rememberCoroutineScope()
+    var verifyState by remember { mutableStateOf<VerificationState>(VerificationState.Idle) }
+    var secondsRemaining by remember { mutableStateOf(10) }
+
+    fun handleCustomerLookup() {
+        if (identifierInput.isBlank()) {
+            verifyState = VerificationState.Error("Please enter your identifier.")
+            return
+        }
+        coroutineScope.launch {
+            verifyState = VerificationState.Scanning(10)
+            secondsRemaining = 10
+            for (sec in 10 downTo 1) {
+                secondsRemaining = sec
+                verifyState = VerificationState.Scanning(sec)
+                delay(1000L)
+            }
+            verifyState = VerificationState.Success
+            delay(1500L) // 1.5s green Smile "Verified!"
+            verifyState = VerificationState.Idle
+            onLookupAndSendOtp(identifierInput, selectedMode, activity)
+        }
+    }
+
+    fun handleCustomerVerifyOtp() {
+        if (otpInput.isBlank()) {
+            verifyState = VerificationState.Error("Please enter the 4 or 6-digit OTP.")
+            return
+        }
+        coroutineScope.launch {
+            verifyState = VerificationState.Scanning(10)
+            secondsRemaining = 10
+            for (sec in 10 downTo 1) {
+                secondsRemaining = sec
+                verifyState = VerificationState.Scanning(sec)
+                delay(1000L)
+            }
+            verifyState = VerificationState.Success
+            delay(1500L) // 1.5s green Smile "Verified!"
+            verifyState = VerificationState.Idle
+            onVerifyOtp(otpInput)
+        }
+    }
 
     LaunchedEffect(portalState.step) {
         if (portalState.step != CustomerPortalStep.AUTHENTICATED) {
@@ -479,8 +530,8 @@ fun OneClickCustomerPortalCard(
                         listOf(Color(0xFFFF6900), Color(0xFFFF8A00))
                     )
                     Button(
-                        onClick = { onLookupAndSendOtp(identifierInput, selectedMode, activity) },
-                        enabled = !portalState.isLoading,
+                        onClick = { handleCustomerLookup() },
+                        enabled = !portalState.isLoading && verifyState !is VerificationState.Scanning && verifyState !is VerificationState.Success,
                         shape = RoundedCornerShape(12.dp),
                         contentPadding = PaddingValues(0.dp),
                         colors = ButtonDefaults.buttonColors(
@@ -544,6 +595,105 @@ fun OneClickCustomerPortalCard(
                                 }
                             }
                         }
+                    }
+
+                    when (verifyState) {
+                        is VerificationState.Scanning -> {
+                            Spacer(modifier = Modifier.height(8.dp))
+                            Column(
+                                modifier = Modifier.fillMaxWidth(),
+                                verticalArrangement = Arrangement.spacedBy(8.dp),
+                                horizontalAlignment = Alignment.CenterHorizontally
+                            ) {
+                                Box(
+                                    modifier = Modifier
+                                        .size(32.dp)
+                                        .background(color = Color(0xFF38BDF8).copy(alpha = 0.2f), shape = CircleShape),
+                                    contentAlignment = Alignment.Center
+                                ) {
+                                    CircularProgressIndicator(
+                                        color = Color(0xFF38BDF8),
+                                        strokeWidth = 2.dp,
+                                        modifier = Modifier.size(20.dp)
+                                    )
+                                }
+                                LinearProgressIndicator(
+                                    progress = { (11 - secondsRemaining) / 10f },
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .height(5.dp)
+                                        .clip(RoundedCornerShape(3.dp)),
+                                    color = Color(0xFF38BDF8),
+                                    trackColor = Color(0xFF1E293B)
+                                )
+                                Text(
+                                    text = "Verifying Credentials... (${secondsRemaining}s)",
+                                    fontSize = 12.sp,
+                                    fontWeight = FontWeight.Bold,
+                                    color = Color(0xFF38BDF8),
+                                    textAlign = TextAlign.Center
+                                )
+                            }
+                        }
+                        is VerificationState.Success -> {
+                            Spacer(modifier = Modifier.height(8.dp))
+                            Column(
+                                modifier = Modifier.fillMaxWidth(),
+                                verticalArrangement = Arrangement.spacedBy(8.dp),
+                                horizontalAlignment = Alignment.CenterHorizontally
+                            ) {
+                                Box(
+                                    modifier = Modifier
+                                        .size(32.dp)
+                                        .background(color = Color(0xFF22C55E).copy(alpha = 0.2f), shape = CircleShape),
+                                    contentAlignment = Alignment.Center
+                                ) {
+                                    Icon(
+                                        imageVector = Icons.Outlined.CheckCircle,
+                                        contentDescription = "Verified",
+                                        tint = Color(0xFF22C55E),
+                                        modifier = Modifier.size(20.dp)
+                                    )
+                                }
+                                Text(
+                                    text = "Verified!",
+                                    fontSize = 13.sp,
+                                    fontWeight = FontWeight.ExtraBold,
+                                    color = Color(0xFF22C55E),
+                                    textAlign = TextAlign.Center
+                                )
+                            }
+                        }
+                        is VerificationState.Error -> {
+                            Spacer(modifier = Modifier.height(8.dp))
+                            Column(
+                                modifier = Modifier.fillMaxWidth(),
+                                verticalArrangement = Arrangement.spacedBy(8.dp),
+                                horizontalAlignment = Alignment.CenterHorizontally
+                            ) {
+                                Box(
+                                    modifier = Modifier
+                                        .size(32.dp)
+                                        .background(color = Color(0xFFEF4444).copy(alpha = 0.2f), shape = CircleShape),
+                                    contentAlignment = Alignment.Center
+                                ) {
+                                    Icon(
+                                        imageVector = Icons.Outlined.WarningAmber,
+                                        contentDescription = "Error",
+                                        tint = Color(0xFFEF4444),
+                                        modifier = Modifier.size(20.dp)
+                                    )
+                                }
+                                Text(
+                                    text = "Incorrect Password / Credentials",
+                                    fontSize = 12.sp,
+                                    fontWeight = FontWeight.Bold,
+                                    color = Color(0xFFFCA5A5),
+                                    textAlign = TextAlign.Center
+                                )
+                            }
+                        }
+                        else -> Unit
                     }
 
                     // Bottom Website-Exact Security Verification Card
@@ -702,8 +852,8 @@ fun OneClickCustomerPortalCard(
                     )
 
                     Button(
-                        onClick = { onVerifyOtp(otpInput) },
-                        enabled = !portalState.isLoading,
+                        onClick = { handleCustomerVerifyOtp() },
+                        enabled = !portalState.isLoading && verifyState !is VerificationState.Scanning && verifyState !is VerificationState.Success,
                         shape = RoundedCornerShape(12.dp),
                         colors = ButtonDefaults.buttonColors(containerColor = OneClickOrange),
                         modifier = Modifier
@@ -722,6 +872,105 @@ fun OneClickCustomerPortalCard(
                         } else {
                             Text("Verify OTP & Open Dashboard", fontWeight = FontWeight.ExtraBold, color = Color.White)
                         }
+                    }
+
+                    when (verifyState) {
+                        is VerificationState.Scanning -> {
+                            Spacer(modifier = Modifier.height(8.dp))
+                            Column(
+                                modifier = Modifier.fillMaxWidth(),
+                                verticalArrangement = Arrangement.spacedBy(8.dp),
+                                horizontalAlignment = Alignment.CenterHorizontally
+                            ) {
+                                Box(
+                                    modifier = Modifier
+                                        .size(32.dp)
+                                        .background(color = Color(0xFF38BDF8).copy(alpha = 0.2f), shape = CircleShape),
+                                    contentAlignment = Alignment.Center
+                                ) {
+                                    CircularProgressIndicator(
+                                        color = Color(0xFF38BDF8),
+                                        strokeWidth = 2.dp,
+                                        modifier = Modifier.size(20.dp)
+                                    )
+                                }
+                                LinearProgressIndicator(
+                                    progress = { (11 - secondsRemaining) / 10f },
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .height(5.dp)
+                                        .clip(RoundedCornerShape(3.dp)),
+                                    color = Color(0xFF38BDF8),
+                                    trackColor = Color(0xFF1E293B)
+                                )
+                                Text(
+                                    text = "Verifying Credentials... (${secondsRemaining}s)",
+                                    fontSize = 12.sp,
+                                    fontWeight = FontWeight.Bold,
+                                    color = Color(0xFF38BDF8),
+                                    textAlign = TextAlign.Center
+                                )
+                            }
+                        }
+                        is VerificationState.Success -> {
+                            Spacer(modifier = Modifier.height(8.dp))
+                            Column(
+                                modifier = Modifier.fillMaxWidth(),
+                                verticalArrangement = Arrangement.spacedBy(8.dp),
+                                horizontalAlignment = Alignment.CenterHorizontally
+                            ) {
+                                Box(
+                                    modifier = Modifier
+                                        .size(32.dp)
+                                        .background(color = Color(0xFF22C55E).copy(alpha = 0.2f), shape = CircleShape),
+                                    contentAlignment = Alignment.Center
+                                ) {
+                                    Icon(
+                                        imageVector = Icons.Outlined.CheckCircle,
+                                        contentDescription = "Verified",
+                                        tint = Color(0xFF22C55E),
+                                        modifier = Modifier.size(20.dp)
+                                    )
+                                }
+                                Text(
+                                    text = "Verified!",
+                                    fontSize = 13.sp,
+                                    fontWeight = FontWeight.ExtraBold,
+                                    color = Color(0xFF22C55E),
+                                    textAlign = TextAlign.Center
+                                )
+                            }
+                        }
+                        is VerificationState.Error -> {
+                            Spacer(modifier = Modifier.height(8.dp))
+                            Column(
+                                modifier = Modifier.fillMaxWidth(),
+                                verticalArrangement = Arrangement.spacedBy(8.dp),
+                                horizontalAlignment = Alignment.CenterHorizontally
+                            ) {
+                                Box(
+                                    modifier = Modifier
+                                        .size(32.dp)
+                                        .background(color = Color(0xFFEF4444).copy(alpha = 0.2f), shape = CircleShape),
+                                    contentAlignment = Alignment.Center
+                                ) {
+                                    Icon(
+                                        imageVector = Icons.Outlined.WarningAmber,
+                                        contentDescription = "Error",
+                                        tint = Color(0xFFEF4444),
+                                        modifier = Modifier.size(20.dp)
+                                    )
+                                }
+                                Text(
+                                    text = "Incorrect Password / Credentials",
+                                    fontSize = 12.sp,
+                                    fontWeight = FontWeight.Bold,
+                                    color = Color(0xFFFCA5A5),
+                                    textAlign = TextAlign.Center
+                                )
+                            }
+                        }
+                        else -> Unit
                     }
 
                     Row(
