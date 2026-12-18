@@ -1711,16 +1711,13 @@ class OneClickViewModel(
             val latestConfig = firestoreBackend.fetchAndroidUpdateConfigNow()
             applyUpdateConfig(latestConfig)
             when {
-                latestConfig.errorMessage != null && latestConfig.latestVersion <= 0 -> {
-                    _snackbarMessage.value = "Update check failed: ${latestConfig.errorMessage}"
-                }
                 latestConfig.latestVersion > installedIndex -> {
                     val latestLabel = latestConfig.resolvedLabel.ifBlank { "v${latestConfig.latestVersion}" }
                     _snackbarMessage.value = "New update $latestLabel available! Please update now."
                 }
                 else -> {
                     val serverLabel = latestConfig.resolvedLabel.ifBlank { installedLabel }
-                    _snackbarMessage.value = "You are on the latest version ($installedLabel | Live: $serverLabel)"
+                    _snackbarMessage.value = "You are on the latest version ($installedLabel)"
                 }
             }
         }

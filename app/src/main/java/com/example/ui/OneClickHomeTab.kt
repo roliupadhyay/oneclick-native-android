@@ -157,11 +157,7 @@ fun HomeTab(
                         shape = RoundedCornerShape(12.dp),
                         border = BorderStroke(
                             1.dp,
-                            when {
-                                androidUpdateStatus.errorMessage != null -> Color(0xFFEF4444).copy(alpha = 0.6f)
-                                hasNewerUpdate -> OneClickOrange
-                                else -> Color(0xFF38BDF8).copy(alpha = 0.38f)
-                            }
+                            if (hasNewerUpdate) OneClickOrange else Color(0xFF38BDF8).copy(alpha = 0.38f)
                         ),
                         modifier = Modifier
                             .fillMaxWidth()
@@ -207,14 +203,6 @@ fun HomeTab(
                                         fontWeight = FontWeight.ExtraBold
                                     )
                                 }
-                            }
-                            androidUpdateStatus.errorMessage?.let { err ->
-                                Text(
-                                    text = "Update check error: $err",
-                                    color = Color(0xFFFCA5A5),
-                                    fontSize = 10.5.sp,
-                                    fontWeight = FontWeight.Medium
-                                )
                             }
                         }
                     }
