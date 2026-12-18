@@ -197,6 +197,7 @@ class OneClickViewModel(
     init {
         refreshCustomersSnapshotSilently()
         observeRealtimeAppUpdate()
+        checkUpdateOnOpenOrResume()
 
         val savedOperator = localStore.getOperatorSession()
         if (!savedOperator.isNullOrBlank()) {
