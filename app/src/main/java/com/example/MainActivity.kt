@@ -137,12 +137,6 @@ import kotlinx.coroutines.delay
 
 class MainActivity : ComponentActivity() {
 
-    private val notificationPermissionLauncher = registerForActivityResult(
-        ActivityResultContracts.RequestPermission()
-    ) { _ ->
-        OneClickFirebaseMessagingService.initFcmAndSubscribe(this)
-    }
-
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
 
@@ -154,16 +148,6 @@ class MainActivity : ComponentActivity() {
 
         // Create high-importance lock-screen notification channel, subscribe to 'all_customers', and save FCM token
         OneClickFirebaseMessagingService.initFcmAndSubscribe(this)
-
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
-            val granted = ContextCompat.checkSelfPermission(
-                this,
-                Manifest.permission.POST_NOTIFICATIONS
-            ) == PackageManager.PERMISSION_GRANTED
-            if (!granted) {
-                notificationPermissionLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
-            }
-        }
 
         enableEdgeToEdge(
             statusBarStyle = SystemBarStyle.dark(android.graphics.Color.parseColor("#0C1228"))
@@ -198,8 +182,24 @@ fun AppContent() {
         }
     )
 
+    val notificationPermissionLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.RequestPermission()
+    ) { _ ->
+        OneClickFirebaseMessagingService.initFcmAndSubscribe(context)
+    }
+
     var showSplash by remember { mutableStateOf(true) }
     LaunchedEffect(Unit) {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+            val granted = ContextCompat.checkSelfPermission(
+                context,
+                Manifest.permission.POST_NOTIFICATIONS
+            ) == PackageManager.PERMISSION_GRANTED
+            if (!granted) {
+                notificationPermissionLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
+            }
+        }
+
         // Immediate direct HTTPS Firestore REST + GitHub Releases update check on startup
         viewModel.checkUpdateOnOpenOrResume()
         val currentVersion = OneClickFirebaseMessagingService.getAppVersionName(context)

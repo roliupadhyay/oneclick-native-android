@@ -231,16 +231,16 @@ class OneClickViewModel(
         val installedLabel = BuildConfig.INSTALLED_VERSION_LABEL
         val existingStatus = _androidUpdateStatus.value
 
-        // Never replace a known valid server version with an empty/zero error snapshot
-        if (config.latestVersion > 0 || existingStatus.latestVersion == 0) {
+        // Never replace a known valid server version with an empty/zero offline snapshot
+        if (config.latestVersion > 0) {
             _androidUpdateStatus.value = config
-            if (config.latestVersion > 0) {
-                localStore.saveCachedLatestVersion(
-                    config.latestVersion,
-                    config.resolvedLabel,
-                    config.apkUrl
-                )
-            }
+            localStore.saveCachedLatestVersion(
+                config.latestVersion,
+                config.resolvedLabel,
+                config.apkUrl
+            )
+        } else if (!existingStatus.checkedOnce) {
+            _androidUpdateStatus.value = existingStatus.copy(checkedOnce = true)
         }
 
         if (config.latestVersion > installedIndex) {
@@ -256,7 +256,7 @@ class OneClickViewModel(
                     "Your current version ($installedLabel) is outdated. Version $latestLabel is now live with new features and fixes. Please update now to continue."
                 },
                 downloadUrl = config.apkUrl.ifBlank {
-                    "${OneClickCatalog.WEBSITE_BASE_URL.trimEnd('/')}/OneClickInternet-$latestLabel.apk"
+                    "https://github.com/roliupadhyay/oneclick-native-android/releases/latest/download/OneClickInternet-$latestLabel.apk"
                 },
                 latestVersionNumber = config.latestVersion,
                 currentVersionNumber = installedIndex
@@ -1732,6 +1732,11 @@ class OneClickViewModel(
         viewModelScope.launch {
             val info = backendClient.checkGitHubUpdate(currentVersionName, releasesApiUrl)
             if (info != null && info.latestVersionNumber > BuildConfig.INSTALLED_BUILD_INDEX) {
+                localStore.saveCachedLatestVersion(
+                    info.latestVersionNumber,
+                    info.latestVersion,
+                    info.downloadUrl
+                )
                 val currentStatus = _androidUpdateStatus.value
                 if (info.latestVersionNumber > currentStatus.latestVersion) {
                     _androidUpdateStatus.value = AndroidUpdateConfig(

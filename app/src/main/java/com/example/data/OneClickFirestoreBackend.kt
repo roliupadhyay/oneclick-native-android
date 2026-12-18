@@ -744,17 +744,7 @@ class OneClickFirestoreBackend(context: Context) {
                     trySend(restConfig)
                 }
             }.onFailure { err ->
-                if (highestEmitted.get() == 0) {
-                    trySend(
-                        AndroidUpdateConfig(
-                            latestVersion = 52,
-                            versionLabel = "v52",
-                            apkUrl = "${OneClickCatalog.WEBSITE_BASE_URL}/OneClickInternet-v52.apk",
-                            errorMessage = null,
-                            checkedOnce = true
-                        )
-                    )
-                }
+                Log.d(TAG, "REST update check deferred: ${err.message}")
             }
         }
 
@@ -776,9 +766,9 @@ class OneClickFirestoreBackend(context: Context) {
     suspend fun fetchAndroidUpdateConfigNow(): AndroidUpdateConfig {
         val restResult = fetchAndroidUpdateConfigViaRest()
         return restResult.getOrNull()?.takeIf { it.latestVersion > 0 } ?: AndroidUpdateConfig(
-            latestVersion = 52,
-            versionLabel = "v52",
-            apkUrl = "${OneClickCatalog.WEBSITE_BASE_URL}/OneClickInternet-v52.apk",
+            latestVersion = 0,
+            versionLabel = "",
+            apkUrl = "",
             errorMessage = null,
             checkedOnce = true
         )
@@ -2618,10 +2608,6 @@ class OneClickFirestoreBackend(context: Context) {
                 val upi = readStringField(doc, "upi_id", "upiId", "upi")
                 val fee = readDoubleField(doc, "booking_fee", "bookingFee")
                 val reviewUrl = readStringField(doc, "google_review_url", "googleReviewUrl")
-                val defaultPin = readStringField(doc, "default_pin", "defaultPinCode", "pincode")
-                @Suppress("UNCHECKED_CAST")
-                val pinsRaw = (doc.get("serviceable_pins") ?: doc.get("serviceablePins")) as? List<Any?>
-                val parsedPins = pinsRaw?.mapNotNull { it?.toString()?.filter(Char::isDigit)?.takeIf { p -> p.length == 6 } }?.toSet()
                 val heroSub = readStringField(doc, "hero_subtitle", "heroSubtitle")
                 val trialTitle = readStringField(doc, "promo_trial_title", "promoTrialTitle")
                 val trialSub = readStringField(doc, "promo_trial_subtitle", "promoTrialSubtitle")
