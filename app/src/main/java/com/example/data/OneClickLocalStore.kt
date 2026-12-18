@@ -10,8 +10,9 @@ import org.json.JSONObject
 import java.util.UUID
 
 class OneClickLocalStore(context: Context) {
+    private val appContext = context.applicationContext
     private val prefs: SharedPreferences =
-        context.applicationContext.getSharedPreferences("oneclick_portal_store", Context.MODE_PRIVATE)
+        appContext.getSharedPreferences("oneclick_portal_store", Context.MODE_PRIVATE)
 
     private val _requests = MutableStateFlow(loadRequests())
     val requests: StateFlow<List<NewConnectionRequest>> = _requests.asStateFlow()
@@ -166,6 +167,37 @@ class OneClickLocalStore(context: Context) {
         val updated = listOf(alert) + _alerts.value.filterNot { it.id == alert.id }
         _alerts.value = updated
         saveAlerts(updated)
+    }
+
+    fun markNoticesSeen(ids: Collection<String>) {
+        com.example.fcm.OneClickFirebaseMessagingService.markNoticesSeen(appContext, ids)
+    }
+
+    fun handleIncomingAlerts(alerts: List<PushAlert>) {
+        if (alerts.isEmpty()) return
+        if (com.example.OneClickApplication.isInForeground) {
+            markNoticesSeen(alerts.map { it.id })
+            return
+        }
+        val initialized = com.example.fcm.OneClickFirebaseMessagingService.isNoticeTrackerInitialized(appContext)
+        val seenIds = com.example.fcm.OneClickFirebaseMessagingService.getSeenNoticeIds(appContext)
+        if (!initialized) {
+            markNoticesSeen(alerts.map { it.id })
+            return
+        }
+        val unseen = alerts.filter { it.isLiveForCustomers && it.id !in seenIds }
+        unseen.take(3).forEach { alert ->
+            com.example.fcm.OneClickFirebaseMessagingService.showLockScreenNoticeNotification(
+                context = appContext,
+                noticeId = alert.id,
+                title = alert.title,
+                body = alert.body,
+                isEmergency = alert.isEmergency
+            )
+        }
+        if (unseen.size > 3) {
+            markNoticesSeen(unseen.drop(3).map { it.id })
+        }
     }
 
     private fun loadRequests(): List<NewConnectionRequest> {

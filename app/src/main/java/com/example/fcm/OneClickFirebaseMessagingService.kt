@@ -43,6 +43,27 @@ class OneClickFirebaseMessagingService : FirebaseMessagingService() {
         super.onMessageReceived(remoteMessage)
         ensureHighImportanceChannel(applicationContext)
 
+        val msgType = remoteMessage.data["type"].orEmpty()
+        val dataApkUrl = remoteMessage.data["apkUrl"]
+            ?: remoteMessage.data["downloadUrl"]
+            ?: ""
+        val dataBuildIndex = remoteMessage.data["buildIndex"]?.toIntOrNull()
+            ?: remoteMessage.data["latestVersion"]?.toIntOrNull()
+            ?: 0
+        val dataVersionLabel = remoteMessage.data["versionLabel"].orEmpty()
+
+        if ((msgType.equals("app_update", ignoreCase = true) || dataApkUrl.isNotBlank()) &&
+            dataBuildIndex > com.example.BuildConfig.INSTALLED_BUILD_INDEX
+        ) {
+            showLockScreenUpdateNotification(
+                context = applicationContext,
+                latestVersion = dataBuildIndex,
+                downloadUrl = dataApkUrl,
+                latestVersionLabel = dataVersionLabel
+            )
+            return
+        }
+
         val title = remoteMessage.notification?.title
             ?: remoteMessage.data["title"]
             ?: "OneClick Internet Alert"
@@ -50,51 +71,19 @@ class OneClickFirebaseMessagingService : FirebaseMessagingService() {
             ?: remoteMessage.data["body"]
             ?: remoteMessage.data["message"]
             ?: "Tap to view the latest fiber update."
+        val noticeId = remoteMessage.data["noticeId"]
+            ?: remoteMessage.messageId
+            ?: "fcm_${title.hashCode()}_${body.hashCode()}"
+        val isEmergency = remoteMessage.data["priority"].equals("Emergency", ignoreCase = true) ||
+            remoteMessage.data["category"].equals("Outage", ignoreCase = true)
 
-        showLockScreenPriorityNotification(title, body)
-    }
-
-    private fun showLockScreenPriorityNotification(title: String, body: String) {
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
-            val granted = ContextCompat.checkSelfPermission(
-                this,
-                Manifest.permission.POST_NOTIFICATIONS
-            ) == PackageManager.PERMISSION_GRANTED
-            if (!granted) return
-        }
-
-        val intent = Intent(this, MainActivity::class.java).apply {
-            flags = Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP
-        }
-        val pendingIntent = PendingIntent.getActivity(
-            this,
-            0,
-            intent,
-            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
+        showLockScreenNoticeNotification(
+            context = applicationContext,
+            noticeId = noticeId,
+            title = title,
+            body = body,
+            isEmergency = isEmergency
         )
-
-        val largeIcon = BitmapFactory.decodeResource(resources, R.drawable.oneclick_logo)
-        val soundUri = RingtoneManager.getDefaultUri(RingtoneManager.TYPE_NOTIFICATION)
-
-        val notification = NotificationCompat.Builder(this, CHANNEL_ID)
-            .setSmallIcon(R.drawable.ic_stat_oneclick)
-            .setLargeIcon(largeIcon)
-            .setColor(ContextCompat.getColor(this, R.color.oneclick_orange))
-            .setContentTitle(title)
-            .setContentText(body)
-            .setStyle(NotificationCompat.BigTextStyle().bigText(body))
-            .setPriority(NotificationCompat.PRIORITY_MAX)
-            .setVisibility(NotificationCompat.VISIBILITY_PUBLIC)
-            .setCategory(NotificationCompat.CATEGORY_MESSAGE)
-            .setSound(soundUri)
-            .setVibrate(VIBRATION_PATTERN)
-            .setDefaults(NotificationCompat.DEFAULT_ALL)
-            .setAutoCancel(true)
-            .setContentIntent(pendingIntent)
-            .build()
-
-        NotificationManagerCompat.from(this)
-            .notify((System.currentTimeMillis() and 0xFFFFFFF).toInt(), notification)
     }
 
     private fun persistToken(context: Context, token: String) {
@@ -109,7 +98,33 @@ class OneClickFirebaseMessagingService : FirebaseMessagingService() {
         const val CHANNEL_ID = "oneclick_alerts"
         private const val CHANNEL_NAME = "OneClick Alerts"
         private const val CHANNEL_DESC = "Important fiber outage updates, renewals, and Kalyan East offers."
+        private const val BG_SEEN_PREFS = "oneclick_bg_seen"
+        private const val KEY_SEEN_IDS = "seen_notice_ids"
+        private const val KEY_INITIALIZED = "bg_notices_initialized"
         private val VIBRATION_PATTERN = longArrayOf(0L, 350L, 150L, 350L)
+
+        fun markNoticesSeen(context: Context, ids: Collection<String>) {
+            if (ids.isEmpty()) return
+            val prefs = context.applicationContext.getSharedPreferences(BG_SEEN_PREFS, Context.MODE_PRIVATE)
+            val existing = prefs.getStringSet(KEY_SEEN_IDS, emptySet()).orEmpty().toMutableSet()
+            existing.addAll(ids.filter { it.isNotBlank() })
+            // Keep bounded to most recent 100 entries
+            val trimmed = if (existing.size > 100) existing.toList().takeLast(100).toSet() else existing
+            prefs.edit()
+                .putStringSet(KEY_SEEN_IDS, trimmed)
+                .putBoolean(KEY_INITIALIZED, true)
+                .apply()
+        }
+
+        fun getSeenNoticeIds(context: Context): Set<String> {
+            val prefs = context.applicationContext.getSharedPreferences(BG_SEEN_PREFS, Context.MODE_PRIVATE)
+            return prefs.getStringSet(KEY_SEEN_IDS, emptySet()).orEmpty()
+        }
+
+        fun isNoticeTrackerInitialized(context: Context): Boolean {
+            val prefs = context.applicationContext.getSharedPreferences(BG_SEEN_PREFS, Context.MODE_PRIVATE)
+            return prefs.getBoolean(KEY_INITIALIZED, false)
+        }
 
         fun ensureHighImportanceChannel(context: Context) {
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
@@ -173,6 +188,72 @@ class OneClickFirebaseMessagingService : FirebaseMessagingService() {
                 info.versionName ?: "1.0.0"
             } catch (_: Exception) {
                 "1.0.0"
+            }
+        }
+
+        fun showLockScreenNoticeNotification(
+            context: Context,
+            noticeId: String,
+            title: String,
+            body: String,
+            isEmergency: Boolean = false
+        ) {
+            val appCtx = context.applicationContext
+            ensureHighImportanceChannel(appCtx)
+
+            if (noticeId.isNotBlank() && noticeId in getSeenNoticeIds(appCtx)) {
+                return
+            }
+
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+                val granted = ContextCompat.checkSelfPermission(
+                    appCtx,
+                    Manifest.permission.POST_NOTIFICATIONS
+                ) == PackageManager.PERMISSION_GRANTED
+                if (!granted) return
+            }
+
+            val intent = Intent(appCtx, MainActivity::class.java).apply {
+                flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP
+            }
+            val requestCode = (noticeId.hashCode() and 0x7FFF) + 1000
+            val pendingIntent = PendingIntent.getActivity(
+                appCtx,
+                requestCode,
+                intent,
+                PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
+            )
+
+            val largeIcon = BitmapFactory.decodeResource(appCtx.resources, R.drawable.oneclick_logo)
+            val soundUri = RingtoneManager.getDefaultUri(RingtoneManager.TYPE_NOTIFICATION)
+            val cleanBody = body.ifBlank { "Tap to open OneClick Internet for full details." }
+            val displayTitle = if (isEmergency && !title.contains("ALERT", ignoreCase = true)) {
+                "🚨 $title"
+            } else {
+                title
+            }
+
+            val notification = NotificationCompat.Builder(appCtx, CHANNEL_ID)
+                .setSmallIcon(R.drawable.ic_stat_oneclick)
+                .setLargeIcon(largeIcon)
+                .setColor(ContextCompat.getColor(appCtx, R.color.oneclick_orange))
+                .setContentTitle(displayTitle)
+                .setContentText(cleanBody)
+                .setStyle(NotificationCompat.BigTextStyle().bigText(cleanBody))
+                .setPriority(NotificationCompat.PRIORITY_MAX)
+                .setVisibility(NotificationCompat.VISIBILITY_PUBLIC)
+                .setCategory(if (isEmergency) NotificationCompat.CATEGORY_ALARM else NotificationCompat.CATEGORY_MESSAGE)
+                .setSound(soundUri)
+                .setVibrate(VIBRATION_PATTERN)
+                .setDefaults(NotificationCompat.DEFAULT_ALL)
+                .setAutoCancel(true)
+                .setContentIntent(pendingIntent)
+                .build()
+
+            val notifId = 50000 + (noticeId.hashCode() and 0x7FFF)
+            NotificationManagerCompat.from(appCtx).notify(notifId, notification)
+            if (noticeId.isNotBlank()) {
+                markNoticesSeen(appCtx, listOf(noticeId))
             }
         }
 

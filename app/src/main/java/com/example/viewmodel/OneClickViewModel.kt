@@ -431,8 +431,11 @@ class OneClickViewModel(
             if (!merged.containsKey(alert.id)) merged[alert.id] = alert
         }
         val list = merged.values.sortedByDescending { it.createdAtMillis }
+        if (list.isNotEmpty()) {
+            localStore.handleIncomingAlerts(list)
+        }
         list.ifEmpty { OneClickCatalog.defaultAlerts }
-    }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000L), OneClickCatalog.defaultAlerts)
+    }.stateIn(viewModelScope, SharingStarted.Eagerly, OneClickCatalog.defaultAlerts)
 
     val consoleNotices: StateFlow<List<PushAlert>> = firestoreBackend.observeAllConsoleNotices()
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000L), emptyList())
@@ -1124,7 +1127,8 @@ class OneClickViewModel(
                         titleMr = alert.titleMr,
                         bodyMr = alert.bodyMr,
                         targetAreas = alert.targetAreas,
-                        deviceTokens = tokens
+                        deviceTokens = tokens,
+                        noticeId = alert.id
                     )
                     _snackbarMessage.value = if (pushResult.isSuccess) {
                         "Notice saved to Firestore & FCM push sent (all_customers + ${tokens.size} device tokens)!"

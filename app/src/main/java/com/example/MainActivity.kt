@@ -122,6 +122,7 @@ import com.example.ui.TrackAndAdminTab
 import com.example.ui.launchExternalUrl
 import com.example.ui.launchWhatsApp
 import com.example.util.OneClickApkUpdater
+import com.example.worker.OneClickWorkScheduler
 import androidx.compose.runtime.rememberCoroutineScope
 import kotlinx.coroutines.launch
 import android.content.Intent
@@ -148,6 +149,8 @@ class MainActivity : ComponentActivity() {
 
         // Create high-importance lock-screen notification channel, subscribe to 'all_customers', and save FCM token
         OneClickFirebaseMessagingService.initFcmAndSubscribe(this)
+        OneClickWorkScheduler.scheduleBackgroundNotifications(this)
+        handleNotificationIntent(intent)
 
         enableEdgeToEdge(
             statusBarStyle = SystemBarStyle.dark(android.graphics.Color.parseColor("#0C1228"))
@@ -156,6 +159,29 @@ class MainActivity : ComponentActivity() {
             OneClickTheme {
                 AppContent()
             }
+        }
+    }
+
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        setIntent(intent)
+        handleNotificationIntent(intent)
+    }
+
+    override fun onStop() {
+        super.onStop()
+        OneClickWorkScheduler.triggerImmediateBackgroundCheck(this)
+    }
+
+    private fun handleNotificationIntent(intent: Intent?) {
+        val extras = intent?.extras ?: return
+        val apkUrl = extras.getString("apkUrl")
+            ?: extras.getString("downloadUrl")
+            ?: return
+        val buildIndex = extras.getString("buildIndex")?.toIntOrNull()
+            ?: extras.getInt("buildIndex", 0)
+        if (apkUrl.startsWith("http", ignoreCase = true) && buildIndex > BuildConfig.INSTALLED_BUILD_INDEX) {
+            launchExternalUrl(this, apkUrl) {}
         }
     }
 }
@@ -184,8 +210,12 @@ fun AppContent() {
 
     val notificationPermissionLauncher = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.RequestPermission()
-    ) { _ ->
+    ) { granted ->
         OneClickFirebaseMessagingService.initFcmAndSubscribe(context)
+        if (granted) {
+            OneClickWorkScheduler.scheduleBackgroundNotifications(context)
+            OneClickWorkScheduler.triggerImmediateBackgroundCheck(context)
+        }
     }
 
     var showSplash by remember { mutableStateOf(true) }

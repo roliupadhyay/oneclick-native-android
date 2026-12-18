@@ -57,7 +57,7 @@ jobs:
           header = b64(json.dumps({"alg": "RS256", "typ": "JWT"}).encode())
           claim = b64(json.dumps({
               "iss": sa["client_email"],
-              "scope": "https://www.googleapis.com/auth/datastore",
+              "scope": "https://www.googleapis.com/auth/datastore https://www.googleapis.com/auth/firebase.messaging",
               "aud": "https://oauth2.googleapis.com/token",
               "iat": now,
               "exp": now + 3600
@@ -174,4 +174,83 @@ jobs:
               echo "Notice: Firestore REST PATCH returned HTTP $HTTP_CODE. Add FIREBASE_SERVICE_ACCOUNT in GitHub repository secrets if app_config/android_update requires service-account auth."
             fi
           fi
+
+      - name: Send instant FCM background push notification for new APK release
+        run: |
+          FILE_NAME="OneClickInternet-${VITE_APP_VERSION_LABEL}.apk"
+          APK_URL="https://github.com/roliupadhyay/oneclick-native-android/releases/download/latest/${FILE_NAME}"
+          SENT_OK=false
+          if [ -n "${FIREBASE_ACCESS_TOKEN:-}" ]; then
+            FCM_PAYLOAD=$(APK_URL="$APK_URL" python3 - <<'PY'
+          import json, os
+          label = os.environ["VITE_APP_VERSION_LABEL"]
+          idx = os.environ["APP_BUILD_INDEX"]
+          apk_url = os.environ["APK_URL"]
+          payload = {
+              "message": {
+                  "topic": "all_customers",
+                  "notification": {
+                      "title": f"🚀 OneClick Internet Update {label}",
+                      "body": f"New version {label} is now live! Tap to download and update now."
+                  },
+                  "data": {
+                      "type": "app_update",
+                      "buildIndex": str(idx),
+                      "versionLabel": str(label),
+                      "apkUrl": apk_url
+                  },
+                  "android": {
+                      "priority": "high",
+                      "notification": {
+                          "channel_id": "oneclick_alerts",
+                          "notification_priority": "PRIORITY_MAX",
+                          "visibility": "PUBLIC"
+                      }
+                  }
+              }
+          }
+          print(json.dumps(payload))
+          PY
+            )
+            HTTP_CODE=$(curl -sS -o /tmp/fcm_push_resp.txt -w "%{http_code}" \
+              -X POST "https://fcm.googleapis.com/v1/projects/oneclick-internet/messages:send" \
+              -H "Authorization: Bearer ${FIREBASE_ACCESS_TOKEN}" \
+              -H "Content-Type: application/json" \
+              -d "$FCM_PAYLOAD")
+            echo "FCM HTTP $HTTP_CODE"
+            cat /tmp/fcm_push_resp.txt || true
+            if [ "$HTTP_CODE" -lt 400 ]; then
+              SENT_OK=true
+            fi
+          fi
+
+          if [ "$SENT_OK" != "true" ]; then
+            WEB_PUSH_PAYLOAD=$(APK_URL="$APK_URL" python3 - <<'PY'
+          import json, os
+          label = os.environ["VITE_APP_VERSION_LABEL"]
+          idx = os.environ["APP_BUILD_INDEX"]
+          apk_url = os.environ["APK_URL"]
+          print(json.dumps({
+              "title": f"🚀 OneClick Internet Update {label}",
+              "body": f"New version {label} is now live! Tap to download and update now.",
+              "message": f"New version {label} is now live! Tap to download and update now.",
+              "topic": "all_customers",
+              "category": "App Update",
+              "priority": "Emergency",
+              "androidPriority": "high",
+              "channelId": "oneclick_alerts",
+              "type": "app_update",
+              "buildIndex": str(idx),
+              "versionLabel": str(label),
+              "apkUrl": apk_url
+          }))
+          PY
+            )
+            curl -sS -o /tmp/web_push_resp.txt -w "Website Push HTTP %{http_code}\n" \
+              -X POST "https://oneclickinternetbroadbandservices.com/api/send-push" \
+              -H "Content-Type: application/json" \
+              -d "$WEB_PUSH_PAYLOAD" || true
+            cat /tmp/web_push_resp.txt || true
+          fi
+
 

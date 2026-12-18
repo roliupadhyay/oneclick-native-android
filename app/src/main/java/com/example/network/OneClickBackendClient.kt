@@ -315,7 +315,8 @@ class OneClickBackendClient {
         titleMr: String = "",
         bodyMr: String = "",
         targetAreas: List<String> = emptyList(),
-        deviceTokens: List<String> = emptyList()
+        deviceTokens: List<String> = emptyList(),
+        noticeId: String = ""
     ): Result<String> = withContext(Dispatchers.IO) {
         try {
             val payload = JSONObject().apply {
@@ -325,6 +326,10 @@ class OneClickBackendClient {
                 put("topic", topic)
                 put("category", category)
                 put("priority", priority)
+                put("androidPriority", "high")
+                put("channelId", "oneclick_alerts")
+                put("sound", "default")
+                if (noticeId.isNotBlank()) put("noticeId", noticeId)
                 put("noticeType", noticeType)
                 if (issueCategory.isNotBlank()) put("issueCategory", issueCategory)
                 if (titleMr.isNotBlank()) put("titleMr", titleMr.trim())

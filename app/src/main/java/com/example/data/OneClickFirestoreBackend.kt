@@ -774,6 +774,125 @@ class OneClickFirestoreBackend(context: Context) {
         )
     }
 
+    suspend fun fetchLiveNoticesViaRest(): List<PushAlert> = withContext(Dispatchers.IO) {
+        val collected = LinkedHashMap<String, PushAlert>()
+        for (collection in listOf(COLLECTION_NOTICES, COLLECTION_NETWORK_ALERTS)) {
+            try {
+                val url = "https://firestore.googleapis.com/v1/projects/oneclick-internet/databases/(default)/documents/$collection?pageSize=25&t=${System.currentTimeMillis()}"
+                val request = Request.Builder()
+                    .url(url)
+                    .header("Cache-Control", "no-cache, no-store, must-revalidate")
+                    .header("Pragma", "no-cache")
+                    .get()
+                    .build()
+
+                restClient.newCall(request).execute().use { response ->
+                    if (!response.isSuccessful) continue
+                    val body = response.body?.string().orEmpty()
+                    if (body.isBlank()) continue
+                    val root = JSONObject(body)
+                    val docs = root.optJSONArray("documents") ?: continue
+                    for (i in 0 until docs.length()) {
+                        val docObj = docs.optJSONObject(i) ?: continue
+                        val parsed = parseNoticeRestDocument(docObj) ?: continue
+                        if (parsed.isLiveForCustomers && !collected.containsKey(parsed.id)) {
+                            collected[parsed.id] = parsed
+                        }
+                    }
+                }
+            } catch (e: Exception) {
+                Log.d(TAG, "REST $collection fetch skipped: ${e.message}")
+            }
+        }
+        collected.values.sortedByDescending { it.createdAtMillis }
+    }
+
+    private fun parseNoticeRestDocument(docObj: JSONObject): PushAlert? {
+        return try {
+            val fullName = docObj.optString("name")
+            val docId = fullName.substringAfterLast('/').takeIf { it.isNotBlank() } ?: return null
+            val fields = docObj.optJSONObject("fields") ?: JSONObject()
+
+            fun strField(vararg keys: String): String? {
+                for (k in keys) {
+                    val v = fields.optJSONObject(k) ?: continue
+                    if (v.has("stringValue")) {
+                        val s = v.optString("stringValue").trim()
+                        if (s.isNotEmpty()) return s
+                    }
+                }
+                return null
+            }
+
+            fun boolField(vararg keys: String): Boolean? {
+                for (k in keys) {
+                    val v = fields.optJSONObject(k) ?: continue
+                    if (v.has("booleanValue")) return v.optBoolean("booleanValue")
+                    if (v.has("stringValue")) {
+                        val s = v.optString("stringValue").trim().lowercase(Locale.ENGLISH)
+                        if (s == "true") return true
+                        if (s == "false") return false
+                    }
+                }
+                return null
+            }
+
+            fun millisField(vararg keys: String): Long? {
+                for (k in keys) {
+                    val v = fields.optJSONObject(k) ?: continue
+                    when {
+                        v.has("integerValue") -> v.optString("integerValue").toLongOrNull()?.takeIf { it > 0L }?.let { return it }
+                        v.has("doubleValue") -> v.optDouble("doubleValue").toLong().takeIf { it > 0L }?.let { return it }
+                        v.has("timestampValue") -> parseIsoTimestamp(v.optString("timestampValue"))?.let { return it }
+                        v.has("stringValue") -> parseIsoTimestamp(v.optString("stringValue"))?.let { return it }
+                    }
+                }
+                return null
+            }
+
+            val active = boolField("is_active", "active", "isActive") ?: true
+            val rawStatus = strField("status")?.lowercase(Locale.ENGLISH) ?: if (active) "active" else "inactive"
+            if (!active || rawStatus == "draft" || rawStatus == "inactive" || rawStatus == "paused") {
+                return null
+            }
+            val title = strField("titleEn", "title_en", "title", "en", "headline")
+                ?: strField("messageEn", "message_en", "message", "bodyEn", "body_en", "body")
+                ?: return null
+            val body = strField("messageEn", "bodyEn", "body_en", "message_en", "body", "message", "text", "description").orEmpty()
+            val millis = millisField("created_at_ms", "createdAtMillis", "timestamp_ms", "created_at", "timestamp", "createdAt", "updated_at", "updatedAt")
+                ?: parseIsoTimestamp(docObj.optString("updateTime"))
+                ?: parseIsoTimestamp(docObj.optString("createTime"))
+                ?: System.currentTimeMillis()
+            val category = strField("category", "issueCategory", "issue_category", "type") ?: "Notice"
+            val rawNoticeType = strField("type", "noticeType", "notice_type") ?: category
+            val priority = strField("priority", "severity") ?: "Normal"
+            val startMs = millisField("startTimeMillis", "start_time_ms", "startTime", "scheduledStartAt") ?: 0L
+            val endMs = millisField("endTimeMillis", "end_time_ms", "endTime", "scheduledEndAt") ?: 0L
+
+            PushAlert(
+                id = docId,
+                title = title,
+                body = body,
+                titleHi = strField("title_hi", "titleHi", "hi").orEmpty(),
+                bodyHi = strField("body_hi", "message_hi", "bodyHi", "messageHi").orEmpty(),
+                titleMr = strField("titleMr", "title_mr", "mr").orEmpty(),
+                bodyMr = strField("messageMr", "bodyMr", "body_mr", "message_mr").orEmpty(),
+                category = category,
+                timestampLabel = formatMillisDate(millis),
+                createdAtMillis = millis,
+                noticeType = ServiceAlertTemplates.fromTypeSlug(rawNoticeType),
+                issueCategory = strField("issueCategory", "issue_category", "category") ?: category,
+                priority = priority,
+                status = rawStatus,
+                isActive = active,
+                startTimeMillis = startMs,
+                endTimeMillis = endMs
+            )
+        } catch (_: Exception) {
+            null
+        }
+    }
+
     private suspend fun fetchAndroidUpdateConfigViaRest(): Result<AndroidUpdateConfig> = withContext(Dispatchers.IO) {
         try {
             val url = "${ANDROID_UPDATE_REST_ENDPOINT}?t=${System.currentTimeMillis()}"
