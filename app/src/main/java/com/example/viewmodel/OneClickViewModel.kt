@@ -638,7 +638,11 @@ class OneClickViewModel(
             mobileNumber = mobileNumber.trim(),
             email = email.trim(),
             fullAddress = address,
-            pinCode = _pinCheckCode.value.ifBlank { OneClickCatalog.DEFAULT_PIN_CODE },
+            pinCode = if (OneClickCatalog.isServiceablePin(_pinCheckCode.value)) {
+                _pinCheckCode.value
+            } else {
+                OneClickCatalog.DEFAULT_PIN_CODE
+            },
             bookingUtr = utrNumber.trim(),
             selectedPlanName = planName,
             duration = durationLabel,

@@ -28,6 +28,7 @@ import androidx.compose.material.icons.filled.AccountCircle
 import androidx.compose.material.icons.filled.AddCircle
 import androidx.compose.material.icons.filled.AdminPanelSettings
 import androidx.compose.material.icons.filled.Call
+import androidx.compose.material.icons.filled.Cancel
 import androidx.compose.material.icons.filled.Chat
 import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.filled.LocationOn
@@ -248,13 +249,16 @@ fun HomeTab(
                                     onPinChange(it)
                                     val digits = it.filter(Char::isDigit).take(6)
                                     if (digits.length == 6) {
-                                        if (digits in siteSettings.serviceablePins) {
+                                        if (OneClickCatalog.isServiceablePin(digits)) {
                                             pinAvailable = true
-                                            pinCheckedMsg = "Serviceable! Fiber + One IPTV ready in $digits"
+                                            pinCheckedMsg = "Serviceable! Fiber + One IPTV available in Kalyan East ($digits)"
                                         } else {
                                             pinAvailable = false
-                                            pinCheckedMsg = "PIN $digits eligible for priority feasibility check on booking."
+                                            pinCheckedMsg = "Service NOT available at PIN $digits. Service is available only at PIN 421306 (Kalyan East)."
                                         }
+                                    } else {
+                                        pinAvailable = false
+                                        pinCheckedMsg = "Enter 6-digit PIN (Service available only at 421306)"
                                     }
                                 },
                                 leadingIcon = {
@@ -265,7 +269,7 @@ fun HomeTab(
                                         modifier = Modifier.size(18.dp)
                                     )
                                 },
-                                placeholder = { Text("Enter 6-digit PIN", color = Color(0xFF94A3B8)) },
+                                placeholder = { Text("Enter 6-digit PIN (421306)", color = Color(0xFF94A3B8)) },
                                 singleLine = true,
                                 keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
                                 colors = OutlinedTextFieldDefaults.colors(
@@ -279,15 +283,16 @@ fun HomeTab(
                             )
                             Button(
                                 onClick = {
-                                    if (pinCheckCode.length < 6) {
+                                    val digits = pinCheckCode.filter(Char::isDigit)
+                                    if (digits.length < 6) {
                                         pinAvailable = false
-                                        pinCheckedMsg = "Please enter a valid 6-digit PIN (e.g. ${siteSettings.defaultPinCode})"
-                                    } else if (pinCheckCode in siteSettings.serviceablePins) {
+                                        pinCheckedMsg = "Please enter a valid 6-digit PIN (Service available only at 421306)"
+                                    } else if (OneClickCatalog.isServiceablePin(digits)) {
                                         pinAvailable = true
-                                        pinCheckedMsg = "Serviceable! Same-day Fiber + One IPTV in $pinCheckCode"
+                                        pinCheckedMsg = "Serviceable! Same-day Fiber + One IPTV available at PIN 421306 (Kalyan East)"
                                     } else {
                                         pinAvailable = false
-                                        pinCheckedMsg = "PIN $pinCheckCode feasibility check available on booking."
+                                        pinCheckedMsg = "Service NOT available at PIN $digits. Service is available only at PIN 421306 (Kalyan East)."
                                     }
                                 },
                                 shape = RoundedCornerShape(10.dp),
@@ -305,15 +310,15 @@ fun HomeTab(
                         horizontalArrangement = Arrangement.spacedBy(6.dp)
                     ) {
                         Icon(
-                            imageVector = Icons.Filled.CheckCircle,
+                            imageVector = if (pinAvailable) Icons.Filled.CheckCircle else Icons.Filled.Cancel,
                             contentDescription = null,
-                            tint = if (pinAvailable) Color(0xFF4ADE80) else OneClickOrangeBright,
+                            tint = if (pinAvailable) Color(0xFF4ADE80) else Color(0xFFF87171),
                             modifier = Modifier.size(16.dp)
                         )
                         Text(
                             text = pinCheckedMsg,
                             style = MaterialTheme.typography.bodySmall,
-                            color = if (pinAvailable) Color(0xFF4ADE80) else OneClickOrangeBright,
+                            color = if (pinAvailable) Color(0xFF4ADE80) else Color(0xFFF87171),
                             fontWeight = FontWeight.Medium
                         )
                     }

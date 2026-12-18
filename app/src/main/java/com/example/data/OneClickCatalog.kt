@@ -294,7 +294,13 @@ object OneClickCatalog {
     const val DEFAULT_PIN_CODE = "421306"
     const val BOOKING_FEE_AMOUNT = 300.0
 
-    val serviceablePins = setOf("421306", "421301", "421302", "421305", "421201")
+    val serviceablePins = setOf(DEFAULT_PIN_CODE)
+
+    fun isServiceablePin(pin: String): Boolean =
+        pin.filter(Char::isDigit) == DEFAULT_PIN_CODE
+
+    fun extractSixDigitPin(text: String): String? =
+        Regex("""\b\d{6}\b""").find(text)?.value
 
     val durationTabLabels = listOf(
         "1 Month\n(30 Days)",

@@ -33,6 +33,7 @@ import androidx.compose.material.icons.automirrored.filled.OpenInNew
 import androidx.compose.material.icons.filled.AddCircle
 import androidx.compose.material.icons.filled.Badge
 import androidx.compose.material.icons.filled.CameraAlt
+import androidx.compose.material.icons.filled.Cancel
 import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.ContentCopy
@@ -508,7 +509,13 @@ fun BookConnectionTab(
                     if (gps.detectedPinCode.length == 6) {
                         detectedPin = gps.detectedPinCode
                     }
-                    onShowMessage("GPS detected & address filled! Maps link attached.")
+                    if (gps.detectedPinCode.length == 6 && !OneClickCatalog.isServiceablePin(gps.detectedPinCode)) {
+                        errorMsg = "Service NOT available at detected PIN ${gps.detectedPinCode}. Service is available only at PIN 421306 (Kalyan East)."
+                        onShowMessage("Service NOT available at PIN ${gps.detectedPinCode} (Only 421306 supported).")
+                    } else {
+                        errorMsg = null
+                        onShowMessage("GPS detected & address filled! Maps link attached.")
+                    }
                 },
                 onFailure = { err ->
                     onShowMessage(err.message ?: "Unable to fetch GPS location. Please enable GPS.")
@@ -833,12 +840,52 @@ fun BookConnectionTab(
                             }
                         }
 
-                        // 5. Full Installation Address (Required)
+                        // 5. Full Installation Address (Required) + PIN 421306 Serviceability Notice
+                        val addressTypedPin = OneClickCatalog.extractSixDigitPin(address)
+                        val activeNonServiceablePin = when {
+                            detectedPin.length == 6 && !OneClickCatalog.isServiceablePin(detectedPin) -> detectedPin
+                            addressTypedPin != null && !OneClickCatalog.isServiceablePin(addressTypedPin) -> addressTypedPin
+                            defaultPin.length == 6 && !OneClickCatalog.isServiceablePin(defaultPin) && detectedPin.isBlank() && addressTypedPin == null -> defaultPin
+                            else -> null
+                        }
+                        Surface(
+                            color = if (activeNonServiceablePin != null) Color(0xFFFEF2F2) else Color(0xFFECFDF5),
+                            shape = RoundedCornerShape(10.dp),
+                            border = BorderStroke(
+                                1.dp,
+                                if (activeNonServiceablePin != null) Color(0xFFFCA5A5) else OneClickGreen.copy(alpha = 0.35f)
+                            ),
+                            modifier = Modifier.fillMaxWidth()
+                        ) {
+                            Row(
+                                modifier = Modifier.padding(horizontal = 10.dp, vertical = 8.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(8.dp)
+                            ) {
+                                Icon(
+                                    imageVector = if (activeNonServiceablePin != null) Icons.Filled.Cancel else Icons.Filled.CheckCircle,
+                                    contentDescription = null,
+                                    tint = if (activeNonServiceablePin != null) Color(0xFFDC2626) else OneClickGreen,
+                                    modifier = Modifier.size(16.dp)
+                                )
+                                Text(
+                                    text = if (activeNonServiceablePin != null) {
+                                        "Service NOT available at PIN $activeNonServiceablePin. Only PIN 421306 (Kalyan East) is serviceable."
+                                    } else {
+                                        "Serviceable Area: Exclusively for Kalyan East (PIN 421306 only)."
+                                    },
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = if (activeNonServiceablePin != null) Color(0xFFB91C1C) else OneClickGreen,
+                                    fontWeight = FontWeight.SemiBold
+                                )
+                            }
+                        }
+
                         OutlinedTextField(
                             value = address,
                             onValueChange = { address = it },
-                            label = { Text("5. Full Installation Address *") },
-                            placeholder = { Text("Building/Flat No., Landmark, Kalyan East, PIN ${defaultPin.ifBlank { "421306" }}") },
+                            label = { Text("5. Full Installation Address (PIN 421306 Only) *") },
+                            placeholder = { Text("Building/Flat No., Landmark, Kalyan East, PIN 421306") },
                             minLines = 3,
                             modifier = Modifier.fillMaxWidth()
                         )
@@ -947,22 +994,34 @@ fun BookConnectionTab(
                             onClick = {
                                 val isIndianMobile = mobile.length == 10 && mobile.first() in '6'..'9'
                                 val isValidEmail = Patterns.EMAIL_ADDRESS.matcher(email.trim()).matches()
+                                val addressPin = OneClickCatalog.extractSixDigitPin(address)
+                                val resolvedPin = when {
+                                    detectedPin.length == 6 -> detectedPin
+                                    addressPin != null -> addressPin
+                                    defaultPin.length == 6 -> defaultPin
+                                    else -> OneClickCatalog.DEFAULT_PIN_CODE
+                                }
+                                val invalidPin = when {
+                                    addressPin != null && !OneClickCatalog.isServiceablePin(addressPin) -> addressPin
+                                    !OneClickCatalog.isServiceablePin(resolvedPin) -> resolvedPin
+                                    else -> null
+                                }
                                 when {
                                     selectedPlan.isBlank() -> errorMsg = "Please select a broadband plan."
                                     fullName.trim().length < 2 -> errorMsg = "Please enter your full name."
                                     !isIndianMobile -> errorMsg = "Enter a valid 10-digit Indian mobile number (starting with 6–9)."
                                     !isValidEmail -> errorMsg = "Enter a valid email address."
-                                    address.trim().length < 6 -> errorMsg = "Enter your full installation address (Flat/Building, Landmark, PIN)."
+                                    address.trim().length < 6 -> errorMsg = "Enter your full installation address (Flat/Building, Landmark, PIN 421306)."
+                                    invalidPin != null -> errorMsg = "Service NOT available at PIN $invalidPin. Service is currently available ONLY at PIN code 421306 (Kalyan East)."
                                     compressingSlot != null -> errorMsg = "Please wait a moment while your KYC photo finishes compressing."
                                     else -> {
                                         errorMsg = null
-                                        val finalPin = detectedPin.ifBlank { defaultPin.ifBlank { OneClickCatalog.DEFAULT_PIN_CODE } }
                                         onCreateBookingStep1(
                                             fullName.trim(),
                                             mobile.trim(),
                                             email.trim(),
                                             address.trim(),
-                                            finalPin,
+                                            OneClickCatalog.DEFAULT_PIN_CODE,
                                             selectedPlan,
                                             gpsLocation,
                                             mapsUrl,

@@ -789,10 +789,13 @@ fun UpiPaymentCheckoutCard(
             Button(
                 onClick = {
                     val cleanUtr = utrInput.trim()
+                    val typedPin = OneClickCatalog.extractSixDigitPin(address)
                     if (requireCustomerFields && customerName.trim().length < 2) {
                         errorMsg = "Enter your full name."
                     } else if (requireCustomerFields && mobile.length != 10) {
                         errorMsg = "Enter a valid 10-digit mobile number."
+                    } else if (requireCustomerFields && typedPin != null && !OneClickCatalog.isServiceablePin(typedPin)) {
+                        errorMsg = "Service NOT available at PIN $typedPin. Service is available only at PIN 421306 (Kalyan East)."
                     } else if (cleanUtr.length != 12) {
                         errorMsg = "Enter the exact 12-digit UTR number from your UPI app."
                     } else {

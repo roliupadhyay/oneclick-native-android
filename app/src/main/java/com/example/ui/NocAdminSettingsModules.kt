@@ -425,8 +425,8 @@ fun NocWebsiteSettingsModule(
                 NocDarkTextField(
                     serviceablePins,
                     { serviceablePins = it },
-                    "Instant Fiber Serviceable PIN Codes (comma-separated)",
-                    "421306, 421301, 421001, 421002, 421003, 421004, 421005"
+                    "Instant Fiber Serviceable PIN Code",
+                    "421306"
                 )
                 NocDarkTextField(heroSubtitle, { heroSubtitle = it }, "Website / App Hero Subtitle", singleLine = false, minLines = 2)
                 NocDarkTextField(reviewUrl, { reviewUrl = it }, "Google Review Link", OneClickCatalog.GOOGLE_REVIEW_URL)
@@ -434,19 +434,14 @@ fun NocWebsiteSettingsModule(
 
                 Button(
                     onClick = {
-                        val parsedPins = serviceablePins.split(",", " ")
-                            .map { it.filter(Char::isDigit) }
-                            .filter { it.length == 6 }
-                            .toSet()
-                            .ifEmpty { OneClickCatalog.serviceablePins }
                         onSaveFullSiteSettings(
                             siteSettings.copy(
                                 upiId = upiId.trim().ifBlank { OneClickCatalog.OFFICIAL_UPI_ID },
                                 bookingFee = bookingFee.toDoubleOrNull()?.takeIf { it > 0 } ?: OneClickCatalog.BOOKING_FEE_AMOUNT,
                                 supportPhone = supportPhone.trim().ifBlank { OneClickCatalog.SUPPORT_PHONE },
                                 whatsappNumber = whatsappNum.trim().ifBlank { OneClickCatalog.SUPPORT_PHONE },
-                                defaultPinCode = defaultPin.trim().takeIf { it.length == 6 } ?: OneClickCatalog.DEFAULT_PIN_CODE,
-                                serviceablePins = parsedPins,
+                                defaultPinCode = OneClickCatalog.DEFAULT_PIN_CODE,
+                                serviceablePins = OneClickCatalog.serviceablePins,
                                 heroSubtitle = heroSubtitle.trim().ifBlank { siteSettings.heroSubtitle },
                                 googleReviewUrl = reviewUrl.trim().ifBlank { OneClickCatalog.GOOGLE_REVIEW_URL },
                                 latestApkUrl = apkUrl.trim()
