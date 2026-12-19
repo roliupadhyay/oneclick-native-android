@@ -558,62 +558,57 @@ export const PaymentAuthModal: React.FC<PaymentAuthModalProps> = ({
       role="dialog"
       aria-modal="true"
       aria-labelledby="customer-login-modal-title"
-      className="fixed inset-0 z-50 flex items-start sm:items-center justify-center overflow-y-auto pt-6 pb-10 px-4 bg-black/75 backdrop-blur-sm animate-fade-in"
+      className="fixed inset-0 z-50 flex items-start sm:items-center justify-center overflow-y-auto pt-4 pb-10 px-3 sm:px-4 bg-black/75 backdrop-blur-sm animate-fade-in"
     >
       {/* Hidden container for Firebase Phone Auth invisible reCAPTCHA */}
       <div id={RECAPTCHA_CONTAINER_ID} className="hidden" />
 
-      <div className="relative w-full max-w-lg max-h-[90vh] overflow-y-auto overscroll-contain rounded-2xl sm:rounded-3xl border border-slate-700 bg-[#0B132B] shadow-2xl text-slate-100 my-auto">
-        {/* Sticky Top Header Bar */}
-        <div className="sticky top-0 z-20 flex items-center justify-between border-b border-slate-800 px-4 sm:px-6 py-3 bg-slate-900/95 backdrop-blur-md">
+      <div className="relative w-full max-w-md max-h-[90vh] overflow-y-auto overscroll-contain rounded-2xl border border-slate-700 bg-[#0B132B] shadow-2xl text-slate-100">
+        {/* Sticky Compact Top Header Bar */}
+        <div className="sticky top-0 z-20 flex items-center justify-between border-b border-slate-800 px-4 py-2 bg-slate-900/95 backdrop-blur-md">
           <button
             type="button"
             onClick={onClose}
-            className="inline-flex items-center gap-1.5 text-xs sm:text-sm font-semibold text-slate-300 hover:text-white transition-colors cursor-pointer"
+            className="inline-flex min-h-[40px] items-center gap-1.5 text-xs font-semibold text-slate-300 hover:text-white transition-colors cursor-pointer"
             aria-label="Back"
           >
             <ArrowLeft className="h-4 w-4" />
             <span>Back</span>
           </button>
-          <span className="text-xs sm:text-sm font-bold text-white tracking-wide">OneClick Login</span>
+          <span
+            id="customer-login-modal-title"
+            className="text-xs sm:text-sm font-bold text-white tracking-wide"
+          >
+            {verifiedCustomer ? 'Confirm Details' : 'Customer Login'}
+          </span>
           <button
             type="button"
             onClick={onClose}
-            className="inline-flex h-9 w-9 items-center justify-center rounded-xl border border-slate-700/70 bg-slate-800/80 text-slate-300 hover:bg-slate-700 hover:text-white transition-colors cursor-pointer shrink-0"
+            className="inline-flex h-10 w-10 items-center justify-center rounded-xl border border-slate-700/70 bg-slate-800/80 text-slate-300 hover:bg-slate-700 hover:text-white transition-colors cursor-pointer shrink-0"
             aria-label="Close login modal"
           >
             <X className="h-4 w-4" />
           </button>
         </div>
 
-        {/* Header */}
-        <div className="border-b border-slate-800 py-2.5 px-4 sm:px-6 bg-gradient-to-r from-slate-900 to-[#0B132B] flex items-center justify-between gap-3">
-          <div className="flex items-center gap-3 min-w-0">
-            <OneClickLogo variant="dark" compact showSubtext />
-            <div className="min-w-0 leading-tight">
-              <h2
-                id="customer-login-modal-title"
-                className="font-display text-sm sm:text-base font-bold tracking-tight text-white truncate"
-              >
-                {verifiedCustomer ? 'Confirm Customer Details' : 'Customer Login'}
-              </h2>
-              <div className="flex items-center gap-2 pt-0.5">
-                <span className="text-[10px] font-semibold uppercase tracking-wider text-slate-400 whitespace-nowrap">
-                  Live Server Time (IST)
-                </span>
-                <LiveClockBadge variant="dark-header" className="!py-0 !px-1.5 !text-[10px]" />
-              </div>
-            </div>
+        {/* Compact Brand + Live Server Time Strip */}
+        <div className="border-b border-slate-800 py-2 px-4 bg-slate-900/60 flex items-center justify-between gap-2">
+          <OneClickLogo variant="dark" compact />
+          <div className="flex items-center gap-1.5 shrink-0">
+            <span className="hidden xs:inline text-[10px] font-semibold uppercase tracking-wider text-slate-400">
+              IST
+            </span>
+            <LiveClockBadge variant="dark-header" className="!py-0.5 !px-1.5 !text-[10px]" />
           </div>
         </div>
 
-        {/* Body */}
-        <div className="relative p-4 sm:p-6 pb-safe space-y-4">
+        {/* Scrollable Body with Bottom Safe Clearance */}
+        <div className="relative p-5 pb-10 space-y-3.5">
           {paymentTitle && (
-            <div className="rounded-2xl border border-orange-500/30 bg-orange-500/10 px-4 py-3 space-y-0.5">
-              <p className="text-xs sm:text-sm font-bold text-orange-200">{paymentTitle}</p>
+            <div className="rounded-xl border border-orange-500/30 bg-orange-500/10 px-3.5 py-2.5 space-y-0.5">
+              <p className="text-xs font-bold text-orange-200">{paymentTitle}</p>
               {paymentSubtitle && !verifiedCustomer && (
-                <p className="text-xs text-slate-300 leading-relaxed">{paymentSubtitle}</p>
+                <p className="text-[11px] text-slate-300 leading-snug">{paymentSubtitle}</p>
               )}
             </div>
           )}
@@ -815,27 +810,7 @@ export const PaymentAuthModal: React.FC<PaymentAuthModalProps> = ({
                       className="w-full h-11 rounded-xl border border-slate-700/80 bg-[#070E24] disabled:opacity-70 pl-10 pr-3.5 font-mono text-[16px] text-white placeholder:text-slate-500 focus:border-cyan-400 focus:ring-2 focus:ring-cyan-500/20 focus:outline-none transition-all"
                     />
                   </div>
-                  <BetweenInputsLottieBadge
-                    state={
-                      customerLockState === 'success'
-                        ? 'success'
-                        : customerLockState === 'error' || Boolean(error)
-                          ? 'error'
-                          : customerVerifying || isInputFocused || smartInput.length > 0 || inlineEmailInput.length > 0 || otpCode.length > 0
-                            ? 'scan'
-                            : 'default'
-                    }
-                    statusText={
-                      customerVerifying || customerLockState === 'success'
-                        ? customerVerifyStatusText
-                        : undefined
-                    }
-                    progressPercent={
-                      customerVerifying
-                        ? ((10 - customerVerifySecondsRemaining + 1) / 10) * 100
-                        : undefined
-                    }
-                  />
+
                   {!otpSent && !needsInlineEmail && (
                     <p className="mt-1.5 text-xs text-slate-400">
                       Example: <span className="font-mono text-slate-200">roshandemo</span>,{' '}

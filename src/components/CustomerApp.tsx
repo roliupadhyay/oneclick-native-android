@@ -1627,36 +1627,31 @@ export const CustomerApp: React.FC<CustomerAppProps> = ({
 
         {/* Main Viewport Content */}
         <main
-          className={`relative z-10 mx-auto w-full max-w-6xl flex-1 px-3 sm:px-6 lg:px-8 py-5 sm:py-8 ${
-            customer ? 'pb-[calc(5.75rem+env(safe-area-inset-bottom,0px))] md:pb-8' : 'pb-safe'
+          className={`relative z-10 mx-auto w-full max-w-6xl flex-1 px-3 sm:px-6 lg:px-8 ${
+            customer
+              ? 'py-5 sm:py-8 pb-[calc(5.75rem+env(safe-area-inset-bottom,0px))] md:pb-8'
+              : 'py-4 pb-10'
           }`}
         >
           {/* AUTHENTICATION SCREEN — SINGLE SMART INPUT (USER ID OR MOBILE) + INLINE HEADLESS WHATSAPP OTP */}
           {!customer && (
-            <div className="mx-auto max-w-md py-4 sm:py-10 relative">
-              <div
-                aria-hidden="true"
-                className="pointer-events-none absolute -top-12 -right-12 h-52 w-52 rounded-full bg-cyan-500/15 blur-3xl"
-              />
-              <div
-                aria-hidden="true"
-                className="pointer-events-none absolute -bottom-12 -left-12 h-52 w-52 rounded-full bg-orange-500/15 blur-3xl"
-              />
-              <div className="relative rounded-3xl border border-slate-700/60 bg-[#0F1C3F]/95 backdrop-blur-xl p-6 sm:p-8 space-y-6 shadow-[0_24px_80px_rgba(2,6,23,0.7)]">
-                <div className="text-center space-y-2.5">
+            <div className="mx-auto max-w-md relative">
+              <div className="relative max-h-[90vh] overflow-y-auto overscroll-contain rounded-2xl border border-slate-700/60 bg-[#0F1C3F]/95 backdrop-blur-xl p-5 pb-10 space-y-4 shadow-[0_24px_80px_rgba(2,6,23,0.7)]">
+                <div className="flex items-center justify-between gap-2 pb-1.5 border-b border-slate-800/80">
                   <div id={PORTAL_RECAPTCHA_ID} className="hidden" />
-                  <div className="mx-auto flex h-10 w-10 sm:h-11 sm:w-11 items-center justify-center rounded-xl bg-[#0A1328] border border-cyan-400/45 overflow-hidden shadow-md shadow-cyan-500/20">
-                    <OneClickLogoIcon variant="dark" className="h-full w-full rounded-xl object-contain" />
+                  <div className="flex items-center gap-2.5 min-w-0">
+                    <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-xl bg-[#0A1328] border border-cyan-400/45 overflow-hidden">
+                      <OneClickLogoIcon variant="dark" className="h-full w-full rounded-xl object-contain" />
+                    </div>
+                    <div className="min-w-0">
+                      <h2 className="font-display text-base sm:text-lg font-bold text-white tracking-tight truncate">
+                        Customer Login
+                      </h2>
+                      <p className="text-[11px] text-slate-300 truncate">
+                        Mobile SMS OTP or Email OTP
+                      </p>
+                    </div>
                   </div>
-                  <div className="inline-flex items-center gap-1.5 rounded-full border border-cyan-500/30 bg-cyan-500/10 px-3 py-0.5 text-[10px] font-bold uppercase tracking-widest text-cyan-300">
-                    <span>OneClick Subscriber Portal</span>
-                  </div>
-                  <h2 className="font-display text-lg sm:text-xl font-bold text-white tracking-tight">
-                    Customer Login
-                  </h2>
-                  <p className="text-xs sm:text-sm text-slate-300 leading-relaxed">
-                    Sign in securely with Mobile SMS OTP or Email OTP using your Customer User ID, Mobile, or Email.
-                  </p>
                 </div>
 
                 {/* Dual OTP Channel Selector Pills */}
@@ -1766,29 +1761,7 @@ export const CustomerApp: React.FC<CustomerAppProps> = ({
                         className="w-full h-11 rounded-xl border border-slate-700/80 bg-[#070E24] disabled:opacity-70 pl-10 pr-3.5 font-mono text-[16px] text-white placeholder:text-slate-500 focus:border-cyan-400 focus:ring-2 focus:ring-cyan-500/20 focus:outline-none transition-all"
                       />
                     </div>
-                    <BetweenInputsLottieBadge
-                      state={
-                        loginLottieState === 'success'
-                          ? 'success'
-                          : loginLottieState === 'error' || Boolean(msg91OtpError)
-                            ? 'error'
-                            : msg91OtpBusy ||
-                                verifyingOtp ||
-                                isLoginFieldFocused ||
-                                smartLoginInput.length > 0 ||
-                                inlineRegisterEmail.length > 0 ||
-                                otpCode.length > 0
-                              ? 'scan'
-                              : 'default'
-                      }
-                      statusText={
-                        loginLottieState === 'success'
-                          ? 'Verified! Opening dashboard...'
-                          : verifyingOtp
-                            ? 'Verifying OTP...'
-                            : undefined
-                      }
-                    />
+
                     {!otpSent && !needsInlineEmail && (
                       <p className="mt-1 text-xs text-slate-400">
                         Example: <span className="font-mono text-slate-200">roshandemo</span> or{' '}

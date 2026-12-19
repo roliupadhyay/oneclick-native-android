@@ -2416,7 +2416,7 @@ export const OperatorPortal: React.FC<OperatorPortalProps> = ({
           </div>
         </header>
 
-        <main className="relative flex-1 flex items-start sm:items-center justify-center px-4 py-6 sm:p-8 overflow-y-auto pt-6 pb-10">
+        <main className="relative flex-1 flex items-start sm:items-center justify-center px-3.5 py-4 sm:p-8 overflow-y-auto pt-4 pb-10">
           {/* Subtle Ambient Radial Glows behind the Login Card */}
           <div
             aria-hidden="true"
@@ -2426,44 +2426,34 @@ export const OperatorPortal: React.FC<OperatorPortalProps> = ({
             aria-hidden="true"
             className="pointer-events-none absolute -bottom-24 right-1/4 h-72 w-72 sm:h-96 sm:w-96 rounded-full bg-orange-500/15 blur-[115px]"
           />
-          <div
-            aria-hidden="true"
-            className="pointer-events-none absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 h-[420px] w-[420px] rounded-full bg-blue-600/10 blur-[120px]"
-          />
 
-          {/* Executive Dark Glassmorphism Card */}
-          <div className="relative z-10 w-full max-w-md max-h-[90vh] overflow-y-auto overscroll-contain rounded-2xl sm:rounded-3xl bg-[#0F1C3F]/90 backdrop-blur-xl border border-slate-700/60 shadow-2xl shadow-black/50 p-4 sm:p-7 space-y-4">
+          {/* Scrollable Dark Card */}
+          <div className="relative z-10 w-full max-w-md max-h-[90vh] overflow-y-auto overscroll-contain rounded-2xl bg-[#0F1C3F]/95 backdrop-blur-xl border border-slate-700/60 shadow-2xl shadow-black/50 p-5 pb-10 space-y-3.5">
             {/* Subtle top luminous accent hairline */}
             <div
               aria-hidden="true"
               className="pointer-events-none absolute inset-x-0 top-0 h-px bg-gradient-to-r from-transparent via-orange-400/60 to-cyan-400/50"
             />
 
-            {/* Executive Header & Security Badge */}
-            <div className="text-center space-y-1.5 py-1">
-              <div className="mx-auto flex h-9 w-9 items-center justify-center rounded-xl bg-[#0A1328] border border-cyan-400/45 overflow-hidden shadow-md shadow-cyan-500/20">
-                <OneClickLogoIcon variant="dark" className="h-full w-full rounded-xl object-contain" />
-              </div>
-
-              <div className="inline-flex items-center gap-1.5 rounded-full border border-cyan-400/30 bg-cyan-500/10 px-2.5 py-0.5 text-[9px] font-bold uppercase tracking-[0.16em] text-cyan-300">
-                <span className="h-1.5 w-1.5 rounded-full bg-orange-400" />
-                <span>ISP ADMIN &amp; NOC PORTAL</span>
-              </div>
-
-              <div className="space-y-1">
-                <h1 className="font-display text-xl sm:text-2xl font-bold tracking-tight text-white">
-                  {isFirstRunSetupMode ? 'First-Time Operator Setup' : 'Operator Login'}
-                </h1>
-                <div className="flex flex-wrap items-center justify-center gap-1.5 pt-0.5">
-                  <span className="text-[10px] font-semibold uppercase tracking-wider text-slate-400 whitespace-nowrap">
-                    Live Server Time (IST)
-                  </span>
-                  <LiveClockBadge variant="dark-header" className="!py-0 !px-1.5 !text-[10px]" />
+            {/* Compact Header */}
+            <div className="flex items-center justify-between gap-2 pb-1 border-b border-slate-800/80">
+              <div className="flex items-center gap-2.5 min-w-0">
+                <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-xl bg-[#0A1328] border border-cyan-400/45 overflow-hidden">
+                  <OneClickLogoIcon variant="dark" className="h-full w-full rounded-xl object-contain" />
+                </div>
+                <div className="min-w-0">
+                  <h1 className="font-display text-base sm:text-lg font-bold tracking-tight text-white truncate">
+                    {isFirstRunSetupMode ? 'First-Time Operator Setup' : 'Operator Login'}
+                  </h1>
+                  <p className="text-[10px] font-semibold uppercase tracking-wider text-cyan-300">
+                    ISP Admin &amp; NOC Portal
+                  </p>
                 </div>
               </div>
+              <LiveClockBadge variant="dark-header" className="!py-0.5 !px-1.5 !text-[10px] shrink-0" />
             </div>
 
-            <form onSubmit={handleOperatorAuthSubmit} className="space-y-4" autoComplete="off">
+            <form onSubmit={handleOperatorAuthSubmit} className="space-y-3.5" autoComplete="off">
               <div>
                 <label
                   htmlFor="operator-user-id"
@@ -2500,25 +2490,7 @@ export const OperatorPortal: React.FC<OperatorPortalProps> = ({
                 </div>
               </div>
 
-              <BetweenInputsLottieBadge
-                state={
-                  operatorLockState === 'success'
-                    ? 'success'
-                    : operatorLockState === 'error' || Boolean(authError)
-                      ? 'error'
-                      : operatorVerifying || isPasswordFocused || passwordInput.length > 0 || operatorUserIdInput.length > 0
-                        ? 'scan'
-                        : 'default'
-                }
-                statusText={
-                  operatorVerifying || operatorLockState === 'success'
-                    ? operatorVerifyStatusText
-                    : undefined
-                }
-                progressPercent={
-                  operatorVerifying ? ((10 - operatorVerifySecondsRemaining + 1) / 10) * 100 : undefined
-                }
-              />
+
 
               <div>
                 <label

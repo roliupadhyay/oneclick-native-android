@@ -871,7 +871,7 @@ export const PublicWebsite: React.FC<PublicWebsiteProps> = ({
 
   const [mobileAlertsOpen, setMobileAlertsOpen] = useState(false);
   const [mobileActiveNoticeCount, setMobileActiveNoticeCount] = useState(0);
-  const [latestActiveNotice, setLatestActiveNotice] = useState<ServiceNoticeRecord | null>(null);
+  const [, setLatestActiveNotice] = useState<ServiceNoticeRecord | null>(null);
   const lottieTimerRef = useRef<number | null>(null);
 
   useEffect(() => {
@@ -3753,62 +3753,31 @@ export const PublicWebsite: React.FC<PublicWebsiteProps> = ({
   ];
 
   return (
-    <div className="min-h-[100dvh] bg-[#040814] md:bg-[#F5F8FF] text-white md:text-[#0F172A] flex flex-col overflow-x-clip pb-[calc(4.5rem+env(safe-area-inset-bottom,0px))] md:pb-0">
+    <div className="min-h-[100dvh] bg-[#F4F7FB] md:bg-[#F5F8FF] text-[#0F172A] flex flex-col overflow-x-clip pb-[calc(4.5rem+env(safe-area-inset-bottom,0px))] md:pb-0">
       {/* Native Mobile App Compact Top App Bar (< md) */}
-      <header className="md:hidden sticky top-0 z-40 border-b border-slate-800/90 bg-[#040814]/95 backdrop-blur-xl text-white pt-safe pl-safe pr-safe no-print">
-        <div className="flex items-center justify-between gap-2 px-3 py-2">
+      <header className="md:hidden sticky top-0 z-40 border-b border-blue-950/30 bg-[#0B1F51] text-white pt-safe pl-safe pr-safe shadow-sm no-print">
+        <div className="flex items-center justify-between gap-2 px-2.5 py-2">
           <button
             type="button"
             onClick={() => {
               triggerHapticFeedback(6);
               switchView('overview');
             }}
-            className="flex items-center gap-2.5 min-w-0 text-left cursor-pointer"
-            aria-label="OneClick Fiber Home"
+            className="flex items-center gap-2 min-w-0 text-left cursor-pointer"
+            aria-label="OneClick Internet Home"
           >
             <OneClickLogoIcon variant="dark" className="w-8 h-8 rounded-lg object-contain shrink-0" />
             <div className="min-w-0 leading-tight">
-              <p className="font-display text-sm font-extrabold tracking-tight text-white truncate">
-                OneClick Fiber
+              <p className="font-display text-[13px] font-extrabold tracking-tight text-white truncate">
+                OneClick Internet
               </p>
-              <span className="inline-flex items-center gap-1 text-[10px] font-semibold text-cyan-300 truncate">
-                <span aria-hidden="true">📍</span>
-                <span>Kalyan East • 421306</span>
-              </span>
+              <p className="text-[10px] font-medium text-blue-200 truncate">
+                Kalyan East • 421306
+              </p>
             </div>
           </button>
 
-          <div className="flex items-center gap-0.5 shrink-0">
-            <button
-              type="button"
-              onClick={() => {
-                triggerHapticFeedback(8);
-                setMobileAlertsOpen(true);
-              }}
-              aria-label="Network Notifications"
-              className="relative inline-flex h-12 w-12 items-center justify-center rounded-xl text-slate-200 hover:bg-white/10 hover:text-cyan-300 cursor-pointer"
-            >
-              <Bell className="w-5 h-5" />
-              {mobileActiveNoticeCount > 0 && (
-                <span className="absolute top-2.5 right-2.5 flex h-4 min-w-[16px] items-center justify-center rounded-full bg-[#F96302] px-1 text-[9px] font-extrabold text-white">
-                  {mobileActiveNoticeCount}
-                </span>
-              )}
-            </button>
-
-            <button
-              type="button"
-              onClick={() => {
-                triggerHapticFeedback(8);
-                onOpenOperatorPortal();
-              }}
-              aria-label="Operator Portal Login"
-              title="Operator Portal Login"
-              className="inline-flex h-12 w-12 items-center justify-center rounded-xl text-slate-300 hover:bg-white/10 hover:text-amber-300 cursor-pointer"
-            >
-              <ShieldCheck className="w-5 h-5" />
-            </button>
-
+          <div className="flex items-center gap-1.5 shrink-0">
             <button
               type="button"
               onClick={() => {
@@ -3822,9 +3791,38 @@ export const PublicWebsite: React.FC<PublicWebsiteProps> = ({
                 }
               }}
               aria-label={loggedInCustomer ? 'Open Customer Dashboard' : 'Customer Login'}
-              className="inline-flex h-12 min-w-[48px] items-center justify-center gap-1 rounded-xl px-2 text-xs font-bold text-cyan-300 hover:bg-white/10 cursor-pointer"
+              className="inline-flex min-h-[40px] items-center justify-center rounded-full bg-[#F96302] hover:bg-[#EA580C] px-3 py-1 text-[11px] font-bold text-white shadow-xs whitespace-nowrap cursor-pointer active:scale-95 transition-transform"
             >
-              {loggedInCustomer ? <UserCheck className="w-5 h-5 text-emerald-300" /> : <User className="w-5 h-5" />}
+              {loggedInCustomer ? 'Dashboard' : 'Customer'}
+            </button>
+
+            <button
+              type="button"
+              onClick={() => {
+                triggerHapticFeedback(8);
+                onOpenOperatorPortal();
+              }}
+              aria-label="Operator Login"
+              className="inline-flex min-h-[40px] items-center justify-center rounded-full border border-white/25 bg-white/10 hover:bg-white/20 px-2.5 py-1 text-[11px] font-bold text-white whitespace-nowrap cursor-pointer active:scale-95 transition-transform"
+            >
+              Operator
+            </button>
+
+            <button
+              type="button"
+              onClick={() => {
+                triggerHapticFeedback(8);
+                setMobileAlertsOpen(true);
+              }}
+              aria-label="Network Notifications"
+              className="relative inline-flex h-10 w-10 items-center justify-center rounded-full text-white hover:bg-white/10 cursor-pointer shrink-0"
+            >
+              <Bell className="w-5 h-5" />
+              {mobileActiveNoticeCount > 0 && (
+                <span className="absolute top-1.5 right-1.5 flex h-4 min-w-[16px] items-center justify-center rounded-full bg-[#F96302] px-1 text-[9px] font-extrabold text-white">
+                  {mobileActiveNoticeCount}
+                </span>
+              )}
             </button>
           </div>
         </div>
@@ -4084,13 +4082,7 @@ export const PublicWebsite: React.FC<PublicWebsiteProps> = ({
         </div>
       )}
 
-      <main
-        className={
-          activeView === 'overview'
-            ? 'flex-1 bg-[#040814] md:bg-[#F5F8FF] md:text-[#0F172A]'
-            : 'flex-1 bg-[#F5F8FF] text-[#0F172A]'
-        }
-      >
+      <main className="flex-1 bg-[#F4F7FB] md:bg-[#F5F8FF] text-[#0F172A]">
         {/* VIEW 1: MOBILE APP HOME (< md) + DESKTOP WEBSITE OVERVIEW (>= md) */}
         {activeView === 'overview' && (
           <>
@@ -4100,20 +4092,10 @@ export const PublicWebsite: React.FC<PublicWebsiteProps> = ({
                 billingCycle={billingCycle}
                 onChangeBillingCycle={setBillingCycle}
                 loggedInCustomer={loggedInCustomer}
-                isAppMode={isAppMode}
                 isRegisteredSession={isRegisteredSession}
-                pinInput={pinInput}
-                onPinInputChange={setPinInput}
-                pinResult={pinResult}
-                onCheckPincode={handleCheckPincode}
-                latestActiveNotice={latestActiveNotice}
-                onOpenAlertsModal={() => setMobileAlertsOpen(true)}
                 onBookNew300={(opts) => openBooking300Popup(opts)}
                 onOpenRenewPopup={(opts) => openPlanRenewPopup(opts)}
                 onSwitchView={(v) => switchView(v)}
-                onOpenCustomerApp={(tab, cid) => onOpenCustomerApp(tab || 'overview', cid)}
-                onOpenLoginModal={onOpenLoginModal}
-                onOpenCompliancePage={openCompliancePage}
               />
             </div>
 
@@ -9374,10 +9356,10 @@ export const PublicWebsite: React.FC<PublicWebsiteProps> = ({
         </button>
       )}
 
-      {/* Native Fixed 5-Tab Bottom Navigation Bar (Home, Plans, Renew, IPTV & OTT, Account) */}
+      {/* Native Fixed 4-Tab Bottom Navigation Bar (Home, Plans, Renew, Support) */}
       <nav
         aria-label="Mobile app dock"
-        className="md:hidden fixed bottom-0 inset-x-0 z-40 pl-safe pr-safe min-h-[68px] px-1.5 pt-1.5 pb-[calc(0.45rem+env(safe-area-inset-bottom,0px))] border-t border-slate-800/90 bg-[#040814]/95 backdrop-blur-xl shadow-[0_-10px_32px_rgba(2,6,23,0.75)] grid grid-cols-5 gap-1 no-print"
+        className="md:hidden fixed bottom-0 inset-x-0 z-40 pl-safe pr-safe min-h-[66px] px-2 pt-1.5 pb-[calc(0.45rem+env(safe-area-inset-bottom,0px))] border-t border-slate-200 bg-white/95 backdrop-blur-xl shadow-[0_-6px_24px_rgba(15,23,42,0.08)] grid grid-cols-4 gap-1.5 no-print"
       >
         <button
           type="button"
@@ -9385,15 +9367,12 @@ export const PublicWebsite: React.FC<PublicWebsiteProps> = ({
             triggerHapticFeedback(10);
             switchView('overview');
           }}
-          className={`relative min-h-[50px] flex flex-col items-center justify-center gap-0.5 rounded-2xl px-1 text-[10px] font-semibold transition-all duration-150 active:scale-95 cursor-pointer ${
+          className={`relative min-h-[48px] flex flex-col items-center justify-center gap-0.5 rounded-xl px-1 text-[11px] font-bold transition-all duration-150 active:scale-95 cursor-pointer ${
             activeView === 'overview' && !(quickPrePayState.isOpen && quickPrePayState.mode === 'plan_renew')
-              ? 'bg-gradient-to-b from-cyan-500/20 to-amber-500/15 border border-cyan-400/45 text-cyan-300 shadow-[0_0_14px_rgba(6,182,212,0.22)]'
-              : 'border border-transparent text-slate-400 hover:text-slate-200 hover:bg-white/5'
+              ? 'bg-blue-50 text-[#0B1F51] border border-blue-200'
+              : 'border border-transparent text-slate-500 hover:text-[#0B1F51]'
           }`}
         >
-          {activeView === 'overview' && !(quickPrePayState.isOpen && quickPrePayState.mode === 'plan_renew') && (
-            <span className="absolute -top-0.5 h-1 w-6 rounded-full bg-gradient-to-r from-cyan-400 to-amber-400" />
-          )}
           <Home className="h-5 w-5" />
           <span className="truncate">Home</span>
         </button>
@@ -9404,15 +9383,12 @@ export const PublicWebsite: React.FC<PublicWebsiteProps> = ({
             triggerHapticFeedback(10);
             switchView('plans');
           }}
-          className={`relative min-h-[50px] flex flex-col items-center justify-center gap-0.5 rounded-2xl px-1 text-[10px] font-semibold transition-all duration-150 active:scale-95 cursor-pointer ${
+          className={`relative min-h-[48px] flex flex-col items-center justify-center gap-0.5 rounded-xl px-1 text-[11px] font-bold transition-all duration-150 active:scale-95 cursor-pointer ${
             activeView === 'plans'
-              ? 'bg-gradient-to-b from-cyan-500/20 to-amber-500/15 border border-cyan-400/45 text-cyan-300 shadow-[0_0_14px_rgba(6,182,212,0.22)]'
-              : 'border border-transparent text-slate-400 hover:text-slate-200 hover:bg-white/5'
+              ? 'bg-blue-50 text-[#0B1F51] border border-blue-200'
+              : 'border border-transparent text-slate-500 hover:text-[#0B1F51]'
           }`}
         >
-          {activeView === 'plans' && (
-            <span className="absolute -top-0.5 h-1 w-6 rounded-full bg-gradient-to-r from-cyan-400 to-amber-400" />
-          )}
           <Wifi className="h-5 w-5" />
           <span className="truncate">Plans</span>
         </button>
@@ -9425,10 +9401,10 @@ export const PublicWebsite: React.FC<PublicWebsiteProps> = ({
               sourceLabel: 'Mobile Bottom Dock: Renew',
             });
           }}
-          className={`relative min-h-[50px] flex flex-col items-center justify-center gap-0.5 rounded-2xl px-1 text-[10px] font-semibold transition-all duration-150 active:scale-95 cursor-pointer ${
+          className={`relative min-h-[48px] flex flex-col items-center justify-center gap-0.5 rounded-xl px-1 text-[11px] font-bold transition-all duration-150 active:scale-95 cursor-pointer ${
             (quickPrePayState.isOpen && quickPrePayState.mode === 'plan_renew') || activeView === 'pay'
-              ? 'bg-gradient-to-b from-amber-500/25 to-cyan-500/15 border border-amber-400/45 text-amber-300 shadow-[0_0_14px_rgba(249,115,22,0.22)]'
-              : 'border border-transparent text-slate-400 hover:text-amber-300 hover:bg-white/5'
+              ? 'bg-orange-50 text-[#F96302] border border-orange-200'
+              : 'border border-transparent text-slate-500 hover:text-[#F96302]'
           }`}
         >
           <CreditCard className="h-5 w-5" />
@@ -9439,37 +9415,20 @@ export const PublicWebsite: React.FC<PublicWebsiteProps> = ({
           type="button"
           onClick={() => {
             triggerHapticFeedback(10);
-            switchView('iptv');
-          }}
-          className={`relative min-h-[50px] flex flex-col items-center justify-center gap-0.5 rounded-2xl px-1 text-[10px] font-semibold transition-all duration-150 active:scale-95 cursor-pointer ${
-            activeView === 'iptv'
-              ? 'bg-gradient-to-b from-cyan-500/20 to-amber-500/15 border border-cyan-400/45 text-cyan-300 shadow-[0_0_14px_rgba(6,182,212,0.22)]'
-              : 'border border-transparent text-slate-400 hover:text-slate-200 hover:bg-white/5'
-          }`}
-        >
-          {activeView === 'iptv' && (
-            <span className="absolute -top-0.5 h-1 w-6 rounded-full bg-gradient-to-r from-cyan-400 to-amber-400" />
-          )}
-          <Tv className="h-5 w-5" />
-          <span className="truncate">IPTV &amp; OTT</span>
-        </button>
-
-        <button
-          type="button"
-          onClick={() => {
-            triggerHapticFeedback(10);
             if (loggedInCustomer) {
-              onOpenCustomerApp('overview', loggedInCustomer.id);
-            } else if (onOpenLoginModal) {
-              onOpenLoginModal();
+              onOpenCustomerApp('complaints', loggedInCustomer.id);
             } else {
-              onOpenCustomerApp('overview');
+              switchView('wifi_shift');
             }
           }}
-          className="relative min-h-[50px] flex flex-col items-center justify-center gap-0.5 rounded-2xl border border-transparent px-1 text-[10px] font-semibold text-cyan-300 hover:bg-white/5 transition-all duration-150 active:scale-95 cursor-pointer"
+          className={`relative min-h-[48px] flex flex-col items-center justify-center gap-0.5 rounded-xl px-1 text-[11px] font-bold transition-all duration-150 active:scale-95 cursor-pointer ${
+            activeView === 'wifi_shift'
+              ? 'bg-blue-50 text-[#0B1F51] border border-blue-200'
+              : 'border border-transparent text-slate-500 hover:text-[#0B1F51]'
+          }`}
         >
-          {loggedInCustomer ? <UserCheck className="h-5 w-5" /> : <User className="h-5 w-5" />}
-          <span className="truncate">Account</span>
+          <MessageCircle className="h-5 w-5" />
+          <span className="truncate">Support</span>
         </button>
       </nav>
 
