@@ -1,4 +1,4 @@
-import { firebaseConfig, getFirestoreRestDocumentUrl } from '../firebase';
+import { getFirestoreRestDocumentUrl } from '../firebase';
 
 export type FirestoreRestValue =
   | { nullValue: null }
@@ -79,10 +79,7 @@ export function decodeFirestoreRestDoc(docJson: {
 }
 
 export function getFirestoreRestCollectionUrl(collectionName: string): string {
-  const projectId = firebaseConfig.projectId || 'oneclick-internet';
-  const rawDbId = (firebaseConfig.firestoreDatabaseId || '(default)').trim() || '(default)';
-  const dbSegment = rawDbId === '(default)' ? '(default)' : encodeURIComponent(rawDbId);
-  return `https://firestore.googleapis.com/v1/projects/${encodeURIComponent(projectId)}/databases/${dbSegment}/documents/${encodeURIComponent(collectionName.trim())}`;
+  return `https://firestore.googleapis.com/v1/projects/oneclick-internet/databases/(default)/documents/${encodeURIComponent(collectionName.trim())}`;
 }
 
 export async function writeFirestoreDocumentViaRest(

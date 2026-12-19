@@ -91,7 +91,6 @@ export const firebaseConfig = {
   appId: "1:946474977733:web:871935f57385a8bb09e3ac",
   apiKey: "AIzaSyAyKy6aTuZyJx_wDjyg8oEb80vnwPqq2_I",
   authDomain: "oneclick-internet.firebaseapp.com",
-  firestoreDatabaseId: "(default)",
   storageBucket: "oneclick-internet.firebasestorage.app",
   messagingSenderId: "946474977733",
   measurementId: "G-HTLKCENDBZ"
@@ -195,12 +194,9 @@ async function runStartupConnectionCheck(db: Firestore): Promise<void> {
 }
 
 export function getFirestoreRestDocumentUrl(collectionName: string, docId: string): string {
-  const projectId = firebaseConfig.projectId || 'oneclick-internet';
-  const rawDbId = (firebaseConfig.firestoreDatabaseId || '(default)').trim() || '(default)';
-  const dbSegment = rawDbId === '(default)' ? '(default)' : encodeURIComponent(rawDbId);
   const safeCol = encodeURIComponent(collectionName.trim());
   const safeDoc = encodeURIComponent(docId.trim());
-  return `https://firestore.googleapis.com/v1/projects/${encodeURIComponent(projectId)}/databases/${dbSegment}/documents/${safeCol}/${safeDoc}`;
+  return `https://firestore.googleapis.com/v1/projects/oneclick-internet/databases/(default)/documents/${safeCol}/${safeDoc}`;
 }
 
 export function getFirebaseFirestore(): Firestore | null {
@@ -208,18 +204,15 @@ export function getFirebaseFirestore(): Firestore | null {
   const app = getFirebaseApp();
   if (!app) return null;
 
-  const databaseId = firebaseConfig.firestoreDatabaseId || '(default)';
   try {
-    firestoreInstance = initializeFirestore(
-      app,
-      { experimentalForceLongPolling: true },
-      databaseId
-    );
+    firestoreInstance = initializeFirestore(app, {
+      experimentalForceLongPolling: true,
+    });
     void runStartupConnectionCheck(firestoreInstance);
     return firestoreInstance;
   } catch (initErr) {
     try {
-      firestoreInstance = getFirestore(app, databaseId);
+      firestoreInstance = getFirestore(app);
       void runStartupConnectionCheck(firestoreInstance);
       return firestoreInstance;
     } catch (err) {
