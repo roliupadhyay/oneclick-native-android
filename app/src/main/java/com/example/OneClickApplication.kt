@@ -20,7 +20,9 @@ class OneClickApplication : Application() {
             }
         }
         OneClickFirebaseMessagingService.initFcmAndSubscribe(this)
-        OneClickWorkScheduler.scheduleBackgroundNotifications(this)
+        runCatching {
+            OneClickWorkScheduler.scheduleBackgroundNotifications(this)
+        }
 
         registerActivityLifecycleCallbacks(object : ActivityLifecycleCallbacks {
             override fun onActivityCreated(activity: Activity, savedInstanceState: Bundle?) {}
