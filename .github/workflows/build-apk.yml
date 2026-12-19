@@ -124,6 +124,26 @@ jobs:
           echo "VITE_APP_VERSION_LABEL=$VERSION_LABEL" >> "$GITHUB_ENV"
           echo "Serial build: CURRENT_INDEX=$CURRENT_INDEX -> NEXT_INDEX=$NEXT_INDEX ($VERSION_LABEL)"
 
+      - name: Setup Node.js 20
+        uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+          cache: 'npm'
+
+      - name: Build Synced React Website & Bundle Into Android Assets
+        run: |
+          echo "VITE_APP_VERSION=${APP_BUILD_INDEX}" > .env.production
+          echo "VITE_APP_VERSION_LABEL=${VITE_APP_VERSION_LABEL}" >> .env.production
+          npm install --legacy-peer-deps
+          npm run build
+          rm -rf app/src/main/assets/public
+          mkdir -p app/src/main/assets/public
+          if [ -d "dist" ]; then
+            cp -r dist/* app/src/main/assets/public/
+            cp -r dist/* app/src/main/assets/ || true
+          fi
+          ls -la app/src/main/assets/public || true
+
       - name: Grant execute permission for gradlew
         run: chmod +x gradlew
 
