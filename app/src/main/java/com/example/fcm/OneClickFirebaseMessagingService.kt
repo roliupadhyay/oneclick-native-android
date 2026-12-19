@@ -36,6 +36,7 @@ class OneClickFirebaseMessagingService : FirebaseMessagingService() {
     override fun onNewToken(token: String) {
         super.onNewToken(token)
         Log.d(TAG, "Refreshed FCM token")
+        cacheFcmToken(applicationContext, token)
         persistToken(applicationContext, token)
     }
 
@@ -98,6 +99,9 @@ class OneClickFirebaseMessagingService : FirebaseMessagingService() {
         const val CHANNEL_ID = "oneclick_alerts"
         private const val CHANNEL_NAME = "OneClick Alerts"
         private const val CHANNEL_DESC = "Important fiber outage updates, renewals, and Kalyan East offers."
+        const val UPDATE_CHANNEL_ID = "app_updates"
+        private const val UPDATE_CHANNEL_NAME = "App Updates"
+        private const val UPDATE_CHANNEL_DESC = "High-priority alerts when a new OneClick Internet Android APK build is released."
         private const val BG_SEEN_PREFS = "oneclick_bg_seen"
         private const val KEY_SEEN_IDS = "seen_notice_ids"
         private const val KEY_INITIALIZED = "bg_notices_initialized"
@@ -149,7 +153,21 @@ class OneClickFirebaseMessagingService : FirebaseMessagingService() {
                     setShowBadge(true)
                     setSound(soundUri, audioAttributes)
                 }
+                val updateChannel = NotificationChannel(
+                    UPDATE_CHANNEL_ID,
+                    UPDATE_CHANNEL_NAME,
+                    NotificationManager.IMPORTANCE_HIGH
+                ).apply {
+                    description = UPDATE_CHANNEL_DESC
+                    lockscreenVisibility = Notification.VISIBILITY_PUBLIC
+                    enableVibration(true)
+                    vibrationPattern = VIBRATION_PATTERN
+                    enableLights(true)
+                    setShowBadge(true)
+                    setSound(soundUri, audioAttributes)
+                }
                 manager.createNotificationChannel(channel)
+                manager.createNotificationChannel(updateChannel)
             }
         }
 
@@ -168,6 +186,7 @@ class OneClickFirebaseMessagingService : FirebaseMessagingService() {
                 messaging.token
                     .addOnSuccessListener { token ->
                         if (!token.isNullOrBlank()) {
+                            cacheFcmToken(context, token)
                             CoroutineScope(SupervisorJob() + Dispatchers.IO).launch {
                                 OneClickFirestoreBackend(context)
                                     .saveDeviceToken(token, getAppVersionName(context))
@@ -257,6 +276,17 @@ class OneClickFirebaseMessagingService : FirebaseMessagingService() {
             }
         }
 
+        fun getCachedFcmToken(context: Context): String {
+            val prefs = context.applicationContext.getSharedPreferences(BG_SEEN_PREFS, Context.MODE_PRIVATE)
+            return prefs.getString("cached_fcm_token", "").orEmpty()
+        }
+
+        fun cacheFcmToken(context: Context, token: String) {
+            if (token.isBlank()) return
+            val prefs = context.applicationContext.getSharedPreferences(BG_SEEN_PREFS, Context.MODE_PRIVATE)
+            prefs.edit().putString("cached_fcm_token", token).apply()
+        }
+
         fun showLockScreenUpdateNotification(
             context: Context,
             latestVersion: Int,
@@ -267,8 +297,9 @@ class OneClickFirebaseMessagingService : FirebaseMessagingService() {
             ensureHighImportanceChannel(context)
 
             val prefs = context.getSharedPreferences("oneclick_update_notif", Context.MODE_PRIVATE)
+            val notifiedBuildStr = prefs.getString("notified_update_build", "").orEmpty()
             val lastNotified = prefs.getInt("last_notified_version", 0)
-            if (lastNotified >= latestVersion) return
+            if (notifiedBuildStr == latestVersion.toString() || lastNotified >= latestVersion) return
 
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
                 val granted = ContextCompat.checkSelfPermission(
@@ -299,10 +330,10 @@ class OneClickFirebaseMessagingService : FirebaseMessagingService() {
 
             val largeIcon = BitmapFactory.decodeResource(context.resources, R.drawable.oneclick_logo)
             val soundUri = RingtoneManager.getDefaultUri(RingtoneManager.TYPE_NOTIFICATION)
-            val title = "🚀 OneClick Internet Update $displayLabel"
-            val body = "New version $displayLabel is available! Tap here to download and update now."
+            val title = "OneClick Internet Update $displayLabel Available"
+            val body = "New version $displayLabel is live! Tap here to download and install OneClickInternet-$displayLabel.apk."
 
-            val notification = NotificationCompat.Builder(context, CHANNEL_ID)
+            val notification = NotificationCompat.Builder(context, UPDATE_CHANNEL_ID)
                 .setSmallIcon(R.drawable.ic_stat_oneclick)
                 .setLargeIcon(largeIcon)
                 .setColor(ContextCompat.getColor(context, R.color.oneclick_orange))
@@ -311,7 +342,7 @@ class OneClickFirebaseMessagingService : FirebaseMessagingService() {
                 .setStyle(NotificationCompat.BigTextStyle().bigText(body))
                 .setPriority(NotificationCompat.PRIORITY_MAX)
                 .setVisibility(NotificationCompat.VISIBILITY_PUBLIC)
-                .setCategory(NotificationCompat.CATEGORY_MESSAGE)
+                .setCategory(NotificationCompat.CATEGORY_STATUS)
                 .setSound(soundUri)
                 .setVibrate(VIBRATION_PATTERN)
                 .setDefaults(NotificationCompat.DEFAULT_ALL)
@@ -320,7 +351,10 @@ class OneClickFirebaseMessagingService : FirebaseMessagingService() {
                 .build()
 
             NotificationManagerCompat.from(context).notify(99999, notification)
-            prefs.edit().putInt("last_notified_version", latestVersion).apply()
+            prefs.edit()
+                .putString("notified_update_build", latestVersion.toString())
+                .putInt("last_notified_version", latestVersion)
+                .apply()
         }
     }
 }

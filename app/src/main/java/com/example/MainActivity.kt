@@ -1,10 +1,31 @@
 package com.example
 
 import android.Manifest
+import android.annotation.SuppressLint
+import android.app.Activity
+import android.content.Context
+import android.content.Intent
 import android.content.pm.PackageManager
+import android.graphics.Bitmap
+import android.net.Uri
 import android.os.Build
 import android.os.Bundle
-import com.google.firebase.FirebaseApp
+import android.os.VibrationEffect
+import android.os.Vibrator
+import android.os.VibratorManager
+import android.util.Base64
+import android.view.HapticFeedbackConstants
+import android.webkit.GeolocationPermissions
+import android.webkit.JavascriptInterface
+import android.webkit.ValueCallback
+import android.webkit.WebChromeClient
+import android.webkit.WebResourceError
+import android.webkit.WebResourceRequest
+import android.webkit.WebResourceResponse
+import android.webkit.WebSettings
+import android.webkit.WebView
+import android.webkit.WebViewClient
+import android.widget.Toast
 import androidx.activity.ComponentActivity
 import androidx.activity.SystemBarStyle
 import androidx.activity.compose.BackHandler
@@ -20,49 +41,20 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.WindowInsets
-import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.AccountCircle
-import androidx.compose.material.icons.filled.AddCircle
-import androidx.compose.material.icons.filled.Chat
-import androidx.compose.material.icons.filled.HeadsetMic
-import androidx.compose.material.icons.filled.Home
-import androidx.compose.material.icons.filled.Payment
-import androidx.compose.material.icons.filled.Search
-import androidx.compose.material.icons.filled.Tv
-import androidx.compose.material.icons.filled.Wifi
-import androidx.compose.material.icons.outlined.AccountCircle
-import androidx.compose.material.icons.outlined.AddCircle
-import androidx.compose.material.icons.outlined.HeadsetMic
-import androidx.compose.material.icons.outlined.Home
-import androidx.compose.material.icons.outlined.Payment
-import androidx.compose.material.icons.outlined.Search
-import androidx.compose.material.icons.outlined.Tv
-import androidx.compose.material.icons.outlined.Wifi
-import androidx.compose.material3.DrawerValue
-import androidx.compose.material3.Icon
-import androidx.compose.material3.ModalDrawerSheet
-import androidx.compose.material3.ModalNavigationDrawer
-import androidx.compose.material3.NavigationBar
-import androidx.compose.material3.NavigationBarItem
-import androidx.compose.material3.NavigationBarItemDefaults
-import androidx.compose.material3.NavigationRail
-import androidx.compose.material3.NavigationRailItem
-import androidx.compose.material3.rememberDrawerState
-import androidx.compose.material3.Scaffold
-import androidx.compose.material3.SmallFloatingActionButton
+import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Text
@@ -77,7 +69,6 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
@@ -85,11 +76,13 @@ import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.compose.ui.viewinterop.AndroidView
 import androidx.core.content.ContextCompat
+import androidx.core.content.FileProvider
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.ViewModelProvider.AndroidViewModelFactory.Companion.APPLICATION_KEY
@@ -103,38 +96,20 @@ import com.example.data.OneClickFirestoreBackend
 import com.example.data.OneClickLocalStore
 import com.example.fcm.OneClickFirebaseMessagingService
 import com.example.ui.AppUpdateAvailableDialog
-import com.example.ui.BookConnectionTab
-import com.example.ui.CustomerPortalScreen
-import com.example.ui.DrawerMenuItemId
-import com.example.ui.EmergencyServiceAlertDialog
-import com.example.ui.HomeTab
-import com.example.ui.NocAdminPortalScreen
-import com.example.ui.NocOperatorLoginDialog
-import com.example.ui.NotificationDialog
-import com.example.ui.OneClickAlertTickerBar
-import com.example.ui.OneClickSideDrawerContent
-import com.example.ui.OneClickWebsiteTopBar
-import com.example.ui.PayBillDialog
-import com.example.ui.PlansTab
-import com.example.ui.SpeedTestDialog
-import com.example.ui.SupportTab
-import com.example.ui.TrackAndAdminTab
+import com.example.ui.generateAndShareInvoicePdfFromJson
 import com.example.ui.launchExternalUrl
-import com.example.ui.launchWhatsApp
-import com.example.util.OneClickApkUpdater
-import com.example.worker.OneClickWorkScheduler
-import androidx.compose.runtime.rememberCoroutineScope
-import kotlinx.coroutines.launch
-import android.content.Intent
 import com.example.ui.theme.OneClickOrange
 import com.example.ui.theme.OneClickOrangeBright
-import com.example.ui.theme.OneClickTextMuted
 import com.example.ui.theme.OneClickTheme
-import com.example.ui.theme.OneClickWhatsAppGreen
-import com.example.ui.theme.OneClickWhite
-import com.example.viewmodel.CustomerPortalStep
+import com.example.util.OneClickApkUpdater
 import com.example.viewmodel.OneClickViewModel
+import com.example.worker.OneClickWorkScheduler
+import com.google.firebase.FirebaseApp
 import kotlinx.coroutines.delay
+import java.io.ByteArrayInputStream
+import java.io.File
+import java.io.FileOutputStream
+import java.util.Locale
 
 class MainActivity : ComponentActivity() {
 
@@ -147,13 +122,15 @@ class MainActivity : ComponentActivity() {
             }
         }
 
-        // Create high-importance lock-screen notification channel, subscribe to 'all_customers', and save FCM token
+        // Create high-importance lock-screen channels ('oneclick_alerts' & 'app_updates'),
+        // subscribe to topic 'all_customers', and persist FCM token
         OneClickFirebaseMessagingService.initFcmAndSubscribe(this)
         OneClickWorkScheduler.scheduleBackgroundNotifications(this)
         handleNotificationIntent(intent)
 
         enableEdgeToEdge(
-            statusBarStyle = SystemBarStyle.dark(android.graphics.Color.parseColor("#0C1228"))
+            statusBarStyle = SystemBarStyle.dark(android.graphics.Color.parseColor("#060D1F")),
+            navigationBarStyle = SystemBarStyle.dark(android.graphics.Color.parseColor("#060D1F"))
         )
         setContent {
             OneClickTheme {
@@ -186,12 +163,261 @@ class MainActivity : ComponentActivity() {
     }
 }
 
-private data class NavTab(
-    val label: String,
-    val selectedIcon: ImageVector,
-    val unselectedIcon: ImageVector,
-    val testTag: String
-)
+object LocalWebAssetResolver {
+    const val LOCAL_HOST = "localhost"
+    const val START_URL = "https://$LOCAL_HOST/index.html?native_app=1"
+    const val LIVE_WEBSITE_URL = "${OneClickCatalog.WEBSITE_BASE_URL}/?native_app=1"
+
+    fun resolveMimeType(path: String): String {
+        val clean = path.substringBefore('?').substringBefore('#').lowercase(Locale.ENGLISH)
+        return when {
+            clean.endsWith(".html") || clean.endsWith(".htm") || clean == "/" || clean.isBlank() -> "text/html"
+            clean.endsWith(".js") || clean.endsWith(".mjs") -> "application/javascript"
+            clean.endsWith(".css") -> "text/css"
+            clean.endsWith(".json") || clean.endsWith(".lottie") || clean.endsWith(".webmanifest") -> "application/json"
+            clean.endsWith(".svg") -> "image/svg+xml"
+            clean.endsWith(".png") -> "image/png"
+            clean.endsWith(".jpg") || clean.endsWith(".jpeg") -> "image/jpeg"
+            clean.endsWith(".webp") -> "image/webp"
+            clean.endsWith(".gif") -> "image/gif"
+            clean.endsWith(".ico") -> "image/x-icon"
+            clean.endsWith(".woff2") -> "font/woff2"
+            clean.endsWith(".woff") -> "font/woff"
+            clean.endsWith(".ttf") -> "font/ttf"
+            clean.endsWith(".pdf") -> "application/pdf"
+            else -> "application/octet-stream"
+        }
+    }
+
+    fun candidateAssetPaths(rawPath: String): List<String> {
+        val clean = rawPath.substringBefore('?').substringBefore('#').trimStart('/')
+        if (clean.isBlank() || clean == "/") {
+            return listOf("public/index.html", "index.html")
+        }
+        val candidates = mutableListOf("public/$clean", clean)
+        // SPA client route fallback when no file extension is present
+        val lastSegment = clean.substringAfterLast('/')
+        if (!lastSegment.contains('.')) {
+            candidates.add("public/index.html")
+            candidates.add("index.html")
+        }
+        return candidates
+    }
+
+    fun interceptLocalRequest(context: Context, uri: Uri?): WebResourceResponse? {
+        if (uri == null) return null
+        if (!uri.host.equals(LOCAL_HOST, ignoreCase = true)) return null
+        val path = uri.path ?: "/"
+        val am = context.assets
+        for (candidate in candidateAssetPaths(path)) {
+            val stream = runCatching { am.open(candidate) }.getOrNull() ?: continue
+            val mime = if (candidate.endsWith("index.html")) "text/html" else resolveMimeType(candidate)
+            val encoding = if (mime.startsWith("text/") || mime == "application/javascript" || mime == "application/json" || mime == "image/svg+xml") {
+                "UTF-8"
+            } else {
+                null
+            }
+            return WebResourceResponse(
+                mime,
+                encoding,
+                200,
+                "OK",
+                mapOf(
+                    "Access-Control-Allow-Origin" to "*",
+                    "Cache-Control" to "no-cache"
+                ),
+                stream
+            )
+        }
+        return WebResourceResponse(
+            "text/plain",
+            "UTF-8",
+            404,
+            "Not Found",
+            mapOf("Access-Control-Allow-Origin" to "*"),
+            ByteArrayInputStream("Asset not found: $path".toByteArray())
+        )
+    }
+}
+
+private class OneClickAndroidBridge(
+    private val activity: Context,
+    private val webViewProvider: () -> WebView?,
+    private val onHideSplash: () -> Unit,
+    private val onRequestNotificationPermission: () -> Unit,
+    private val onShowMessage: (String) -> Unit
+) {
+    @JavascriptInterface
+    fun isNativeApp(): Boolean = true
+
+    @JavascriptInterface
+    fun getInstalledBuildIndex(): Int = BuildConfig.INSTALLED_BUILD_INDEX
+
+    @JavascriptInterface
+    fun getFcmToken(): String = OneClickFirebaseMessagingService.getCachedFcmToken(activity)
+
+    @JavascriptInterface
+    fun getPushPermissionStatus(): String {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU) {
+            return "granted"
+        }
+        val granted = ContextCompat.checkSelfPermission(
+            activity,
+            Manifest.permission.POST_NOTIFICATIONS
+        ) == PackageManager.PERMISSION_GRANTED
+        if (granted) return "granted"
+        val prefs = activity.getSharedPreferences("oneclick_perm_prefs", Context.MODE_PRIVATE)
+        val askedBefore = prefs.getBoolean("asked_push_permission", false)
+        val shouldShowRationale = (activity as? Activity)
+            ?.shouldShowRequestPermissionRationale(Manifest.permission.POST_NOTIFICATIONS) == true
+        return if (askedBefore && !shouldShowRationale) "denied" else "prompt"
+    }
+
+    @JavascriptInterface
+    fun requestNotificationPermission() {
+        val wv = webViewProvider()
+        wv?.post { onRequestNotificationPermission() } ?: onRequestNotificationPermission()
+    }
+
+    @JavascriptInterface
+    fun hideSplashScreen() {
+        val wv = webViewProvider()
+        wv?.post { onHideSplash() } ?: onHideSplash()
+    }
+
+    @JavascriptInterface
+    fun triggerHaptic(style: String?) {
+        val wv = webViewProvider()
+        wv?.post {
+            val flag = when (style?.lowercase(Locale.ENGLISH)) {
+                "heavy", "error" -> HapticFeedbackConstants.LONG_PRESS
+                "success", "medium" -> HapticFeedbackConstants.CONTEXT_CLICK
+                else -> HapticFeedbackConstants.KEYBOARD_TAP
+            }
+            wv.performHapticFeedback(flag)
+            runCatching {
+                val ms = when (style?.lowercase(Locale.ENGLISH)) {
+                    "heavy", "error" -> 35L
+                    "medium", "success" -> 20L
+                    else -> 10L
+                }
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+                    val vm = activity.getSystemService(Context.VIBRATOR_MANAGER_SERVICE) as? VibratorManager
+                    vm?.defaultVibrator?.vibrate(
+                        VibrationEffect.createOneShot(ms, VibrationEffect.DEFAULT_AMPLITUDE)
+                    )
+                } else {
+                    @Suppress("DEPRECATION")
+                    val v = activity.getSystemService(Context.VIBRATOR_SERVICE) as? Vibrator
+                    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+                        v?.vibrate(VibrationEffect.createOneShot(ms, VibrationEffect.DEFAULT_AMPLITUDE))
+                    } else {
+                        @Suppress("DEPRECATION")
+                        v?.vibrate(ms)
+                    }
+                }
+            }
+        }
+    }
+
+    @JavascriptInterface
+    fun downloadPdfBase64(fileName: String?, base64Data: String?) {
+        val raw = base64Data.orEmpty().trim()
+        if (raw.isBlank()) {
+            onShowMessage("Unable to save PDF: empty receipt data.")
+            return
+        }
+        val wv = webViewProvider()
+        val task = Runnable {
+            try {
+                val cleanBase64 = raw.substringAfter("base64,", raw)
+                val bytes = Base64.decode(cleanBase64, Base64.DEFAULT)
+                val invoicesDir = File(activity.cacheDir, "invoices").apply { mkdirs() }
+                val baseName = fileName.orEmpty()
+                    .ifBlank { "OneClick-Invoice-${System.currentTimeMillis().toString().takeLast(6)}.pdf" }
+                    .replace(Regex("[^A-Za-z0-9._-]"), "_")
+                val finalName = if (baseName.endsWith(".pdf", ignoreCase = true)) baseName else "$baseName.pdf"
+                val outFile = File(invoicesDir, finalName)
+                FileOutputStream(outFile).use { it.write(bytes) }
+
+                val contentUri = FileProvider.getUriForFile(
+                    activity,
+                    "${activity.packageName}.fileprovider",
+                    outFile
+                )
+
+                val viewIntent = Intent(Intent.ACTION_VIEW).apply {
+                    setDataAndType(contentUri, "application/pdf")
+                    addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+                    addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                }
+                val canOpenViewer = viewIntent.resolveActivity(activity.packageManager) != null
+                if (canOpenViewer) {
+                    activity.startActivity(viewIntent)
+                } else {
+                    val shareIntent = Intent(Intent.ACTION_SEND).apply {
+                        type = "application/pdf"
+                        putExtra(Intent.EXTRA_STREAM, contentUri)
+                        putExtra(Intent.EXTRA_SUBJECT, finalName)
+                        addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+                    }
+                    activity.startActivity(
+                        Intent.createChooser(shareIntent, "Open / Share OneClick PDF Invoice").apply {
+                            addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                        }
+                    )
+                }
+                Toast.makeText(activity, "PDF Invoice ready: $finalName", Toast.LENGTH_SHORT).show()
+            } catch (e: Exception) {
+                onShowMessage("PDF export failed: ${e.localizedMessage ?: "Unknown error"}")
+            }
+        }
+        wv?.post(task) ?: task.run()
+    }
+
+    @JavascriptInterface
+    fun generateNativeInvoicePdf(jsonPayload: String?) {
+        val payload = jsonPayload.orEmpty()
+        if (payload.isBlank()) return
+        val wv = webViewProvider()
+        wv?.post {
+            generateAndShareInvoicePdfFromJson(activity, payload, onShowMessage)
+        }
+    }
+
+    @JavascriptInterface
+    fun openExternalUrl(url: String?) {
+        val target = url.orEmpty().trim()
+        if (target.isBlank()) return
+        val wv = webViewProvider()
+        wv?.post {
+            launchExternalUrl(activity, target, onShowMessage)
+        }
+    }
+
+    @JavascriptInterface
+    fun shareText(title: String?, text: String?) {
+        val body = text.orEmpty().trim()
+        if (body.isBlank()) return
+        val wv = webViewProvider()
+        wv?.post {
+            try {
+                val shareIntent = Intent(Intent.ACTION_SEND).apply {
+                    type = "text/plain"
+                    putExtra(Intent.EXTRA_SUBJECT, title.orEmpty().ifBlank { "OneClick Internet Broadband" })
+                    putExtra(Intent.EXTRA_TEXT, body)
+                }
+                activity.startActivity(
+                    Intent.createChooser(shareIntent, title.orEmpty().ifBlank { "Share via" }).apply {
+                        addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                    }
+                )
+            } catch (_: Exception) {
+                onShowMessage("No sharing app available on this device.")
+            }
+        }
+    }
+}
 
 @Composable
 fun AppContent() {
@@ -208,14 +434,24 @@ fun AppContent() {
         }
     )
 
+    var webViewRef by remember { mutableStateOf<WebView?>(null) }
+
     val notificationPermissionLauncher = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.RequestPermission()
     ) { granted ->
+        context.getSharedPreferences("oneclick_perm_prefs", Context.MODE_PRIVATE)
+            .edit()
+            .putBoolean("asked_push_permission", true)
+            .apply()
         OneClickFirebaseMessagingService.initFcmAndSubscribe(context)
         if (granted) {
             OneClickWorkScheduler.scheduleBackgroundNotifications(context)
             OneClickWorkScheduler.triggerImmediateBackgroundCheck(context)
         }
+        webViewRef?.evaluateJavascript(
+            "window.dispatchEvent(new CustomEvent('oneclick:push-permission-changed',{detail:{granted:$granted}}));",
+            null
+        )
     }
 
     var showSplash by remember { mutableStateOf(true) }
@@ -230,25 +466,397 @@ fun AppContent() {
             }
         }
 
-        // Immediate direct HTTPS Firestore REST + GitHub Releases update check on startup
+        // Immediate direct HTTPS Firestore REST + GitHub Releases APK update check on startup
         viewModel.checkUpdateOnOpenOrResume()
         val currentVersion = OneClickFirebaseMessagingService.getAppVersionName(context)
         val releasesUrl = context.getString(R.string.github_releases_api_url)
         viewModel.checkForAppUpdate(currentVersion, releasesUrl)
 
-        delay(950)
+        delay(1600)
         showSplash = false
     }
 
-    Box(modifier = Modifier.fillMaxSize()) {
-        OneClickMainHost(viewModel = viewModel)
+    Box(
+        modifier = Modifier
+            .fillMaxSize()
+            .background(Color(0xFF060D1F))
+    ) {
+        OneClickWebViewHost(
+            viewModel = viewModel,
+            onWebViewReady = { webViewRef = it },
+            onHideSplash = { showSplash = false },
+            onRequestNotificationPermission = {
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+                    val granted = ContextCompat.checkSelfPermission(
+                        context,
+                        Manifest.permission.POST_NOTIFICATIONS
+                    ) == PackageManager.PERMISSION_GRANTED
+                    if (!granted) {
+                        notificationPermissionLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
+                    } else {
+                        OneClickFirebaseMessagingService.initFcmAndSubscribe(context)
+                    }
+                } else {
+                    OneClickFirebaseMessagingService.initFcmAndSubscribe(context)
+                }
+            }
+        )
 
         AnimatedVisibility(
             visible = showSplash,
-            exit = fadeOut(animationSpec = tween(durationMillis = 350))
+            exit = fadeOut(animationSpec = tween(durationMillis = 320))
         ) {
             OneClickSplashOverlay()
         }
+    }
+}
+
+@SuppressLint("SetJavaScriptEnabled")
+@Composable
+private fun OneClickWebViewHost(
+    viewModel: OneClickViewModel,
+    onWebViewReady: (WebView) -> Unit,
+    onHideSplash: () -> Unit,
+    onRequestNotificationPermission: () -> Unit
+) {
+    val context = LocalContext.current
+    val availableUpdate by viewModel.availableUpdate.collectAsStateWithLifecycle()
+    val snackbarMessage by viewModel.snackbarMessage.collectAsStateWithLifecycle()
+    val snackbarHostState = remember { SnackbarHostState() }
+
+    LaunchedEffect(snackbarMessage) {
+        snackbarMessage?.let { msg ->
+            snackbarHostState.showSnackbar(msg)
+            viewModel.clearSnackbar()
+        }
+    }
+
+    val lifecycleOwner = LocalLifecycleOwner.current
+    DisposableEffect(lifecycleOwner) {
+        val observer = LifecycleEventObserver { _, event ->
+            if (event == Lifecycle.Event.ON_RESUME) {
+                viewModel.checkUpdateOnOpenOrResume()
+            }
+        }
+        lifecycleOwner.lifecycle.addObserver(observer)
+        onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
+    }
+
+    // Fire high-importance lock-screen / system tray update notification once per new build
+    LaunchedEffect(availableUpdate?.latestVersionNumber, availableUpdate?.latestVersion) {
+        val update = availableUpdate ?: return@LaunchedEffect
+        if (update.latestVersionNumber > BuildConfig.INSTALLED_BUILD_INDEX) {
+            OneClickFirebaseMessagingService.showLockScreenUpdateNotification(
+                context = context,
+                latestVersion = update.latestVersionNumber,
+                downloadUrl = update.downloadUrl,
+                latestVersionLabel = update.latestVersion
+            )
+        }
+    }
+
+    var webView by remember { mutableStateOf<WebView?>(null) }
+    var canGoBack by remember { mutableStateOf(false) }
+    var loadErrorMessage by remember { mutableStateOf<String?>(null) }
+    var fileUploadCallback by remember { mutableStateOf<ValueCallback<Array<Uri>>?>(null) }
+    var pendingGeoOrigin by remember { mutableStateOf<String?>(null) }
+    var pendingGeoCallback by remember { mutableStateOf<GeolocationPermissions.Callback?>(null) }
+
+    val fileChooserLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.StartActivityForResult()
+    ) { result ->
+        val uris = WebChromeClient.FileChooserParams.parseResult(result.resultCode, result.data)
+        fileUploadCallback?.onReceiveValue(uris)
+        fileUploadCallback = null
+    }
+
+    val locationPermissionLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.RequestMultiplePermissions()
+    ) { perms ->
+        val granted = perms[Manifest.permission.ACCESS_FINE_LOCATION] == true ||
+            perms[Manifest.permission.ACCESS_COARSE_LOCATION] == true
+        val origin = pendingGeoOrigin
+        val cb = pendingGeoCallback
+        if (origin != null && cb != null) {
+            cb.invoke(origin, granted, false)
+        }
+        pendingGeoOrigin = null
+        pendingGeoCallback = null
+    }
+
+    BackHandler(enabled = canGoBack) {
+        val wv = webView
+        if (wv != null && wv.canGoBack()) {
+            wv.goBack()
+        } else {
+            canGoBack = false
+        }
+    }
+
+    Box(
+        modifier = Modifier
+            .fillMaxSize()
+            .background(Color(0xFF060D1F))
+            .statusBarsPadding()
+            .navigationBarsPadding()
+    ) {
+        AndroidView(
+            modifier = Modifier
+                .fillMaxSize()
+                .testTag("oneclick_website_webview"),
+            factory = { ctx ->
+                WebView(ctx).apply {
+                    setBackgroundColor(android.graphics.Color.parseColor("#060D1F"))
+                    isVerticalScrollBarEnabled = true
+                    isHorizontalScrollBarEnabled = false
+
+                    settings.apply {
+                        javaScriptEnabled = true
+                        domStorageEnabled = true
+                        databaseEnabled = true
+                        allowFileAccess = true
+                        allowContentAccess = true
+                        cacheMode = WebSettings.LOAD_DEFAULT
+                        mixedContentMode = WebSettings.MIXED_CONTENT_COMPATIBILITY_MODE
+                        setGeolocationEnabled(true)
+                        loadWithOverviewMode = true
+                        useWideViewPort = true
+                        userAgentString = "$userAgentString OneClickAndroidApp/${BuildConfig.INSTALLED_BUILD_INDEX}"
+                    }
+
+                    val bridge = OneClickAndroidBridge(
+                        activity = ctx,
+                        webViewProvider = { this },
+                        onHideSplash = onHideSplash,
+                        onRequestNotificationPermission = onRequestNotificationPermission,
+                        onShowMessage = { msg -> viewModel.showMessage(msg) }
+                    )
+                    addJavascriptInterface(bridge, "OneClickAndroidBridge")
+
+                    webViewClient = object : WebViewClient() {
+                        override fun shouldInterceptRequest(
+                            view: WebView,
+                            request: WebResourceRequest
+                        ): WebResourceResponse? {
+                            return LocalWebAssetResolver.interceptLocalRequest(ctx, request.url)
+                        }
+
+                        override fun shouldOverrideUrlLoading(
+                            view: WebView,
+                            request: WebResourceRequest
+                        ): Boolean {
+                            val uri = request.url ?: return false
+                            val urlStr = uri.toString()
+                            val scheme = uri.scheme?.lowercase(Locale.ENGLISH).orEmpty()
+                            val host = uri.host?.lowercase(Locale.ENGLISH).orEmpty()
+
+                            if (scheme == "upi" || scheme == "tel" || scheme == "mailto" ||
+                                scheme == "whatsapp" || scheme == "geo"
+                            ) {
+                                launchExternalUrl(ctx, urlStr) { viewModel.showMessage(it) }
+                                return true
+                            }
+                            if (urlStr.endsWith(".apk", ignoreCase = true) ||
+                                host.contains("wa.me") ||
+                                host.contains("api.whatsapp.com") ||
+                                host.contains("share.google") ||
+                                host.contains("maps.google.") ||
+                                host.contains("goo.gl")
+                            ) {
+                                launchExternalUrl(ctx, urlStr) { viewModel.showMessage(it) }
+                                return true
+                            }
+                            if (host == LocalWebAssetResolver.LOCAL_HOST ||
+                                host.endsWith("oneclickinternetbroadbandservices.com") ||
+                                host.contains("paytm") ||
+                                host.contains("accounts.google.com") ||
+                                host.contains("firebaseapp.com")
+                            ) {
+                                return false
+                            }
+                            launchExternalUrl(ctx, urlStr) { viewModel.showMessage(it) }
+                            return true
+                        }
+
+                        override fun doUpdateVisitedHistory(view: WebView, url: String?, isReload: Boolean) {
+                            super.doUpdateVisitedHistory(view, url, isReload)
+                            canGoBack = view.canGoBack()
+                        }
+
+                        override fun onPageStarted(view: WebView, url: String?, favicon: Bitmap?) {
+                            super.onPageStarted(view, url, favicon)
+                            loadErrorMessage = null
+                            canGoBack = view.canGoBack()
+                        }
+
+                        override fun onPageFinished(view: WebView, url: String?) {
+                            super.onPageFinished(view, url)
+                            canGoBack = view.canGoBack()
+                            onHideSplash()
+                        }
+
+                        override fun onReceivedError(
+                            view: WebView,
+                            request: WebResourceRequest,
+                            error: WebResourceError
+                        ) {
+                            super.onReceivedError(view, request, error)
+                            if (request.isForMainFrame) {
+                                val failingUrl = request.url?.toString().orEmpty()
+                                if (failingUrl.contains(LocalWebAssetResolver.LOCAL_HOST)) {
+                                    // Automatic fallback to live website if local bundle is missing
+                                    view.loadUrl(LocalWebAssetResolver.LIVE_WEBSITE_URL)
+                                } else {
+                                    loadErrorMessage = error.description?.toString()
+                                        ?: "Unable to load OneClick Broadband portal. Check internet connection."
+                                    onHideSplash()
+                                }
+                            }
+                        }
+                    }
+
+                    webChromeClient = object : WebChromeClient() {
+                        override fun onShowFileChooser(
+                            webView: WebView?,
+                            filePathCallback: ValueCallback<Array<Uri>>?,
+                            fileChooserParams: FileChooserParams?
+                        ): Boolean {
+                            fileUploadCallback?.onReceiveValue(null)
+                            fileUploadCallback = filePathCallback
+                            return try {
+                                val intent = fileChooserParams?.createIntent()
+                                    ?: Intent(Intent.ACTION_GET_CONTENT).apply {
+                                        addCategory(Intent.CATEGORY_OPENABLE)
+                                        type = "image/*"
+                                    }
+                                fileChooserLauncher.launch(intent)
+                                true
+                            } catch (_: Exception) {
+                                fileUploadCallback?.onReceiveValue(null)
+                                fileUploadCallback = null
+                                viewModel.showMessage("Unable to open file picker on this device.")
+                                false
+                            }
+                        }
+
+                        override fun onGeolocationPermissionsShowPrompt(
+                            origin: String?,
+                            callback: GeolocationPermissions.Callback?
+                        ) {
+                            if (origin == null || callback == null) return
+                            val hasFine = ContextCompat.checkSelfPermission(
+                                ctx,
+                                Manifest.permission.ACCESS_FINE_LOCATION
+                            ) == PackageManager.PERMISSION_GRANTED
+                            val hasCoarse = ContextCompat.checkSelfPermission(
+                                ctx,
+                                Manifest.permission.ACCESS_COARSE_LOCATION
+                            ) == PackageManager.PERMISSION_GRANTED
+                            if (hasFine || hasCoarse) {
+                                callback.invoke(origin, true, false)
+                            } else {
+                                pendingGeoOrigin = origin
+                                pendingGeoCallback = callback
+                                locationPermissionLauncher.launch(
+                                    arrayOf(
+                                        Manifest.permission.ACCESS_FINE_LOCATION,
+                                        Manifest.permission.ACCESS_COARSE_LOCATION
+                                    )
+                                )
+                            }
+                        }
+                    }
+
+                    webView = this
+                    onWebViewReady(this)
+                    loadUrl(LocalWebAssetResolver.START_URL)
+                }
+            },
+            update = { wv ->
+                webView = wv
+                canGoBack = wv.canGoBack()
+            }
+        )
+
+        if (loadErrorMessage != null) {
+            Box(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .background(Color(0xFF060D1F))
+                    .padding(24.dp),
+                contentAlignment = Alignment.Center
+            ) {
+                Column(
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                    verticalArrangement = Arrangement.spacedBy(12.dp)
+                ) {
+                    Text(
+                        text = "Connection Issue",
+                        color = Color.White,
+                        fontSize = 20.sp,
+                        fontWeight = FontWeight.ExtraBold
+                    )
+                    Text(
+                        text = loadErrorMessage.orEmpty(),
+                        color = Color(0xFFCBD5E1),
+                        fontSize = 13.5.sp,
+                        textAlign = TextAlign.Center
+                    )
+                    Button(
+                        onClick = {
+                            loadErrorMessage = null
+                            webView?.loadUrl(LocalWebAssetResolver.START_URL)
+                        },
+                        colors = ButtonDefaults.buttonColors(containerColor = OneClickOrange),
+                        shape = RoundedCornerShape(12.dp),
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .heightIn(min = 48.dp)
+                            .testTag("retry_bundled_site_btn")
+                    ) {
+                        Text("Reload Bundled Portal", fontWeight = FontWeight.Bold, color = Color.White)
+                    }
+                    OutlinedButton(
+                        onClick = {
+                            loadErrorMessage = null
+                            webView?.loadUrl(LocalWebAssetResolver.LIVE_WEBSITE_URL)
+                        },
+                        shape = RoundedCornerShape(12.dp),
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .heightIn(min = 48.dp)
+                            .testTag("open_live_site_btn")
+                    ) {
+                        Text("Open Live Website", fontWeight = FontWeight.Bold, color = Color.White)
+                    }
+                }
+            }
+        }
+
+        SnackbarHost(
+            hostState = snackbarHostState,
+            modifier = Modifier.align(Alignment.BottomCenter)
+        )
+    }
+
+    availableUpdate?.let { update ->
+        AppUpdateAvailableDialog(
+            updateInfo = update,
+            onUpdateNow = {
+                val targetUrl = update.downloadUrl.takeIf { it.isNotBlank() }
+                    ?: OneClickCatalog.WEBSITE_BASE_URL
+                if (targetUrl.endsWith(".apk", ignoreCase = true)) {
+                    OneClickApkUpdater.downloadAndInstallApk(context, targetUrl) { msg ->
+                        viewModel.showMessage(msg)
+                    }
+                } else {
+                    launchExternalUrl(context, targetUrl) { msg ->
+                        viewModel.showMessage(msg)
+                    }
+                }
+            },
+            onDismiss = {}
+        )
     }
 }
 
@@ -257,7 +865,7 @@ private fun OneClickSplashOverlay() {
     Box(
         modifier = Modifier
             .fillMaxSize()
-            .background(Color(0xFF0C1228)),
+            .background(Color(0xFF060D1F)),
         contentAlignment = Alignment.Center
     ) {
         Column(
@@ -296,599 +904,5 @@ private fun OneClickSplashOverlay() {
                 letterSpacing = 2.sp
             )
         }
-    }
-}
-
-@Composable
-private fun OneClickMainHost(viewModel: OneClickViewModel) {
-    val context = LocalContext.current
-    val portalState by viewModel.portalState.collectAsStateWithLifecycle()
-    val fiberPackages by viewModel.fiberPackages.collectAsStateWithLifecycle()
-    val siteSettings by viewModel.siteSettings.collectAsStateWithLifecycle()
-    val paytmConfig by viewModel.paytmConfig.collectAsStateWithLifecycle()
-    val operatorAccounts by viewModel.operatorAccounts.collectAsStateWithLifecycle()
-    val ownerVerificationConfig by viewModel.ownerVerificationConfig.collectAsStateWithLifecycle()
-    val allCustomers by viewModel.allCustomers.collectAsStateWithLifecycle()
-    val plansState by viewModel.plansState.collectAsStateWithLifecycle()
-    val requestsState by viewModel.requestsState.collectAsStateWithLifecycle()
-    val paymentsState by viewModel.paymentsState.collectAsStateWithLifecycle()
-    val nocPayments by viewModel.nocPayments.collectAsStateWithLifecycle()
-    val ticketsState by viewModel.ticketsState.collectAsStateWithLifecycle()
-    val alerts by viewModel.alerts.collectAsStateWithLifecycle()
-    val consoleNotices by viewModel.consoleNotices.collectAsStateWithLifecycle()
-    val topBannerSettings by viewModel.topBannerSettings.collectAsStateWithLifecycle()
-    val deviceTokensCount by viewModel.deviceTokensCount.collectAsStateWithLifecycle()
-    val acknowledgedEmergencyIds by viewModel.acknowledgedEmergencyIds.collectAsStateWithLifecycle()
-    val techJobs by viewModel.techJobs.collectAsStateWithLifecycle()
-    val visitorLogs by viewModel.visitorLogs.collectAsStateWithLifecycle()
-    val activityLogs by viewModel.activityLogs.collectAsStateWithLifecycle()
-    val selectedLanguage by viewModel.selectedLanguage.collectAsStateWithLifecycle()
-    val trackedMobile by viewModel.trackedMobile.collectAsStateWithLifecycle()
-    val trackedBookings by viewModel.trackedBookings.collectAsStateWithLifecycle()
-    val customerPortalState by viewModel.customerPortalState.collectAsStateWithLifecycle()
-    val pinCheckCode by viewModel.pinCheckCode.collectAsStateWithLifecycle()
-    val pendingBookingId by viewModel.lastBookingIdPendingPayment.collectAsStateWithLifecycle()
-    val pendingTrackingId by viewModel.pendingBookingTrackingId.collectAsStateWithLifecycle()
-    val checkoutRequest by viewModel.checkoutRequest.collectAsStateWithLifecycle()
-    val availableUpdate by viewModel.availableUpdate.collectAsStateWithLifecycle()
-    val androidUpdateStatus by viewModel.androidUpdateStatus.collectAsStateWithLifecycle()
-    val snackbarMessage by viewModel.snackbarMessage.collectAsStateWithLifecycle()
-
-    val snackbarHostState = remember { SnackbarHostState() }
-    LaunchedEffect(snackbarMessage) {
-        snackbarMessage?.let { msg ->
-            snackbarHostState.showSnackbar(msg)
-            viewModel.clearSnackbar()
-        }
-    }
-
-    val lifecycleOwner = LocalLifecycleOwner.current
-    DisposableEffect(lifecycleOwner) {
-        val observer = LifecycleEventObserver { _, event ->
-            if (event == Lifecycle.Event.ON_RESUME) {
-                viewModel.checkUpdateOnOpenOrResume()
-            }
-        }
-        lifecycleOwner.lifecycle.addObserver(observer)
-        onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
-    }
-
-    LaunchedEffect(availableUpdate?.latestVersionNumber, availableUpdate?.latestVersion) {
-        val update = availableUpdate ?: return@LaunchedEffect
-        if (update.latestVersionNumber > BuildConfig.INSTALLED_BUILD_INDEX) {
-            OneClickFirebaseMessagingService.showLockScreenUpdateNotification(
-                context = context,
-                latestVersion = update.latestVersionNumber,
-                downloadUrl = update.downloadUrl,
-                latestVersionLabel = update.latestVersion
-            )
-        }
-    }
-
-    var showSpeedTest by remember { mutableStateOf(false) }
-    var showNotifications by remember { mutableStateOf(false) }
-    var showOperatorLogin by remember { mutableStateOf(false) }
-
-    val isAnyModalOpen = showSpeedTest || showNotifications || showOperatorLogin || checkoutRequest != null
-    BackHandler(enabled = isAnyModalOpen || portalState.isAdminMode || portalState.activeTab != 0) {
-        when {
-            showSpeedTest -> showSpeedTest = false
-            showNotifications -> showNotifications = false
-            showOperatorLogin -> showOperatorLogin = false
-            checkoutRequest != null -> viewModel.dismissCheckout()
-            portalState.isAdminMode -> viewModel.toggleAdminMode()
-            portalState.activeTab != 0 -> viewModel.setActiveTab(0)
-        }
-    }
-
-    val navTabs = listOf(
-        NavTab("Home", Icons.Filled.Home, Icons.Outlined.Home, "tab_home"),
-        NavTab("Plans", Icons.Filled.Wifi, Icons.Outlined.Wifi, "tab_plans"),
-        NavTab("IPTV", Icons.Filled.Tv, Icons.Outlined.Tv, "tab_iptv"),
-        NavTab("Renew", Icons.Filled.Payment, Icons.Outlined.Payment, "tab_renew"),
-        NavTab("Account", Icons.Filled.AccountCircle, Icons.Outlined.AccountCircle, "tab_account")
-    )
-
-    val handleTabClick: (Int) -> Unit = { index ->
-        when (index) {
-            0 -> viewModel.setActiveTab(0)
-            1 -> viewModel.setActiveTab(1, "Fiber")
-            2 -> viewModel.setActiveTab(1, "IPTV")
-            3 -> viewModel.openCheckout("100 Mbps Fiber • 1 Month (30 Days)", 650.0, 100, 30)
-            4 -> {
-                if (customerPortalState.step == CustomerPortalStep.AUTHENTICATED && customerPortalState.authenticatedCustomer != null) {
-                    viewModel.setCustomerPortalOpen(true)
-                } else {
-                    viewModel.setActiveTab(4)
-                }
-            }
-        }
-    }
-
-    val drawerState = rememberDrawerState(initialValue = DrawerValue.Closed)
-    val coroutineScope = rememberCoroutineScope()
-
-    BackHandler(enabled = !portalState.isAdminMode && drawerState.isOpen) {
-        coroutineScope.launch { drawerState.close() }
-    }
-
-    if (portalState.isAdminMode) {
-        NocAdminPortalScreen(
-            allCustomers = allCustomers,
-            fiberPackages = fiberPackages,
-            siteSettings = siteSettings,
-            paytmConfig = paytmConfig,
-            operatorAccounts = operatorAccounts,
-            ownerVerificationConfig = ownerVerificationConfig,
-            requestsState = requestsState,
-            nocPayments = nocPayments,
-            ticketsState = ticketsState,
-            alerts = alerts,
-            consoleNotices = consoleNotices.ifEmpty { alerts },
-            topBannerSettings = topBannerSettings,
-            deviceTokensCount = deviceTokensCount,
-            techJobs = techJobs,
-            visitorLogs = visitorLogs,
-            activityLogs = activityLogs,
-            snackbarHostState = snackbarHostState,
-            onRefresh = { viewModel.refreshNocCommandCenter() },
-            onUpsertCustomer = { viewModel.upsertCustomer(it) },
-            onUpdateCustomerStatus = { docId, st -> viewModel.updateCustomerStatus(docId, st) },
-            onRenewCustomer = { cust, plan, speed, days, amt, method, utr ->
-                viewModel.renewCustomerAccount(cust, plan, speed, days, amt, method, utr)
-            },
-            onUpdateConnectionStatus = { id, st -> viewModel.updateConnectionStatus(id, st) },
-            onAssignTechAndApproveBooking = { req, tech -> viewModel.assignTechnicianAndApproveBooking(req, tech) },
-            onUpdateNocPaymentStatus = { pay, st -> viewModel.updateNocPaymentStatus(pay, st) },
-            onRecordManualCollection = { cid, name, mob, plan, amt, method, utr, notes ->
-                viewModel.recordManualPaymentOrBill(cid, name, mob, plan, amt, method, utr, notes)
-            },
-            onUpdateTicketStatus = { id, st -> viewModel.updateTicketStatus(id, st) },
-            onSaveTechJob = { job -> viewModel.saveTechnicianJob(job) },
-            onUpdateTechJobStatus = { jobId, st -> viewModel.updateTechnicianJobStatus(jobId, st) },
-            onUpdatePlanRates = { speed, m1, m6, m12, m24, bonus ->
-                viewModel.updatePlanRates(speed, m1, m6, m12, m24, bonus)
-            },
-            onSeedDefaultPlans = { viewModel.seedDefaultPlansToFirestore() },
-            onSaveSiteSettings = { phone, wa, upi, fee ->
-                viewModel.saveSiteSettings(phone, wa, upi, fee)
-            },
-            onSaveFullSiteSettings = { updated -> viewModel.saveFullSiteSettings(updated) },
-            onSavePaytmConfig = { cfg -> viewModel.savePaytmConfig(cfg) },
-            onUpsertOperator = { op -> viewModel.upsertOperatorAccount(op) },
-            onToggleOperatorActive = { id, active -> viewModel.toggleOperatorAccountActive(id, active) },
-            onDeleteOperator = { id -> viewModel.deleteOperatorAccount(id) },
-            onSaveOwnerVerification = { cfg -> viewModel.saveOwnerVerificationConfig(cfg) },
-            onSendOwnerTestOtp = { email -> viewModel.sendOwnerVerificationTestOtp(email) },
-            onChangeOperatorPassword = { curr, next -> viewModel.changeOperatorPassword(curr, next) },
-            onPublishNoticeAndPush = { tEn, bEn, tHi, bHi, tMr, bMr, cat, push ->
-                viewModel.publishNoticeAndPush(tEn, bEn, tHi, bHi, tMr, bMr, cat, push)
-            },
-            onToggleTopBanner = { enabled -> viewModel.toggleTopBannerEnabled(enabled) },
-            onPublishConsoleNotice = { alert, push -> viewModel.publishConsoleNotice(alert, push) },
-            onUpdateNoticeStatus = { id, status, isActive -> viewModel.updateNoticeStatus(id, status, isActive) },
-            onDeleteNotice = { id -> viewModel.deleteNotice(id) },
-            onShowMessage = { msg -> viewModel.showMessage(msg) },
-            onToggleAdminMode = { viewModel.toggleAdminMode() },
-            onLogoutNoc = { viewModel.logoutOperatorAdmin() }
-        )
-    } else if (
-        customerPortalState.step == CustomerPortalStep.AUTHENTICATED &&
-        customerPortalState.isCustomerPortalOpen &&
-        customerPortalState.authenticatedCustomer != null
-    ) {
-        val loggedInCustomer = customerPortalState.authenticatedCustomer!!
-        CustomerPortalScreen(
-            customer = loggedInCustomer,
-            fiberPackages = fiberPackages,
-            siteSettings = siteSettings,
-            alerts = alerts,
-            nocPayments = nocPayments,
-            requestsState = requestsState,
-            ticketsState = ticketsState,
-            snackbarHostState = snackbarHostState,
-            onUpdateProfile = { name, email, addr, area, pin ->
-                viewModel.updateLoggedInCustomerProfile(name, email, addr, area, pin)
-            },
-            onSubmitRenewalUtr = { plan, amt, name, mob, email, addr, utr ->
-                viewModel.submitUtrPayment(
-                    customerName = name,
-                    mobileNumber = mob,
-                    planName = plan,
-                    amount = amt,
-                    utrNumber = utr,
-                    email = email,
-                    address = addr
-                )
-            },
-            onSubmitTicket = { name, issue, desc, mob ->
-                viewModel.submitSupportTicket(name, issue, desc, mob)
-            },
-            onBackToWebsite = { viewModel.setCustomerPortalOpen(false) },
-            onSignOut = { viewModel.logoutCustomerPortal() },
-            onShowMessage = { msg -> viewModel.showMessage(msg) }
-        )
-    } else {
-    ModalNavigationDrawer(
-        drawerState = drawerState,
-        drawerContent = {
-            ModalDrawerSheet(
-                drawerContainerColor = Color(0xFF070F22),
-                drawerContentColor = Color.White,
-                windowInsets = WindowInsets(0, 0, 0, 0),
-                modifier = Modifier
-                    .fillMaxHeight()
-                    .fillMaxWidth(0.82f)
-                    .widthIn(max = 360.dp)
-            ) {
-                OneClickSideDrawerContent(
-                    currentTab = portalState.activeTab,
-                    plansFilter = portalState.plansFilter,
-                    isCheckoutOpen = checkoutRequest != null,
-                    isAdminMode = portalState.isAdminMode,
-                    onSelectMenu = { itemId ->
-                        when (itemId) {
-                            DrawerMenuItemId.HOME -> viewModel.setActiveTab(0)
-                            DrawerMenuItemId.FIBER_PLANS -> viewModel.setActiveTab(1, "Fiber")
-                            DrawerMenuItemId.IPTV_OTT -> viewModel.setActiveTab(1, "IPTV")
-                            DrawerMenuItemId.RENEW_PLAN -> {
-                                val defaultPlan = fiberPackages.firstOrNull { it.speedMbps == 100 } ?: fiberPackages.firstOrNull()
-                                val rate = defaultPlan?.rates?.firstOrNull()
-                                if (defaultPlan != null && rate != null) {
-                                    viewModel.openCheckout(
-                                        planName = "${defaultPlan.title} • ${rate.cycleLabel}",
-                                        amount = rate.totalPrice.toDouble(),
-                                        speedMbps = defaultPlan.speedMbps,
-                                        days = rate.days
-                                    )
-                                } else {
-                                    viewModel.openCheckout("100 Mbps Fiber • 1 Month (30 Days)", 650.0, 100, 30)
-                                }
-                            }
-                            DrawerMenuItemId.BOOK_CONNECTION -> viewModel.setActiveTab(2)
-                            DrawerMenuItemId.TRACK_BOOKING -> viewModel.setActiveTab(4)
-                            DrawerMenuItemId.WIFI_SHIFTING -> viewModel.setActiveTab(3)
-                        }
-                    },
-                    onOpenCustomerLogin = {
-                        if (customerPortalState.step == CustomerPortalStep.AUTHENTICATED && customerPortalState.authenticatedCustomer != null) {
-                            viewModel.setCustomerPortalOpen(true)
-                        } else {
-                            viewModel.setActiveTab(4)
-                        }
-                    },
-                    onOpenOperatorLogin = {
-                        if (portalState.hasAdminAccess) {
-                            if (!portalState.isAdminMode) {
-                                viewModel.toggleAdminMode()
-                            }
-                        } else {
-                            showOperatorLogin = true
-                        }
-                    },
-                    onDownloadApk = {
-                        val apkUrl = availableUpdate?.downloadUrl?.takeIf { it.isNotBlank() }
-                            ?: siteSettings.latestApkUrl.takeIf { it.isNotBlank() }
-                        val targetUrl = apkUrl ?: OneClickCatalog.WEBSITE_BASE_URL
-                        launchExternalUrl(context, targetUrl) { msg ->
-                            viewModel.showMessage(msg)
-                        }
-                    },
-                    onShareApp = {
-                        val shareUrl = availableUpdate?.downloadUrl?.takeIf { it.isNotBlank() }
-                            ?: siteSettings.latestApkUrl.takeIf { it.isNotBlank() }
-                            ?: "https://github.com/roliupadhyay/oneclick-native-android/releases/latest"
-                        val shareIntent = Intent(Intent.ACTION_SEND).apply {
-                            type = "text/plain"
-                            putExtra(Intent.EXTRA_SUBJECT, "OneClick Internet Broadband & IPTV")
-                            putExtra(
-                                Intent.EXTRA_TEXT,
-                                "Get lightning-fast 50-500 Mbps Fiber & IPTV in Kalyan East! Download OneClick app & book connection @ ₹300: $shareUrl"
-                            )
-                        }
-                        try {
-                            context.startActivity(Intent.createChooser(shareIntent, "Share OneClick App"))
-                        } catch (_: Exception) {
-                            viewModel.showMessage("No sharing app available on this device.")
-                        }
-                    },
-                    onClose = {
-                        coroutineScope.launch { drawerState.close() }
-                    }
-                )
-            }
-        }
-    ) {
-        BoxWithConstraints(modifier = Modifier.fillMaxSize()) {
-            val useRail = maxWidth >= 600.dp
-
-            Row(modifier = Modifier.fillMaxSize()) {
-                if (useRail && !portalState.isAdminMode) {
-                    NavigationRail(containerColor = OneClickWhite) {
-                        navTabs.forEachIndexed { index, tab ->
-                            NavigationRailItem(
-                                selected = portalState.activeTab == index,
-                                onClick = { handleTabClick(index) },
-                                icon = {
-                                    Icon(
-                                        imageVector = if (portalState.activeTab == index) tab.selectedIcon else tab.unselectedIcon,
-                                        contentDescription = tab.label
-                                    )
-                                },
-                                label = { Text(tab.label, maxLines = 1) }
-                            )
-                        }
-                    }
-                }
-
-                Scaffold(
-                    modifier = Modifier.weight(1f),
-                    contentWindowInsets = WindowInsets(0, 0, 0, 0),
-                    snackbarHost = { SnackbarHost(hostState = snackbarHostState) },
-                    topBar = {
-                        Column {
-                            OneClickWebsiteTopBar(
-                                isAdminMode = portalState.isAdminMode,
-                                unreadAlertsCount = alerts.size,
-                                onNotificationsClick = { showNotifications = true },
-                                onCustomerLoginClick = {
-                                    if (customerPortalState.step == CustomerPortalStep.AUTHENTICATED && customerPortalState.authenticatedCustomer != null) {
-                                        viewModel.setCustomerPortalOpen(true)
-                                    } else {
-                                        viewModel.setActiveTab(4)
-                                    }
-                                },
-                                onOperatorLoginClick = { showOperatorLogin = true },
-                                onTrackAdminClick = {
-                                    if (portalState.isAdminMode) {
-                                        viewModel.toggleAdminMode()
-                                    } else {
-                                        viewModel.setActiveTab(4)
-                                    }
-                                },
-                                onMenuClick = { coroutineScope.launch { drawerState.open() } }
-                            )
-                            if (!portalState.isAdminMode && topBannerSettings.isEnabled) {
-                                OneClickAlertTickerBar(
-                                    alerts = alerts,
-                                    selectedLanguage = selectedLanguage,
-                                    onSelectLanguage = { viewModel.setAlertLanguage(it) },
-                                    onTickerClick = { showNotifications = true }
-                                )
-                            }
-                        }
-                    },
-                bottomBar = {
-                    if (!useRail && !portalState.isAdminMode) {
-                        NavigationBar(
-                            containerColor = OneClickWhite,
-                            tonalElevation = 8.dp
-                        ) {
-                            navTabs.forEachIndexed { index, tab ->
-                                val selected = portalState.activeTab == index
-                                NavigationBarItem(
-                                    selected = selected,
-                                    onClick = { handleTabClick(index) },
-                                    icon = {
-                                        Icon(
-                                            imageVector = if (selected) tab.selectedIcon else tab.unselectedIcon,
-                                            contentDescription = tab.label
-                                        )
-                                    },
-                                    label = {
-                                        Text(
-                                            text = tab.label,
-                                            fontSize = 11.sp,
-                                            maxLines = 1,
-                                            overflow = TextOverflow.Ellipsis
-                                        )
-                                    },
-                                    colors = NavigationBarItemDefaults.colors(
-                                        selectedIconColor = OneClickOrange,
-                                        selectedTextColor = OneClickOrange,
-                                        indicatorColor = OneClickOrange.copy(alpha = 0.14f),
-                                        unselectedIconColor = OneClickTextMuted,
-                                        unselectedTextColor = OneClickTextMuted
-                                    ),
-                                    modifier = Modifier.testTag(tab.testTag)
-                                )
-                            }
-                        }
-                    }
-                }
-            ) { innerPadding ->
-                Box(
-                    modifier = Modifier
-                        .fillMaxSize()
-                        .padding(innerPadding)
-                ) {
-                    when (portalState.activeTab) {
-                            0 -> HomeTab(
-                                pinCheckCode = pinCheckCode,
-                                fiberPackages = fiberPackages,
-                                siteSettings = siteSettings,
-                                requestsState = requestsState,
-                                androidUpdateStatus = androidUpdateStatus,
-                                onCheckUpdateClick = {
-                                    viewModel.checkUpdateNow()
-                                    val currentVersion = OneClickFirebaseMessagingService.getAppVersionName(context)
-                                    val releasesUrl = context.getString(R.string.github_releases_api_url)
-                                    viewModel.checkForAppUpdate(currentVersion, releasesUrl)
-                                },
-                                onPinChange = { viewModel.updatePinCheck(it) },
-                                onBookConnectionClick = { planLabel -> viewModel.openBookingWithPlan(planLabel) },
-                                onRenewPlanClick = { plan, amt, speed, days -> viewModel.openCheckout(plan, amt, speed, days) },
-                                onNavigateToPlans = { filter -> viewModel.setActiveTab(1, filter) },
-                                onNavigateToTrack = { viewModel.setActiveTab(4) },
-                                onOpenSpeedTest = { showSpeedTest = true },
-                                onOpenOperatorLogin = { showOperatorLogin = true },
-                                onShowMessage = { msg -> viewModel.showMessage(msg) }
-                            )
-                            1 -> PlansTab(
-                                selectedFilter = portalState.plansFilter,
-                                fiberPackages = fiberPackages,
-                                plansState = plansState,
-                                onFilterChange = { viewModel.setPlansFilter(it) },
-                                onRenewPayPlan = { plan, amt, speed, days -> viewModel.openCheckout(plan, amt, speed, days) },
-                                onBookNewConnection = { planLabel -> viewModel.openBookingWithPlan(planLabel) }
-                            )
-                            2 -> BookConnectionTab(
-                                defaultPin = pinCheckCode,
-                                preselectedPlan = portalState.preselectedBookingPlan,
-                                pendingBookingId = pendingBookingId,
-                                pendingTrackingId = pendingTrackingId,
-                                fiberPackages = fiberPackages,
-                                siteSettings = siteSettings,
-                                onCreateBookingStep1 = { name, mob, email, addr, pin, plan, gpsLoc, mapsUrl, lat, lng, kycDocs ->
-                                    viewModel.createBookingStep1(
-                                        fullName = name,
-                                        mobile = mob,
-                                        email = email,
-                                        address = addr,
-                                        pinCode = pin,
-                                        planName = plan,
-                                        gpsLocation = gpsLoc,
-                                        mapsUrl = mapsUrl,
-                                        latitude = lat,
-                                        longitude = lng,
-                                        kycDocs = kycDocs
-                                    )
-                                },
-                                onSubmitBookingUtr = { reqId, utr ->
-                                    viewModel.submitBookingUtr(reqId, utr)
-                                },
-                                onResetBookingStep = { viewModel.resetBookingStep() },
-                                onShowMessage = { msg -> viewModel.showMessage(msg) }
-                            )
-                            3 -> SupportTab(
-                                ticketsState = ticketsState,
-                                fiberPackages = fiberPackages,
-                                onOpenSpeedTest = { showSpeedTest = true },
-                                onSubmitTicket = { name, issue, desc, mob ->
-                                    viewModel.submitSupportTicket(name, issue, desc, mob)
-                                },
-                                onShowMessage = { msg -> viewModel.showMessage(msg) }
-                            )
-                            else -> TrackAndAdminTab(
-                                requestsState = requestsState,
-                                paymentsState = paymentsState,
-                                trackedMobile = trackedMobile,
-                                trackedBookings = trackedBookings,
-                                customerPortalState = customerPortalState,
-                                alerts = alerts,
-                                selectedLanguage = selectedLanguage,
-                                hasAdminAccess = portalState.hasAdminAccess,
-                                onTrackMobile = { mob -> viewModel.setTrackedMobile(mob) },
-                                onSelectLanguage = { lang -> viewModel.setAlertLanguage(lang) },
-                                onLookupCustomerAndSendOtp = { id, mode, activity ->
-                                    viewModel.lookupCustomerAndSendOtp(id, mode, activity)
-                                },
-                                onVerifyCustomerOtp = { otp -> viewModel.verifyCustomerEmailOtp(otp) },
-                                onResendCustomerOtp = { activity -> viewModel.resendCustomerOtp(activity) },
-                                onResetCustomerOtpStep = { viewModel.resetCustomerOtpStep() },
-                                onLogoutCustomerPortal = { viewModel.logoutCustomerPortal() },
-                                onOpenFullCustomerPortal = { viewModel.setCustomerPortalOpen(true) },
-                                onOpenPayBill = { plan, amt, speed, days -> viewModel.openCheckout(plan, amt, speed, days) },
-                                onToggleAdminMode = { viewModel.toggleAdminMode() },
-                                onOpenOperatorLogin = { showOperatorLogin = true },
-                                onShowMessage = { msg -> viewModel.showMessage(msg) }
-                            )
-                    }
-
-                    SmallFloatingActionButton(
-                        onClick = {
-                            launchWhatsApp(context, siteSettings.whatsappNumber) { msg ->
-                                viewModel.showMessage(msg)
-                            }
-                        },
-                        containerColor = OneClickWhatsAppGreen,
-                        contentColor = Color.White,
-                        modifier = Modifier
-                            .align(Alignment.BottomEnd)
-                            .padding(end = 12.dp, bottom = 6.dp)
-                            .testTag("whatsapp_fab")
-                    ) {
-                        Icon(Icons.Filled.Chat, contentDescription = "WhatsApp Support ${siteSettings.whatsappNumber}")
-                    }
-                }
-            }
-        }
-        }
-    }
-    }
-
-    if (showSpeedTest) {
-        SpeedTestDialog(onDismiss = { showSpeedTest = false })
-    }
-
-    if (showNotifications) {
-        NotificationDialog(
-            alerts = alerts,
-            selectedLanguage = selectedLanguage,
-            onSelectLanguage = { viewModel.setAlertLanguage(it) },
-            onDismiss = { showNotifications = false }
-        )
-    }
-
-    if (showOperatorLogin) {
-        NocOperatorLoginDialog(
-            supportPhone = siteSettings.whatsappNumber,
-            onDismiss = { showOperatorLogin = false },
-            onLogin = { username, pass ->
-                val success = viewModel.verifyOperatorLogin(username, pass)
-                if (success) {
-                    showOperatorLogin = false
-                }
-                success
-            },
-            onShowMessage = { msg -> viewModel.showMessage(msg) }
-        )
-    }
-
-    availableUpdate?.let { update ->
-        AppUpdateAvailableDialog(
-            updateInfo = update,
-            onUpdateNow = {
-                val targetUrl = update.downloadUrl.takeIf { it.isNotBlank() }
-                    ?: OneClickCatalog.WEBSITE_BASE_URL
-                launchExternalUrl(context, targetUrl) { msg ->
-                    viewModel.showMessage(msg)
-                }
-            },
-            onDismiss = {}
-        )
-    }
-
-    val activeEmergencyAlert = remember(alerts, acknowledgedEmergencyIds, portalState.isAdminMode) {
-        if (portalState.isAdminMode) null
-        else alerts.firstOrNull { it.isLiveForCustomers && it.isEmergency && it.id !in acknowledgedEmergencyIds }
-    }
-    activeEmergencyAlert?.let { emergencyAlert ->
-        EmergencyServiceAlertDialog(
-            alert = emergencyAlert,
-            onAcknowledge = { viewModel.acknowledgeEmergencyAlert(emergencyAlert.id) }
-        )
-    }
-
-    checkoutRequest?.let { checkout ->
-        PayBillDialog(
-            checkout = checkout,
-            fiberPackages = fiberPackages,
-            upiId = siteSettings.upiId,
-            onDismiss = { viewModel.dismissCheckout() },
-            onSubmitUtr = { chosenPlan, chosenAmount, customerName, mobile, email, address, utr ->
-                viewModel.submitUtrPayment(
-                    customerName = customerName,
-                    mobileNumber = mobile,
-                    planName = chosenPlan,
-                    amount = chosenAmount,
-                    utrNumber = utr,
-                    email = email,
-                    address = address
-                )
-                viewModel.dismissCheckout()
-            },
-            onShowMessage = { msg -> viewModel.showMessage(msg) }
-        )
     }
 }

@@ -34,6 +34,10 @@ import {
   isFirebaseConfigured,
 } from './firebase';
 import {
+  listFirestoreCollectionViaRest,
+  writeFirestoreDocumentViaRest,
+} from './utils/firestoreRest';
+import {
   BookingGpsLocation,
   BookingKycDocs,
   ManagedPlanConfig,
@@ -1430,6 +1434,7 @@ export interface FirestoreBankSmsLogRow {
   sender?: string;
   message?: string;
   utr_number: string;
+  utrNumber?: string;
   amount: number;
   matched?: boolean;
   created_at?: string;
@@ -1622,24 +1627,35 @@ export async function submitCustomUpiPaymentToFirestore(payload: {
   const nowMs = Date.now();
 
   const db = getFirestoreDb();
+  const docId = toSafeDocId(orderId || resolvedTrackingId);
+  const baseRow: FirestorePaymentRow = {
+    id: docId,
+    tracking_id: resolvedTrackingId,
+    order_id: orderId,
+    user_id: cleanUserId || undefined,
+    user_email: cleanEmail,
+    customer_name: cleanCustomerName,
+    mobile: cleanMobile || undefined,
+    address: cleanAddress,
+    plan_name: cleanPlan,
+    amount: cleanAmount,
+    payment_method: 'custom_upi',
+    utr_number: cleanUtr,
+    status: 'pending',
+    created_at: nowIso,
+    created_at_ms: nowMs,
+    updated_at: nowIso,
+  };
+
   if (!db) {
-    const localRow = upsertFallbackPayment({
-      tracking_id: resolvedTrackingId,
-      order_id: orderId,
-      user_id: cleanUserId || undefined,
-      user_email: cleanEmail,
-      customer_name: cleanCustomerName,
-      mobile: cleanMobile || undefined,
-      address: cleanAddress,
-      plan_name: cleanPlan,
-      amount: cleanAmount,
-      payment_method: 'custom_upi',
-      utr_number: cleanUtr,
-      status: 'pending',
-      created_at: nowIso,
-      created_at_ms: nowMs,
-    });
-    return { ok: true, autoApproved: false, source: 'localStorage', payment: localRow };
+    const restRes = await writeFirestoreDocumentViaRest('payments', docId, stripUndefined(baseRow as unknown as Record<string, unknown>));
+    const savedRow = upsertFallbackPayment(baseRow);
+    return {
+      ok: true,
+      autoApproved: false,
+      source: restRes.ok ? 'firestore' : 'localStorage',
+      payment: savedRow,
+    };
   }
 
   try {
@@ -1728,7 +1744,8 @@ export async function submitCustomUpiPaymentToFirestore(payload: {
       payment: savedRow,
     };
   } catch (err) {
-    const localFallback = upsertFallbackPayment({
+    const fallbackRow: FirestorePaymentRow = {
+      id: toSafeDocId(orderId || resolvedTrackingId),
       tracking_id: resolvedTrackingId,
       order_id: orderId,
       user_id: cleanUserId || undefined,
@@ -1743,13 +1760,20 @@ export async function submitCustomUpiPaymentToFirestore(payload: {
       status: 'pending',
       created_at: nowIso,
       created_at_ms: nowMs,
-    });
+      updated_at: nowIso,
+    };
+    const restRes = await writeFirestoreDocumentViaRest(
+      'payments',
+      String(fallbackRow.id),
+      stripUndefined(fallbackRow as unknown as Record<string, unknown>)
+    );
+    const localFallback = upsertFallbackPayment(fallbackRow);
     return {
       ok: true,
       autoApproved: false,
-      source: 'localStorage',
+      source: restRes.ok ? 'firestore' : 'localStorage',
       payment: localFallback,
-      error: err instanceof Error ? err.message : undefined,
+      error: restRes.ok ? undefined : err instanceof Error ? err.message : undefined,
     };
   }
 }
@@ -2400,19 +2424,22 @@ export async function insertFirestoreBooking(
 
   const sanitizedKycDocs: BookingKycDocs | undefined = (() => {
     if (!payload.kycDocs) return undefined;
+    const pickUrl = (val: unknown): string | null => {
+      if (typeof val === 'string') return val;
+      if (val && typeof val === 'object' && 'dataUrl' in val) {
+        return String((val as { dataUrl?: unknown }).dataUrl || '');
+      }
+      return null;
+    };
     const out: BookingKycDocs = {};
-    if (payload.kycDocs.aadhaar && isSafeMediaDataUrl(payload.kycDocs.aadhaar)) {
-      out.aadhaar = payload.kycDocs.aadhaar;
-    }
-    if (payload.kycDocs.pan && isSafeMediaDataUrl(payload.kycDocs.pan)) {
-      out.pan = payload.kycDocs.pan;
-    }
-    if (payload.kycDocs.lightBill && isSafeMediaDataUrl(payload.kycDocs.lightBill)) {
-      out.lightBill = payload.kycDocs.lightBill;
-    }
-    if (payload.kycDocs.voterId && isSafeMediaDataUrl(payload.kycDocs.voterId)) {
-      out.voterId = payload.kycDocs.voterId;
-    }
+    const a = pickUrl(payload.kycDocs.aadhaar);
+    if (a && isSafeMediaDataUrl(a)) out.aadhaar = payload.kycDocs.aadhaar;
+    const p = pickUrl(payload.kycDocs.pan);
+    if (p && isSafeMediaDataUrl(p)) out.pan = payload.kycDocs.pan;
+    const l = pickUrl(payload.kycDocs.lightBill);
+    if (l && isSafeMediaDataUrl(l)) out.lightBill = payload.kycDocs.lightBill;
+    const v = pickUrl(payload.kycDocs.voterId);
+    if (v && isSafeMediaDataUrl(v)) out.voterId = payload.kycDocs.voterId;
     return Object.keys(out).length > 0 ? out : undefined;
   })();
 
@@ -2444,32 +2471,32 @@ export async function insertFirestoreBooking(
 
   const localCopy = upsertFallbackBooking(fullRecord);
   const db = getFirestoreDb();
+  const payloadFields = stripUndefined(fullRecord as unknown as Record<string, unknown>);
   if (!db) {
+    const restRes = await writeFirestoreDocumentViaRest('bookings', docId, payloadFields);
     return {
       ok: true,
-      source: 'localStorage',
+      source: restRes.ok ? 'firestore' : 'localStorage',
       record: localCopy,
     };
   }
 
   try {
-    await setDoc(
-      doc(db, 'bookings', docId),
-      stripUndefined(fullRecord as unknown as Record<string, unknown>),
-      { merge: true }
-    );
+    await setDoc(doc(db, 'bookings', docId), payloadFields, { merge: true });
     return {
       ok: true,
       source: 'firestore',
       record: localCopy,
     };
   } catch (err) {
+    const restRes = await writeFirestoreDocumentViaRest('bookings', docId, payloadFields);
     return {
-      ok: false,
-      source: 'localStorage',
+      ok: restRes.ok,
+      source: restRes.ok ? 'firestore' : 'localStorage',
       record: localCopy,
-      error:
-        err instanceof Error
+      error: restRes.ok
+        ? undefined
+        : err instanceof Error
           ? err.message
           : 'Saved locally; unable to sync booking to Firebase Firestore right now.',
     };
@@ -4376,49 +4403,63 @@ export async function upsertServiceNoticeInFirestore(params: {
   actor: string;
   auditAction?: string;
 }): Promise<{ ok: boolean; notice?: ServiceNoticeRecord; error?: string }> {
-  const db = getFirestoreDb();
-  if (!db) return { ok: false, error: 'Firestore client is not initialized.' };
-
   const nowIso = new Date().toISOString();
   const docId = params.id
     ? toSafeDocId(params.id)
     : `notice-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`;
 
-  try {
-    const existingSnap = params.id
-      ? await getDoc(doc(db, FIRESTORE_NOTICES_COLLECTION, docId))
-      : null;
-    const baseData = existingSnap?.exists() ? (existingSnap.data() as Record<string, unknown>) : {};
-    const mergedData: Record<string, unknown> = stripUndefined({
-      ...baseData,
-      ...params.patch,
-      created_by: baseData.created_by || params.actor,
-      created_at: baseData.created_at || nowIso,
-      updated_by: params.actor,
-      updated_at: nowIso,
-    });
-    await setDoc(doc(db, FIRESTORE_NOTICES_COLLECTION, docId), mergedData, { merge: true });
-    const savedNotice = mapDocToServiceNotice(docId, mergedData);
+  const db = getFirestoreDb();
+  let baseData: Record<string, unknown> = {};
 
-    void appendServiceAlertAuditLogInFirestore({
-      noticeId: docId,
-      action: params.auditAction || (params.id ? 'notice_updated' : `notice_${savedNotice.status}`),
-      actor: params.actor,
-      details: {
-        status: savedNotice.status,
-        category: savedNotice.category,
-        priority: savedNotice.priority,
-        affected_area_label: savedNotice.affected_area_label,
-      },
-    });
-
-    return { ok: true, notice: savedNotice };
-  } catch (err) {
-    return {
-      ok: false,
-      error: err instanceof Error ? err.message : 'Failed to save notice to Firestore.',
-    };
+  if (db) {
+    try {
+      const existingSnap = params.id
+        ? await getDoc(doc(db, FIRESTORE_NOTICES_COLLECTION, docId))
+        : null;
+      baseData = existingSnap?.exists() ? (existingSnap.data() as Record<string, unknown>) : {};
+    } catch {
+      baseData = {};
+    }
   }
+
+  const mergedData: Record<string, unknown> = stripUndefined({
+    ...baseData,
+    ...params.patch,
+    created_by: baseData.created_by || params.actor,
+    created_at: baseData.created_at || nowIso,
+    updated_by: params.actor,
+    updated_at: nowIso,
+  });
+
+  if (db) {
+    try {
+      await setDoc(doc(db, FIRESTORE_NOTICES_COLLECTION, docId), mergedData, { merge: true });
+      const savedNotice = mapDocToServiceNotice(docId, mergedData);
+      void appendServiceAlertAuditLogInFirestore({
+        noticeId: docId,
+        action: params.auditAction || (params.id ? 'notice_updated' : `notice_${savedNotice.status}`),
+        actor: params.actor,
+        details: {
+          status: savedNotice.status,
+          category: savedNotice.category,
+          priority: savedNotice.priority,
+          affected_area_label: savedNotice.affected_area_label,
+        },
+      });
+      return { ok: true, notice: savedNotice };
+    } catch {
+      // Fall through to HTTPS REST API fallback
+    }
+  }
+
+  const restRes = await writeFirestoreDocumentViaRest(FIRESTORE_NOTICES_COLLECTION, docId, mergedData);
+  if (restRes.ok) {
+    return { ok: true, notice: mapDocToServiceNotice(docId, mergedData) };
+  }
+  return {
+    ok: false,
+    error: restRes.error || 'Failed to save notice to Firestore.',
+  };
 }
 
 export async function updateServiceNoticeLifecycleInFirestore(
@@ -4704,6 +4745,29 @@ export async function turnOffAllServiceNoticesInFirestore(actor: string): Promis
   let deactivatedCount = 0;
 
   if (!db) {
+    const restList = await listFirestoreCollectionViaRest(FIRESTORE_NOTICES_COLLECTION, 150);
+    if (restList.ok) {
+      for (const item of restList.docs) {
+        if (String(item.data.status || '').toLowerCase() === 'active') {
+          const r = await writeFirestoreDocumentViaRest(FIRESTORE_NOTICES_COLLECTION, item.id, {
+            status: 'inactive',
+            closed_at: nowIso,
+            updated_at: nowIso,
+            updated_by: actor,
+          });
+          if (r.ok) deactivatedCount += 1;
+        }
+      }
+      await writeFirestoreDocumentViaRest('network_alerts', '1', {
+        id: 1,
+        is_active: false,
+        alert_version: Math.floor(nowMs / 1000),
+        title: 'ONECLICK INTERNET BROADBAND SERVICES',
+        updated_by: actor,
+        updated_at: nowIso,
+      });
+      return { ok: true, deactivatedCount };
+    }
     return { ok: false, deactivatedCount: 0 };
   }
 

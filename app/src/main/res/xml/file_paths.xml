@@ -6,4 +6,7 @@
     <cache-path
         name="kyc_captures"
         path="kyc_captures/" />
+    <external-files-path
+        name="apk_downloads"
+        path="Download/" />
 </paths>

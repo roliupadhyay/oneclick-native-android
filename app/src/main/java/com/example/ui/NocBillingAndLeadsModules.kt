@@ -32,10 +32,18 @@ import androidx.compose.material.icons.outlined.ReceiptLong
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.ExposedDropdownMenuBox
+import androidx.compose.material3.ExposedDropdownMenuDefaults
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.FilterChipDefaults
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
+import androidx.compose.material3.MenuAnchorType
 import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -51,6 +59,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalClipboardManager
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
@@ -66,6 +75,9 @@ import com.example.data.NocPaymentRecord
 import com.example.data.OneClickCatalog
 import com.example.ui.theme.MonoFontFamily
 import com.example.util.OneClickDeviceUtils
+import java.text.SimpleDateFormat
+import java.util.Date
+import java.util.Locale
 
 @Composable
 fun NocPaymentsModule(
@@ -605,6 +617,113 @@ fun NocBookingsLeadsModule(
     }
 }
 
+data class ManualBillPlanPreset(
+    val id: String,
+    val displayLabel: String,
+    val planName: String,
+    val speedLabel: String,
+    val validityLabel: String,
+    val validityDays: Int,
+    val amount: Double,
+    val isCustom: Boolean = false
+)
+
+data class ManualBillSummary(
+    val subtotal: Double,
+    val discount: Double,
+    val finalPayable: Double,
+    val amountPaid: Double,
+    val remainingBalance: Double
+)
+
+object ManualBillCalculator {
+    fun buildPlanPresets(fiberPackages: List<FiberPlanPackage>): List<ManualBillPlanPreset> {
+        val list = mutableListOf(
+            ManualBillPlanPreset(
+                id = "custom_extra",
+                displayLabel = "Custom Extra Charge (Manual Amount & Category)",
+                planName = "Router / ONT Hardware",
+                speedLabel = "Custom Charge",
+                validityLabel = "One-Time",
+                validityDays = 0,
+                amount = 0.0,
+                isCustom = true
+            ),
+            ManualBillPlanPreset(
+                id = "booking_300",
+                displayLabel = "₹300 New Connection Booking Fee (Adjustable)",
+                planName = "New Fiber Connection Booking @ ₹300",
+                speedLabel = "FTTH Fiber Booking",
+                validityLabel = "Installation Booking",
+                validityDays = 30,
+                amount = OneClickCatalog.BOOKING_FEE_AMOUNT
+            )
+        )
+        fiberPackages.ifEmpty { OneClickCatalog.fiberPackages }.forEach { pkg ->
+            pkg.rates.forEach { rate ->
+                list.add(
+                    ManualBillPlanPreset(
+                        id = "${pkg.id}_${rate.days}",
+                        displayLabel = "${pkg.title} • ${rate.cycleLabel} — ₹${rate.totalPrice}",
+                        planName = "${pkg.title} (${rate.cycleLabel})",
+                        speedLabel = "${pkg.speedMbps} Mbps",
+                        validityLabel = rate.cycleLabel,
+                        validityDays = rate.days,
+                        amount = rate.totalPrice.toDouble()
+                    )
+                )
+            }
+        }
+        OneClickCatalog.iptvPlans.forEach { iptv ->
+            val days = if (iptv.billingCycle.contains("90")) 90 else 30
+            list.add(
+                ManualBillPlanPreset(
+                    id = iptv.id,
+                    displayLabel = "${iptv.name} — ₹${iptv.monthlyPrice.toInt()}",
+                    planName = iptv.name,
+                    speedLabel = "One IPTV + OTT",
+                    validityLabel = iptv.billingCycle,
+                    validityDays = days,
+                    amount = iptv.monthlyPrice
+                )
+            )
+        }
+        return list
+    }
+
+    fun computeSummary(
+        subtotalInput: Double,
+        discountInput: Double,
+        paymentStatus: String,
+        partialPaidInput: Double
+    ): ManualBillSummary {
+        val subtotal = subtotalInput.coerceAtLeast(0.0)
+        val discount = discountInput.coerceIn(0.0, subtotal)
+        val finalPayable = (subtotal - discount).coerceAtLeast(0.0)
+        val normalized = paymentStatus.trim().lowercase(Locale.ENGLISH)
+        val paid = when (normalized) {
+            "unpaid" -> 0.0
+            "partial" -> partialPaidInput.coerceIn(0.0, finalPayable)
+            else -> finalPayable
+        }
+        val balance = (finalPayable - paid).coerceAtLeast(0.0)
+        return ManualBillSummary(
+            subtotal = subtotal,
+            discount = discount,
+            finalPayable = finalPayable,
+            amountPaid = paid,
+            remainingBalance = balance
+        )
+    }
+
+    fun nextInvoiceNumber(): String {
+        val ym = SimpleDateFormat("yyyyMM", Locale.ENGLISH).format(Date())
+        val suffix = (System.currentTimeMillis() % 9000 + 1000).toString()
+        return "INV-OC-$ym-$suffix"
+    }
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun NocManualBillAndCollectionModule(
     customers: List<CustomerAccountRecord>,
@@ -623,14 +742,49 @@ fun NocManualBillAndCollectionModule(
     onShowMessage: (String) -> Unit
 ) {
     val context = LocalContext.current
+    val presets = remember(fiberPackages) { ManualBillCalculator.buildPlanPresets(fiberPackages) }
+
+    var invoiceNumber by remember { mutableStateOf(ManualBillCalculator.nextInvoiceNumber()) }
+    val todayLabel = remember { SimpleDateFormat("dd MMM yyyy", Locale.ENGLISH).format(Date()) }
+    var activationDate by remember { mutableStateOf(todayLabel) }
+
     var customerId by remember { mutableStateOf("") }
     var customerName by remember { mutableStateOf("") }
     var mobile by remember { mutableStateOf("") }
-    var planName by remember { mutableStateOf("100 Mbps Fiber • 1 Month (30 Days)") }
-    var amountText by remember { mutableStateOf("650") }
+    var customerAddress by remember { mutableStateOf("") }
+
+    var selectedPreset by remember(presets) {
+        mutableStateOf(presets.firstOrNull { it.id == "fiber_100_30" } ?: presets.first())
+    }
+    var planDropdownExpanded by remember { mutableStateOf(false) }
+
+    var planName by remember { mutableStateOf(selectedPreset.planName) }
+    var speedLabel by remember { mutableStateOf(selectedPreset.speedLabel) }
+    var validityLabel by remember { mutableStateOf(selectedPreset.validityLabel) }
+    var expiryDate by remember {
+        mutableStateOf(
+            if (selectedPreset.validityDays > 0) OneClickCatalog.calculateExpiryDate(selectedPreset.validityDays) else "One-Time Charge"
+        )
+    }
+    var chargeDescription by remember { mutableStateOf("Broadband Subscription / Service Charge") }
+
+    var subtotalText by remember { mutableStateOf(if (selectedPreset.amount > 0) selectedPreset.amount.toInt().toString() else "650") }
+    var discountText by remember { mutableStateOf("0") }
+    var paymentStatus by remember { mutableStateOf("Paid") }
+    var partialPaidText by remember { mutableStateOf("0") }
+
     var method by remember(isCashUpiMode) { mutableStateOf(if (isCashUpiMode) "Cash" else "UPI") }
     var utr by remember { mutableStateOf("") }
     var notes by remember { mutableStateOf("") }
+
+    val summary = remember(subtotalText, discountText, paymentStatus, partialPaidText) {
+        ManualBillCalculator.computeSummary(
+            subtotalInput = subtotalText.toDoubleOrNull() ?: 0.0,
+            discountInput = discountText.toDoubleOrNull() ?: 0.0,
+            paymentStatus = paymentStatus,
+            partialPaidInput = partialPaidText.toDoubleOrNull() ?: 0.0
+        )
+    }
 
     LazyColumn(
         contentPadding = PaddingValues(16.dp),
@@ -638,16 +792,21 @@ fun NocManualBillAndCollectionModule(
     ) {
         item {
             NocSectionBanner(
-                eyebrow = if (isCashUpiMode) "FIELD & COUNTER COLLECTION" else "MANUAL INVOICING",
-                title = if (isCashUpiMode) "Cash & UPI Collection" else "Generate Manual Bill",
-                subtitle = "Record verified payment directly to Firestore 'payments' & optionally share PDF Tax Invoice."
+                eyebrow = if (isCashUpiMode) "FIELD & COUNTER COLLECTION" else "MANUAL INVOICING (ALL-INCLUSIVE • NO GST)",
+                title = if (isCashUpiMode) "Cash & UPI Collection" else "Generate Extra Customer Bill",
+                subtitle = "Create, manage and share official OneClick PDF receipts synced directly with Firestore 'payments'."
             )
         }
 
         if (customers.isNotEmpty()) {
             item {
                 Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                    Text("Quick-Fill Subscriber (Optional)", color = NocTextMuted, fontSize = 11.5.sp, fontWeight = FontWeight.Bold)
+                    Text(
+                        text = "Quick-Fill Subscriber (Optional)",
+                        color = NocTextMuted,
+                        fontSize = 11.5.sp,
+                        fontWeight = FontWeight.Bold
+                    )
                     LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         items(customers.take(15), key = { it.id.ifBlank { it.customerId } }) { c ->
                             FilterChip(
@@ -656,9 +815,17 @@ fun NocManualBillAndCollectionModule(
                                     customerId = c.customerId
                                     customerName = c.fullName
                                     mobile = c.mobileNumber.filter(Char::isDigit).takeLast(10)
-                                    planName = c.activePlan
+                                    customerAddress = c.address
+                                    planName = c.activePlan.ifBlank { "${c.speedMbps} Mbps Fiber" }
+                                    speedLabel = "${c.speedMbps} Mbps"
+                                    validityLabel = "1 Month (30 Days)"
+                                    expiryDate = c.expiryDate.ifBlank { OneClickCatalog.calculateExpiryDate(30) }
                                     val pkg = fiberPackages.firstOrNull { it.speedMbps == c.speedMbps }
-                                    pkg?.rates?.firstOrNull()?.totalPrice?.let { amountText = it.toString() }
+                                    val ratePrice = pkg?.rates?.firstOrNull()?.totalPrice
+                                    if (ratePrice != null) {
+                                        subtotalText = ratePrice.toString()
+                                    }
+                                    chargeDescription = planName
                                 },
                                 label = { Text("${c.fullName} (${c.speedMbps}M)", fontSize = 11.sp) },
                                 colors = FilterChipDefaults.filterChipColors(
@@ -671,7 +838,8 @@ fun NocManualBillAndCollectionModule(
                                     enabled = true,
                                     selected = customerId == c.customerId && customerName == c.fullName,
                                     borderColor = NocCardBorder
-                                )
+                                ),
+                                modifier = Modifier.heightIn(min = 48.dp)
                             )
                         }
                     }
@@ -681,32 +849,229 @@ fun NocManualBillAndCollectionModule(
 
         item {
             NocDarkCard {
-                NocDarkTextField(customerName, { customerName = it }, "Subscriber Name *", "Enter customer full name")
+                // 1. Invoice & Service Dates
+                Text("1. Invoice & Service Dates", color = NocOrangeBright, fontSize = 12.5.sp, fontWeight = FontWeight.ExtraBold)
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    verticalAlignment = Alignment.Bottom
+                ) {
+                    NocDarkTextField(
+                        value = invoiceNumber,
+                        onValueChange = { invoiceNumber = it },
+                        label = "Invoice Number",
+                        placeholder = "INV-OC-202612-0001",
+                        modifier = Modifier.weight(1f)
+                    )
+                    OutlinedButton(
+                        onClick = { invoiceNumber = ManualBillCalculator.nextInvoiceNumber() },
+                        border = BorderStroke(1.dp, NocCyan.copy(alpha = 0.5f)),
+                        shape = RoundedCornerShape(10.dp),
+                        modifier = Modifier
+                            .heightIn(min = 48.dp)
+                            .testTag("manual_bill_new_inv_btn")
+                    ) {
+                        Text("New", color = NocCyan, fontWeight = FontWeight.Bold, fontSize = 12.sp)
+                    }
+                }
+                NocDarkTextField(
+                    value = activationDate,
+                    onValueChange = { activationDate = it },
+                    label = "Invoice / Activation Date",
+                    placeholder = todayLabel
+                )
+
+                HorizontalDivider(color = NocCardBorder)
+
+                // 2. Customer Information
+                Text("2. Customer Information", color = NocOrangeBright, fontSize = 12.5.sp, fontWeight = FontWeight.ExtraBold)
+                NocDarkTextField(
+                    value = customerName,
+                    onValueChange = { customerName = it },
+                    label = "Customer Name *",
+                    placeholder = "e.g. Abhishek Upadhyay"
+                )
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     NocDarkTextField(
-                        mobile,
-                        { mobile = it.filter(Char::isDigit).take(10) },
-                        "10-Digit Mobile *",
-                        "9870XXXXXX",
+                        value = mobile,
+                        onValueChange = { mobile = it.filter(Char::isDigit).take(10) },
+                        label = "10-Digit Mobile *",
+                        placeholder = "9022XXXXXX",
                         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Phone),
                         modifier = Modifier.weight(1f)
                     )
                     NocDarkTextField(
-                        customerId,
-                        { customerId = it },
-                        "Customer ID",
-                        "e.g. firstname_click",
+                        value = customerId,
+                        onValueChange = { customerId = it },
+                        label = "Customer ID (Optional)",
+                        placeholder = "e.g. abhishek_click",
                         modifier = Modifier.weight(1f)
                     )
                 }
-                NocDarkTextField(planName, { planName = it }, "Plan / Bill Description", "100 Mbps Fiber • 30 Days")
                 NocDarkTextField(
-                    amountText,
-                    { amountText = it.filter(Char::isDigit) },
-                    "Amount (₹) *",
-                    "650",
-                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number)
+                    value = customerAddress,
+                    onValueChange = { customerAddress = it },
+                    label = "Full Address",
+                    placeholder = "Flat / Wing, Building, Area, Kalyan East 421306"
                 )
+
+                HorizontalDivider(color = NocCardBorder)
+
+                // 3. Broadband Plan & Expiry Calculation Dropdown
+                Text("3. Broadband Plan & Expiry Calculation", color = NocOrangeBright, fontSize = 12.5.sp, fontWeight = FontWeight.ExtraBold)
+                ExposedDropdownMenuBox(
+                    expanded = planDropdownExpanded,
+                    onExpandedChange = { planDropdownExpanded = !planDropdownExpanded }
+                ) {
+                    OutlinedTextField(
+                        value = selectedPreset.displayLabel,
+                        onValueChange = {},
+                        readOnly = true,
+                        label = { Text("Select Broadband / Charge Plan") },
+                        trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(expanded = planDropdownExpanded) },
+                        colors = OutlinedTextFieldDefaults.colors(
+                            focusedBorderColor = NocOrange,
+                            unfocusedBorderColor = NocCardBorder,
+                            focusedTextColor = NocTextWhite,
+                            unfocusedTextColor = NocTextWhite,
+                            focusedContainerColor = NocFieldBg,
+                            unfocusedContainerColor = NocFieldBg,
+                            focusedLabelColor = NocOrangeBright,
+                            unfocusedLabelColor = NocTextMuted
+                        ),
+                        shape = RoundedCornerShape(10.dp),
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .menuAnchor(MenuAnchorType.PrimaryNotEditable, enabled = true)
+                            .testTag("manual_bill_plan_dropdown")
+                    )
+                    ExposedDropdownMenu(
+                        expanded = planDropdownExpanded,
+                        onDismissRequest = { planDropdownExpanded = false }
+                    ) {
+                        presets.forEach { preset ->
+                            DropdownMenuItem(
+                                text = {
+                                    Text(
+                                        text = preset.displayLabel,
+                                        fontSize = 12.5.sp,
+                                        fontWeight = if (preset.id == selectedPreset.id) FontWeight.Bold else FontWeight.Normal
+                                    )
+                                },
+                                onClick = {
+                                    selectedPreset = preset
+                                    planName = preset.planName
+                                    speedLabel = preset.speedLabel
+                                    validityLabel = preset.validityLabel
+                                    expiryDate = if (preset.validityDays > 0) {
+                                        OneClickCatalog.calculateExpiryDate(preset.validityDays)
+                                    } else {
+                                        "One-Time Charge"
+                                    }
+                                    if (!preset.isCustom && preset.amount > 0) {
+                                        subtotalText = preset.amount.toInt().toString()
+                                    }
+                                    chargeDescription = preset.planName
+                                    planDropdownExpanded = false
+                                }
+                            )
+                        }
+                    }
+                }
+
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    NocDarkTextField(
+                        value = planName,
+                        onValueChange = { planName = it },
+                        label = "Plan Name",
+                        placeholder = "100 Mbps Fiber",
+                        modifier = Modifier.weight(1f)
+                    )
+                    NocDarkTextField(
+                        value = speedLabel,
+                        onValueChange = { speedLabel = it },
+                        label = "Speed",
+                        placeholder = "100 Mbps",
+                        modifier = Modifier.weight(1f)
+                    )
+                }
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    NocDarkTextField(
+                        value = validityLabel,
+                        onValueChange = { validityLabel = it },
+                        label = "Validity",
+                        placeholder = "30 Days",
+                        modifier = Modifier.weight(1f)
+                    )
+                    NocDarkTextField(
+                        value = expiryDate,
+                        onValueChange = { expiryDate = it },
+                        label = "Expiry / Renewal Date",
+                        placeholder = "dd MMM yyyy",
+                        modifier = Modifier.weight(1f)
+                    )
+                }
+
+                HorizontalDivider(color = NocCardBorder)
+
+                // 4. Charges & Payment Status (All-Inclusive No GST)
+                Text("4. Charges & Payment (All-Inclusive • No Extra GST)", color = NocOrangeBright, fontSize = 12.5.sp, fontWeight = FontWeight.ExtraBold)
+                NocDarkTextField(
+                    value = chargeDescription,
+                    onValueChange = { chargeDescription = it },
+                    label = "Service / Charge Description",
+                    placeholder = "e.g. Dual-Band ONT Router / Monthly Fiber Plan"
+                )
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    NocDarkTextField(
+                        value = subtotalText,
+                        onValueChange = { subtotalText = it.filter(Char::isDigit) },
+                        label = "Plan / Charge Rate (₹) *",
+                        placeholder = "650",
+                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                        modifier = Modifier.weight(1f)
+                    )
+                    NocDarkTextField(
+                        value = discountText,
+                        onValueChange = { discountText = it.filter(Char::isDigit) },
+                        label = "Discount (₹)",
+                        placeholder = "0",
+                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                        modifier = Modifier.weight(1f)
+                    )
+                }
+
+                Text("Payment Status", color = NocTextMuted, fontSize = 11.sp, fontWeight = FontWeight.Bold)
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    listOf("Paid", "Partial", "Unpaid").forEach { st ->
+                        FilterChip(
+                            selected = paymentStatus == st,
+                            onClick = { paymentStatus = st },
+                            label = { Text(st, fontSize = 12.sp, fontWeight = FontWeight.Bold) },
+                            colors = FilterChipDefaults.filterChipColors(
+                                selectedContainerColor = when (st) {
+                                    "Paid" -> NocGreen
+                                    "Partial" -> NocAmber
+                                    else -> NocRed
+                                },
+                                selectedLabelColor = Color.White,
+                                containerColor = NocFieldBg,
+                                labelColor = NocTextMuted
+                            ),
+                            modifier = Modifier.heightIn(min = 48.dp)
+                        )
+                    }
+                }
+
+                if (paymentStatus == "Partial") {
+                    NocDarkTextField(
+                        value = partialPaidText,
+                        onValueChange = { partialPaidText = it.filter(Char::isDigit) },
+                        label = "Amount Received Now (₹)",
+                        placeholder = "300",
+                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number)
+                    )
+                }
 
                 Text("Payment Mode", color = NocTextMuted, fontSize = 11.sp, fontWeight = FontWeight.Bold)
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -720,22 +1085,87 @@ fun NocManualBillAndCollectionModule(
                                 selectedLabelColor = Color.White,
                                 containerColor = NocFieldBg,
                                 labelColor = NocTextMuted
-                            )
+                            ),
+                            modifier = Modifier.heightIn(min = 48.dp)
                         )
                     }
                 }
 
-                NocDarkTextField(utr, { utr = it }, "UTR / Receipt Reference", "12-digit UTR or Cash Receipt #")
-                NocDarkTextField(notes, { notes = it }, "Notes (Optional)", "Collected by operator / billing month")
+                NocDarkTextField(
+                    value = utr,
+                    onValueChange = { utr = it },
+                    label = "UTR / Receipt Reference",
+                    placeholder = "12-digit UTR or Cash Receipt #"
+                )
+                NocDarkTextField(
+                    value = notes,
+                    onValueChange = { notes = it },
+                    label = "Notes (Optional)",
+                    placeholder = "Collected by operator / billing month"
+                )
+
+                // Live Invoice Summary Box
+                Surface(
+                    color = NocFieldBg,
+                    border = BorderStroke(1.dp, NocCyan.copy(alpha = 0.35f)),
+                    shape = RoundedCornerShape(12.dp),
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    Column(
+                        modifier = Modifier.padding(12.dp),
+                        verticalArrangement = Arrangement.spacedBy(4.dp)
+                    ) {
+                        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                            Text("Subtotal (All-Inclusive, No GST):", color = NocTextMuted, fontSize = 11.5.sp)
+                            Text("₹${summary.subtotal.toInt()}", color = NocTextWhite, fontFamily = MonoFontFamily, fontSize = 12.sp, fontWeight = FontWeight.Bold)
+                        }
+                        if (summary.discount > 0.0) {
+                            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                                Text("Discount:", color = NocTextMuted, fontSize = 11.5.sp)
+                                Text("- ₹${summary.discount.toInt()}", color = NocAmber, fontFamily = MonoFontFamily, fontSize = 12.sp)
+                            }
+                        }
+                        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                            Text("Final Payable Amount:", color = NocOrangeBright, fontSize = 13.sp, fontWeight = FontWeight.ExtraBold)
+                            Text("₹${summary.finalPayable.toInt()}", color = NocOrangeBright, fontFamily = MonoFontFamily, fontSize = 14.sp, fontWeight = FontWeight.ExtraBold)
+                        }
+                        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                            Text("Amount Paid ($paymentStatus) • Balance Due:", color = NocTextMuted, fontSize = 11.5.sp)
+                            Text(
+                                text = "₹${summary.amountPaid.toInt()} • Due ₹${summary.remainingBalance.toInt()}",
+                                color = if (summary.remainingBalance <= 0.0) NocGreen else NocAmber,
+                                fontFamily = MonoFontFamily,
+                                fontSize = 12.sp,
+                                fontWeight = FontWeight.Bold
+                            )
+                        }
+                    }
+                }
 
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     Button(
                         onClick = {
-                            val amt = amountText.toDoubleOrNull() ?: 0.0
-                            if (customerName.trim().length < 2 || amt <= 0.0) {
-                                onShowMessage("Enter customer name and a valid amount.")
+                            if (customerName.trim().length < 2 || summary.finalPayable <= 0.0) {
+                                onShowMessage("Enter customer name and a valid bill amount.")
                             } else {
-                                onRecordCollection(customerId, customerName, mobile, planName, amt, method, utr, notes)
+                                val enrichedNotes = listOfNotNull(
+                                    "Inv:$invoiceNumber",
+                                    "Status:$paymentStatus",
+                                    if (summary.discount > 0) "Disc:₹${summary.discount.toInt()}" else null,
+                                    if (summary.remainingBalance > 0) "Due:₹${summary.remainingBalance.toInt()}" else null,
+                                    customerAddress.takeIf { it.isNotBlank() },
+                                    notes.takeIf { it.isNotBlank() }
+                                ).joinToString(" | ")
+                                onRecordCollection(
+                                    customerId,
+                                    customerName,
+                                    mobile,
+                                    planName,
+                                    summary.amountPaid.takeIf { it > 0.0 } ?: summary.finalPayable,
+                                    method,
+                                    utr,
+                                    enrichedNotes
+                                )
                                 utr = ""
                                 notes = ""
                             }
@@ -744,43 +1174,58 @@ fun NocManualBillAndCollectionModule(
                         shape = RoundedCornerShape(12.dp),
                         modifier = Modifier
                             .weight(1f)
-                            .height(48.dp)
+                            .heightIn(min = 48.dp)
+                            .testTag("save_manual_bill_btn")
                     ) {
                         Icon(Icons.Outlined.CheckCircle, contentDescription = null, modifier = Modifier.size(17.dp))
                         Spacer(Modifier.width(5.dp))
-                        Text("Save to Firestore", fontWeight = FontWeight.Bold, fontSize = 12.5.sp)
+                        Text("Save Bill", fontWeight = FontWeight.Bold, fontSize = 12.5.sp)
                     }
 
                     OutlinedButton(
                         onClick = {
-                            val amt = amountText.toDoubleOrNull() ?: 0.0
-                            if (customerName.trim().length < 2 || amt <= 0.0) {
-                                onShowMessage("Enter customer name and amount to generate PDF.")
+                            if (customerName.trim().length < 2 || summary.subtotal <= 0.0) {
+                                onShowMessage("Enter customer name and rate to generate PDF.")
                             } else {
                                 generateAndShareInvoicePdf(
                                     context = context,
-                                    invoiceNumber = "INV-${System.currentTimeMillis().toString().takeLast(6)}",
+                                    invoiceNumber = invoiceNumber.trim(),
                                     customerName = customerName.trim(),
                                     planName = planName.trim(),
-                                    amount = amt,
-                                    statusLabel = "PAID ($method)",
+                                    amount = summary.finalPayable,
+                                    statusLabel = paymentStatus,
                                     utrOrPeriod = utr.ifBlank { "$method Collection" },
                                     customerId = customerId.trim(),
-                                    customerAddress = "Mobile: $mobile",
+                                    customerAddress = customerAddress.trim(),
+                                    mobile = mobile.trim(),
+                                    planSpeed = speedLabel.trim(),
+                                    planValidity = validityLabel.trim(),
+                                    activationDate = activationDate.trim(),
+                                    expiryDate = expiryDate.trim(),
+                                    chargeDescription = chargeDescription.trim().ifBlank { planName.trim() },
+                                    paymentMethod = method,
+                                    subtotalAmount = summary.subtotal,
+                                    discountAmount = summary.discount,
+                                    amountPaid = summary.amountPaid,
+                                    remainingBalance = summary.remainingBalance,
+                                    invoiceDate = todayLabel,
                                     onError = onShowMessage
                                 )
                             }
                         },
                         border = BorderStroke(1.dp, NocCyan),
                         shape = RoundedCornerShape(12.dp),
-                        modifier = Modifier.height(48.dp)
+                        modifier = Modifier
+                            .heightIn(min = 48.dp)
+                            .testTag("share_manual_bill_pdf_btn")
                     ) {
-                        Icon(Icons.Outlined.ReceiptLong, contentDescription = null, tint = NocCyan, modifier = Modifier.size(17.dp))
+                        Icon(Icons.Outlined.ReceiptLong, contentDescription = "Share Invoice PDF", tint = NocCyan, modifier = Modifier.size(17.dp))
                         Spacer(Modifier.width(4.dp))
-                        Text("PDF", color = NocCyan, fontWeight = FontWeight.Bold, fontSize = 12.5.sp)
+                        Text("PDF Receipt", color = NocCyan, fontWeight = FontWeight.Bold, fontSize = 12.5.sp)
                     }
                 }
             }
         }
     }
 }
+

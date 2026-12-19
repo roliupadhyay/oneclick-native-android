@@ -1640,7 +1640,7 @@ export const OperatorPortal: React.FC<OperatorPortalProps> = ({
     if (operatorAuthToken && !isFirestoreStaticSession) {
       void verifyOperatorPaymentStatus(
         operatorAuthToken,
-        pay.id || pay.trackingNumber,
+        pay.id || pay.trackingNumber || '',
         decision,
         reason,
         realRefs
@@ -2019,7 +2019,7 @@ export const OperatorPortal: React.FC<OperatorPortalProps> = ({
     setEditEmail(cust.email || '');
     setEditAddress(cust.address);
     setEditCity(cust.city || 'Kalyan East 421306');
-    setEditPlanId(cust.planId);
+    setEditPlanId(cust.planId || '');
     setEditStatus(cust.connectionStatus);
     setEditError('');
     setEditSuccess('');
@@ -3655,7 +3655,7 @@ export const OperatorPortal: React.FC<OperatorPortalProps> = ({
                         >
                           <div className="min-w-0">
                             <p className="font-mono font-bold text-[#0A1E46]">
-                              UTR {log.utrNumber} · {formatINR(log.amount)}{' '}
+                              UTR {log.utrNumber || log.utr_number} · {formatINR(log.amount)}{' '}
                               <span className="font-normal text-slate-500">({log.sender})</span>
                             </p>
                             <p className="text-[11px] text-slate-500 truncate max-w-md">

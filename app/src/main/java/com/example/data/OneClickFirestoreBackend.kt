@@ -21,9 +21,13 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.tasks.await
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeoutOrNull
+import okhttp3.MediaType.Companion.toMediaType
 import okhttp3.OkHttpClient
 import okhttp3.Request
+import okhttp3.RequestBody.Companion.toRequestBody
+import org.json.JSONArray
 import org.json.JSONObject
+import java.net.URLEncoder
 import java.security.MessageDigest
 import java.text.SimpleDateFormat
 import java.util.Date
@@ -342,28 +346,32 @@ class OneClickFirestoreBackend(context: Context) {
         awaitClose { registration.remove() }
     }
 
-    // On-demand fetch of all 'customers' for manual NOC Refresh & instant verification
+    // On-demand fetch of all 'customers' for manual NOC Refresh & instant verification (SDK + REST fallback)
     suspend fun fetchAllCustomersNow(): Result<List<CustomerAccountRecord>> {
-        val firestore = db ?: return Result.failure(IllegalStateException("Firestore unavailable"))
-        return try {
-            val snap = firestore.collection(COLLECTION_CUSTOMERS).get().await()
-            val parsed = snap.documents
-                .mapNotNull { doc ->
-                    try {
-                        parseCustomerDoc(doc)
-                    } catch (_: Exception) {
-                        null
-                    }
+        val firestore = db
+        if (firestore != null) {
+            try {
+                val snap = withTimeoutOrNull(5000L) { firestore.collection(COLLECTION_CUSTOMERS).get().await() }
+                if (snap != null) {
+                    val parsed = snap.documents
+                        .mapNotNull { doc ->
+                            try {
+                                parseCustomerDoc(doc)
+                            } catch (_: Exception) {
+                                null
+                            }
+                        }
+                        .sortedWith(
+                            compareByDescending<CustomerAccountRecord> { it.updatedAtMillis }
+                                .thenBy { it.fullName.lowercase(Locale.ENGLISH) }
+                        )
+                    return Result.success(parsed)
                 }
-                .sortedWith(
-                    compareByDescending<CustomerAccountRecord> { it.updatedAtMillis }
-                        .thenBy { it.fullName.lowercase(Locale.ENGLISH) }
-                )
-            Result.success(parsed)
-        } catch (e: Exception) {
-            Log.w(TAG, "Manual fetchAllCustomersNow failed", e)
-            Result.failure(e)
+            } catch (e: Exception) {
+                Log.w(TAG, "SDK fetchAllCustomersNow failed, switching to REST API", e)
+            }
         }
+        return fetchCustomersViaRest()
     }
 
     // Real-time snapshot listener for Paytm Integration Settings ('settings/paytm')
@@ -1155,128 +1163,109 @@ class OneClickFirestoreBackend(context: Context) {
     // --- Two-Way Writes matching Website Firestore Schemas ---
 
     suspend fun saveBooking(request: NewConnectionRequest): Result<String> {
-        val firestore = db ?: return Result.failure(IllegalStateException("Firestore unavailable"))
-        return try {
-            val cleanMobile = request.mobileNumber.filter(Char::isDigit).takeLast(10)
-            val isRenewal = request.bookingType.contains("Renew", ignoreCase = true) ||
-                request.trackingId.startsWith("RENEW/", ignoreCase = true)
-            val trId = request.trackingId.ifBlank {
-                if (isRenewal) "RENEW/${(100000..999999).random()}" else "NEWBOOK300/${(100000..999999).random()}"
-            }
-            val expectedDocId = trId.replace("/", "_")
-            val docId = when {
-                request.id.startsWith("NEWBOOK300_") || request.id.startsWith("RENEW_") -> request.id
-                else -> expectedDocId
-            }
-            val docRef = firestore.collection(COLLECTION_BOOKINGS).document(docId)
-            val snakeBookingType = if (isRenewal) "renewal" else "new_connection"
-            val createdMs = if (request.createdAtMillis > 0L) request.createdAtMillis else System.currentTimeMillis()
-            val createdIso = formatIsoUtc(createdMs)
-            val resolvedUpi = request.upiId.ifBlank { OneClickCatalog.OFFICIAL_UPI_ID }
-
-            val payload = hashMapOf<String, Any>(
-                // Exact live website snake_case schema
-                "id" to docRef.id,
-                "tracking_id" to trId,
-                "customer_name" to request.fullName,
-                "mobile" to cleanMobile,
-                "email" to request.email,
-                "address" to request.fullAddress,
-                "pincode" to request.pinCode,
-                "plan_name" to request.selectedPlanName,
-                "amount" to request.amount,
-                "booking_type" to snakeBookingType,
-                "payment_status" to "PENDING",
-                "status" to "Order Received",
-                "source" to "Android App",
-                "kyc_doc_type" to request.kycDocs.docType,
-                "kyc_front_photo" to request.kycDocs.resolvedFront,
-                "kyc_back_photo" to request.kycDocs.resolvedBack,
-                "gps_location" to request.gpsLocation,
-                "maps_url" to request.mapsUrl,
-                "created_at" to createdIso,
-                "created_at_ms" to createdMs,
-                "updated_at" to createdIso,
-                "utr" to request.bookingUtr,
-                "utr_number" to request.bookingUtr,
-                "upi_id" to resolvedUpi,
-                "payment_method" to "UPI",
-                "duration" to request.duration,
-                // Backwards-compatible camelCase aliases
-                "trackingId" to trId,
-                "customerName" to request.fullName,
-                "fullName" to request.fullName,
-                "name" to request.fullName,
-                "mobileNumber" to cleanMobile,
-                "phone" to cleanMobile,
-                "planName" to request.selectedPlanName,
-                "plan" to request.selectedPlanName,
-                "selectedPlanName" to request.selectedPlanName,
-                "fullAddress" to request.fullAddress,
-                "pinCode" to request.pinCode,
-                "upiId" to resolvedUpi,
-                "utrNumber" to request.bookingUtr,
-                "bookingUtr" to request.bookingUtr,
-                "paymentMethod" to "UPI",
-                "bookingType" to snakeBookingType,
-                "type" to snakeBookingType,
-                "kycDocType" to request.kycDocs.docType,
-                "kycFrontPhoto" to request.kycDocs.resolvedFront,
-                "kycBackPhoto" to request.kycDocs.resolvedBack,
-                "gpsLocation" to request.gpsLocation,
-                "mapsUrl" to request.mapsUrl,
-                "googleMapsUrl" to request.mapsUrl,
-                "kycDocs" to mapOf(
-                    "docType" to request.kycDocs.docType,
-                    "frontPhoto" to request.kycDocs.resolvedFront,
-                    "backPhoto" to request.kycDocs.resolvedBack,
-                    "aadhaar" to request.kycDocs.aadhaar,
-                    "pan" to request.kycDocs.pan,
-                    "lightBill" to request.kycDocs.lightBill,
-                    "voterId" to request.kycDocs.voterId
-                ),
-                "createdAtMillis" to createdMs,
-                "createdAt" to FieldValue.serverTimestamp(),
-                "timestamp" to FieldValue.serverTimestamp(),
-                "updatedAt" to FieldValue.serverTimestamp()
-            )
-            request.latitude?.let { payload["latitude"] = it }
-            request.longitude?.let { payload["longitude"] = it }
-            docRef.set(payload, SetOptions.merge()).await()
-            Result.success(docRef.id)
-        } catch (e: Exception) {
-            Log.w(TAG, "Failed saving booking to Firestore", e)
-            Result.failure(e)
+        val cleanMobile = request.mobileNumber.filter(Char::isDigit).takeLast(10)
+        val isRenewal = request.bookingType.contains("Renew", ignoreCase = true) ||
+            request.trackingId.startsWith("RENEW/", ignoreCase = true)
+        val trId = request.trackingId.ifBlank {
+            if (isRenewal) "RENEW/${(100000..999999).random()}" else "NEWBOOK300/${(100000..999999).random()}"
         }
+        val expectedDocId = trId.replace("/", "_")
+        val docId = when {
+            request.id.startsWith("NEWBOOK300_") || request.id.startsWith("RENEW_") -> request.id
+            else -> expectedDocId
+        }
+        val snakeBookingType = if (isRenewal) "renewal" else "new_connection"
+        val createdMs = if (request.createdAtMillis > 0L) request.createdAtMillis else System.currentTimeMillis()
+        val createdIso = formatIsoUtc(createdMs)
+        val resolvedUpi = request.upiId.ifBlank { OneClickCatalog.OFFICIAL_UPI_ID }
+
+        val payload = hashMapOf<String, Any>(
+            "id" to docId,
+            "tracking_id" to trId,
+            "customer_name" to request.fullName,
+            "mobile" to cleanMobile,
+            "email" to request.email,
+            "address" to request.fullAddress,
+            "pincode" to request.pinCode,
+            "plan_name" to request.selectedPlanName,
+            "amount" to request.amount,
+            "booking_type" to snakeBookingType,
+            "payment_status" to "PENDING",
+            "status" to "Order Received",
+            "source" to "Android App",
+            "kyc_doc_type" to request.kycDocs.docType,
+            "kyc_front_photo" to request.kycDocs.resolvedFront,
+            "kyc_back_photo" to request.kycDocs.resolvedBack,
+            "gps_location" to request.gpsLocation,
+            "maps_url" to request.mapsUrl,
+            "created_at" to createdIso,
+            "created_at_ms" to createdMs,
+            "updated_at" to createdIso,
+            "utr" to request.bookingUtr,
+            "utr_number" to request.bookingUtr,
+            "upi_id" to resolvedUpi,
+            "payment_method" to "UPI",
+            "duration" to request.duration,
+            "trackingId" to trId,
+            "customerName" to request.fullName,
+            "fullName" to request.fullName,
+            "name" to request.fullName,
+            "mobileNumber" to cleanMobile,
+            "phone" to cleanMobile,
+            "planName" to request.selectedPlanName,
+            "plan" to request.selectedPlanName,
+            "selectedPlanName" to request.selectedPlanName,
+            "fullAddress" to request.fullAddress,
+            "pinCode" to request.pinCode,
+            "upiId" to resolvedUpi,
+            "utrNumber" to request.bookingUtr,
+            "bookingUtr" to request.bookingUtr,
+            "paymentMethod" to "UPI",
+            "bookingType" to snakeBookingType,
+            "type" to snakeBookingType,
+            "kycDocType" to request.kycDocs.docType,
+            "kycFrontPhoto" to request.kycDocs.resolvedFront,
+            "kycBackPhoto" to request.kycDocs.resolvedBack,
+            "gpsLocation" to request.gpsLocation,
+            "mapsUrl" to request.mapsUrl,
+            "googleMapsUrl" to request.mapsUrl,
+            "kycDocs" to mapOf(
+                "docType" to request.kycDocs.docType,
+                "frontPhoto" to request.kycDocs.resolvedFront,
+                "backPhoto" to request.kycDocs.resolvedBack,
+                "aadhaar" to request.kycDocs.aadhaar,
+                "pan" to request.kycDocs.pan,
+                "lightBill" to request.kycDocs.lightBill,
+                "voterId" to request.kycDocs.voterId
+            ),
+            "createdAtMillis" to createdMs,
+            "createdAt" to FieldValue.serverTimestamp(),
+            "timestamp" to FieldValue.serverTimestamp(),
+            "updatedAt" to FieldValue.serverTimestamp()
+        )
+        request.latitude?.let { payload["latitude"] = it }
+        request.longitude?.let { payload["longitude"] = it }
+        return writeWithRestFallback(COLLECTION_BOOKINGS, docId, payload).map { docId }
     }
 
     suspend fun attachBookingUtr(bookingId: String, utrNumber: String, upiId: String = OneClickCatalog.OFFICIAL_UPI_ID): Result<Unit> {
-        val firestore = db ?: return Result.failure(IllegalStateException("Firestore unavailable"))
-        return try {
-            val cleanUtr = utrNumber.trim()
-            val resolvedUpi = upiId.ifBlank { OneClickCatalog.OFFICIAL_UPI_ID }
-            val nowIso = formatIsoUtc(System.currentTimeMillis())
-            val update = mapOf(
-                "utr" to cleanUtr,
-                "utr_number" to cleanUtr,
-                "utrNumber" to cleanUtr,
-                "bookingUtr" to cleanUtr,
-                "payment_method" to "UPI",
-                "paymentMethod" to "UPI",
-                "payment_status" to "PENDING",
-                "upi_id" to resolvedUpi,
-                "upiId" to resolvedUpi,
-                "updated_at" to nowIso,
-                "updatedAt" to FieldValue.serverTimestamp()
-            )
-            firestore.collection(COLLECTION_BOOKINGS).document(bookingId)
-                .set(update, SetOptions.merge())
-                .await()
-            Result.success(Unit)
-        } catch (e: Exception) {
-            Log.w(TAG, "Failed attaching UTR to Firestore booking $bookingId", e)
-            Result.failure(e)
-        }
+        val cleanUtr = utrNumber.trim()
+        val resolvedUpi = upiId.ifBlank { OneClickCatalog.OFFICIAL_UPI_ID }
+        val nowIso = formatIsoUtc(System.currentTimeMillis())
+        val update = mapOf(
+            "utr" to cleanUtr,
+            "utr_number" to cleanUtr,
+            "utrNumber" to cleanUtr,
+            "bookingUtr" to cleanUtr,
+            "payment_method" to "UPI",
+            "paymentMethod" to "UPI",
+            "payment_status" to "PENDING",
+            "upi_id" to resolvedUpi,
+            "upiId" to resolvedUpi,
+            "updated_at" to nowIso,
+            "updatedAt" to FieldValue.serverTimestamp()
+        )
+        return writeWithRestFallback(COLLECTION_BOOKINGS, bookingId, update).map { Unit }
     }
 
     suspend fun updateBookingStatus(
@@ -1284,41 +1273,35 @@ class OneClickFirestoreBackend(context: Context) {
         status: ConnectionStatus,
         assignedTechnician: String? = null
     ): Result<Unit> {
-        val firestore = db ?: return Result.failure(IllegalStateException("Firestore unavailable"))
-        return try {
-            val statusStr = when (status) {
-                ConnectionStatus.PENDING -> "Order Received"
-                ConnectionStatus.APPROVED -> "Approved / Activated"
-                ConnectionStatus.REJECTED -> "Rejected"
-            }
-            val paymentStatusStr = when (status) {
-                ConnectionStatus.PENDING -> "PENDING"
-                ConnectionStatus.APPROVED -> "VERIFIED"
-                ConnectionStatus.REJECTED -> "REJECTED"
-            }
-            val nowMs = System.currentTimeMillis()
-            val payload = hashMapOf<String, Any>(
-                "status" to statusStr,
-                "payment_status" to paymentStatusStr,
-                "updated_at" to formatIsoUtc(nowMs),
-                "updated_at_ms" to nowMs,
-                "updatedAt" to FieldValue.serverTimestamp()
-            )
-            if (!assignedTechnician.isNullOrBlank()) {
-                val tech = assignedTechnician.trim()
-                payload["assigned_technician"] = tech
-                payload["assignedTechnician"] = tech
-                payload["technician"] = tech
-            }
-            firestore.collection(COLLECTION_BOOKINGS).document(bookingId)
-                .set(payload, SetOptions.merge())
-                .await()
-            logAdminActivity("Booking $statusStr", "Booking #$bookingId updated to $statusStr", "Bookings")
-            Result.success(Unit)
-        } catch (e: Exception) {
-            Log.w(TAG, "Failed updating booking status in Firestore", e)
-            Result.failure(e)
+        val statusStr = when (status) {
+            ConnectionStatus.PENDING -> "Order Received"
+            ConnectionStatus.APPROVED -> "Approved / Activated"
+            ConnectionStatus.REJECTED -> "Rejected"
         }
+        val paymentStatusStr = when (status) {
+            ConnectionStatus.PENDING -> "PENDING"
+            ConnectionStatus.APPROVED -> "VERIFIED"
+            ConnectionStatus.REJECTED -> "REJECTED"
+        }
+        val nowMs = System.currentTimeMillis()
+        val payload = hashMapOf<String, Any>(
+            "status" to statusStr,
+            "payment_status" to paymentStatusStr,
+            "updated_at" to formatIsoUtc(nowMs),
+            "updated_at_ms" to nowMs,
+            "updatedAt" to FieldValue.serverTimestamp()
+        )
+        if (!assignedTechnician.isNullOrBlank()) {
+            val tech = assignedTechnician.trim()
+            payload["assigned_technician"] = tech
+            payload["assignedTechnician"] = tech
+            payload["technician"] = tech
+        }
+        val writeRes = writeWithRestFallback(COLLECTION_BOOKINGS, bookingId, payload)
+        if (writeRes.isSuccess) {
+            logAdminActivity("Booking $statusStr", "Booking #$bookingId updated to $statusStr", "Bookings")
+        }
+        return writeRes.map { Unit }
     }
 
     /**
@@ -1520,105 +1503,88 @@ class OneClickFirestoreBackend(context: Context) {
     }
 
     suspend fun upsertCustomer(customer: CustomerAccountRecord): Result<String> {
-        val firestore = db ?: return Result.failure(IllegalStateException("Firestore unavailable"))
-        return try {
-            val docRef = if (customer.id.isNotBlank()) {
-                firestore.collection(COLLECTION_CUSTOMERS).document(customer.id)
-            } else {
-                val safeId = customer.customerId.trim().ifBlank { "OC${System.currentTimeMillis() % 1000000}" }
-                firestore.collection(COLLECTION_CUSTOMERS).document(safeId)
-            }
-            val cleanMobile = customer.mobileNumber.filter(Char::isDigit).takeLast(10)
-            val custId = customer.customerId.trim().ifBlank { docRef.id }
-            val nowMs = System.currentTimeMillis()
-            val nowIso = formatIsoUtc(nowMs)
-            val cleanName = customer.fullName.trim()
-            val cleanAddress = customer.address.trim()
-            val cleanArea = customer.area.trim()
-            val cleanPlan = customer.activePlan.trim()
-            val cleanExpiry = customer.expiryDate.trim()
-            val cleanStatus = customer.status.trim().ifBlank { "Active" }
-            val extractedPin = customer.pinCode.trim().takeIf { it.length == 6 }
-                ?: Regex("\\b\\d{6}\\b").find(cleanAddress)?.value
-                ?: OneClickCatalog.DEFAULT_PIN_CODE
+        val docId = customer.id.ifBlank {
+            customer.customerId.trim().ifBlank { "OC${System.currentTimeMillis() % 1000000}" }
+        }
+        val cleanMobile = customer.mobileNumber.filter(Char::isDigit).takeLast(10)
+        val custId = customer.customerId.trim().ifBlank { docId }
+        val nowMs = System.currentTimeMillis()
+        val nowIso = formatIsoUtc(nowMs)
+        val cleanName = customer.fullName.trim()
+        val cleanAddress = customer.address.trim()
+        val cleanArea = customer.area.trim()
+        val cleanPlan = customer.activePlan.trim()
+        val cleanExpiry = customer.expiryDate.trim()
+        val cleanStatus = customer.status.trim().ifBlank { "Active" }
+        val extractedPin = customer.pinCode.trim().takeIf { it.length == 6 }
+            ?: Regex("\\b\\d{6}\\b").find(cleanAddress)?.value
+            ?: OneClickCatalog.DEFAULT_PIN_CODE
 
-            val payload = hashMapOf<String, Any>(
-                // Exact snake_case fields matching website
-                "id" to docRef.id,
-                "customer_id" to custId,
-                "user_id" to custId,
-                "full_name" to cleanName,
-                "customer_name" to cleanName,
-                "mobile" to cleanMobile,
-                "phone" to cleanMobile,
-                "mobile_number" to cleanMobile,
-                "email" to customer.email.trim(),
-                "address" to cleanAddress,
-                "full_address" to cleanAddress,
-                "area" to cleanArea,
-                "pincode" to extractedPin,
-                "plan_name" to cleanPlan,
-                "active_plan" to cleanPlan,
-                "speed" to customer.speedMbps,
-                "speed_mbps" to customer.speedMbps,
-                "expiry_date" to cleanExpiry,
-                "status" to cleanStatus,
-                "updated_at" to nowIso,
-                "updated_at_ms" to nowMs,
-                // Backwards-compatible camelCase aliases
-                "customerId" to custId,
-                "userId" to custId,
-                "fullName" to cleanName,
-                "name" to cleanName,
-                "mobileNumber" to cleanMobile,
-                "fullAddress" to cleanAddress,
-                "pinCode" to extractedPin,
-                "planName" to cleanPlan,
-                "activePlan" to cleanPlan,
-                "activePlanName" to cleanPlan,
-                "plan" to cleanPlan,
-                "speedMbps" to customer.speedMbps,
-                "expiryDate" to cleanExpiry,
-                "expiry" to cleanExpiry,
-                "updatedAt" to FieldValue.serverTimestamp()
-            )
-            if (customer.id.isBlank()) {
-                payload["created_at"] = nowIso
-                payload["created_at_ms"] = nowMs
-                payload["createdAt"] = FieldValue.serverTimestamp()
-            }
-            docRef.set(payload, SetOptions.merge()).await()
+        val payload = hashMapOf<String, Any>(
+            "id" to docId,
+            "customer_id" to custId,
+            "user_id" to custId,
+            "full_name" to cleanName,
+            "customer_name" to cleanName,
+            "mobile" to cleanMobile,
+            "phone" to cleanMobile,
+            "mobile_number" to cleanMobile,
+            "email" to customer.email.trim(),
+            "address" to cleanAddress,
+            "full_address" to cleanAddress,
+            "area" to cleanArea,
+            "pincode" to extractedPin,
+            "plan_name" to cleanPlan,
+            "active_plan" to cleanPlan,
+            "speed" to customer.speedMbps,
+            "speed_mbps" to customer.speedMbps,
+            "expiry_date" to cleanExpiry,
+            "status" to cleanStatus,
+            "updated_at" to nowIso,
+            "updated_at_ms" to nowMs,
+            "customerId" to custId,
+            "userId" to custId,
+            "fullName" to cleanName,
+            "name" to cleanName,
+            "mobileNumber" to cleanMobile,
+            "fullAddress" to cleanAddress,
+            "pinCode" to extractedPin,
+            "planName" to cleanPlan,
+            "activePlan" to cleanPlan,
+            "activePlanName" to cleanPlan,
+            "plan" to cleanPlan,
+            "speedMbps" to customer.speedMbps,
+            "expiryDate" to cleanExpiry,
+            "expiry" to cleanExpiry,
+            "updatedAt" to FieldValue.serverTimestamp()
+        )
+        if (customer.id.isBlank()) {
+            payload["created_at"] = nowIso
+            payload["created_at_ms"] = nowMs
+            payload["createdAt"] = FieldValue.serverTimestamp()
+        }
+        val res = writeWithRestFallback(COLLECTION_CUSTOMERS, docId, payload)
+        if (res.isSuccess) {
             logAdminActivity(
                 action = if (customer.id.isBlank()) "Customer Added" else "Customer Updated",
                 details = "$cleanName ($custId) • ${customer.speedMbps} Mbps • $cleanStatus",
                 category = "Customers"
             )
-            Result.success(docRef.id)
-        } catch (e: Exception) {
-            Log.w(TAG, "Failed saving customer to Firestore", e)
-            Result.failure(e)
         }
+        return res.map { docId }
     }
 
     suspend fun updateCustomerStatus(docId: String, status: String): Result<Unit> {
-        val firestore = db ?: return Result.failure(IllegalStateException("Firestore unavailable"))
-        return try {
-            firestore.collection(COLLECTION_CUSTOMERS).document(docId)
-                .set(
-                    mapOf(
-                        "status" to status,
-                        "updated_at" to formatIsoUtc(System.currentTimeMillis()),
-                        "updatedAt" to FieldValue.serverTimestamp()
-                    ),
-                    SetOptions.merge()
-                )
-                .await()
+        val payload = mapOf(
+            "status" to status,
+            "updated_at" to formatIsoUtc(System.currentTimeMillis()),
+            "updatedAt" to FieldValue.serverTimestamp()
+        )
+        val res = writeWithRestFallback(COLLECTION_CUSTOMERS, docId, payload)
+        if (res.isSuccess) {
             logAdminActivity("Customer Status Changed", "Customer $docId marked $status", "Customers")
-            Result.success(Unit)
-        } catch (e: Exception) {
-            Log.w(TAG, "Failed updating customer status", e)
-            Result.failure(e)
         }
+        return res.map { Unit }
     }
 
     suspend fun renewCustomer(
@@ -1630,302 +1596,284 @@ class OneClickFirestoreBackend(context: Context) {
         method: String,
         utr: String
     ): Result<Unit> {
-        val firestore = db ?: return Result.failure(IllegalStateException("Firestore unavailable"))
-        return try {
-            val docId = customer.id.ifBlank { customer.customerId }
-            val nowMs = System.currentTimeMillis()
-            val invNo = "OC-${nowMs.toString().takeLast(6)}"
-            val billDate = formatMillisDate(nowMs)
-            val refUtr = utr.ifBlank { method }
-            val billEntry = mapOf(
-                "invoice_number" to invNo,
-                "invoiceNumber" to invNo,
-                "plan_name" to planName,
-                "planName" to planName,
-                "amount" to amount,
-                "billing_date" to billDate,
-                "billingDate" to billDate,
-                "status" to "PAID",
-                "utr_number" to refUtr,
-                "utrNumber" to refUtr
-            )
-            val update = mapOf(
-                "plan_name" to planName,
-                "active_plan" to planName,
-                "activePlan" to planName,
-                "activePlanName" to planName,
-                "plan" to planName,
-                "speed_mbps" to speedMbps,
-                "speedMbps" to speedMbps,
-                "speed" to speedMbps,
-                "expiry_date" to newExpiryDate,
-                "expiryDate" to newExpiryDate,
-                "expiry" to newExpiryDate,
-                "status" to "Active",
-                "bills" to FieldValue.arrayUnion(billEntry),
-                "updated_at" to formatIsoUtc(nowMs),
-                "updatedAt" to FieldValue.serverTimestamp()
-            )
-            firestore.collection(COLLECTION_CUSTOMERS).document(docId)
-                .set(update, SetOptions.merge())
-                .await()
+        val docId = customer.id.ifBlank { customer.customerId }
+        val nowMs = System.currentTimeMillis()
+        val invNo = "OC-${nowMs.toString().takeLast(6)}"
+        val billDate = formatMillisDate(nowMs)
+        val refUtr = utr.ifBlank { method }
+        val billEntry = mapOf(
+            "invoice_number" to invNo,
+            "invoiceNumber" to invNo,
+            "plan_name" to planName,
+            "planName" to planName,
+            "amount" to amount,
+            "billing_date" to billDate,
+            "billingDate" to billDate,
+            "status" to "PAID",
+            "utr_number" to refUtr,
+            "utrNumber" to refUtr
+        )
+        val sdkUpdate = mapOf(
+            "plan_name" to planName,
+            "active_plan" to planName,
+            "activePlan" to planName,
+            "activePlanName" to planName,
+            "plan" to planName,
+            "speed_mbps" to speedMbps,
+            "speedMbps" to speedMbps,
+            "speed" to speedMbps,
+            "expiry_date" to newExpiryDate,
+            "expiryDate" to newExpiryDate,
+            "expiry" to newExpiryDate,
+            "status" to "Active",
+            "bills" to FieldValue.arrayUnion(billEntry),
+            "updated_at" to formatIsoUtc(nowMs),
+            "updatedAt" to FieldValue.serverTimestamp()
+        )
+        val restUpdate = sdkUpdate.filterKeys { it != "bills" }
+        val firestore = db
+        val sdkOk = if (firestore != null) {
+            try {
+                withTimeoutOrNull(4500L) {
+                    firestore.collection(COLLECTION_CUSTOMERS).document(docId)
+                        .set(sdkUpdate, SetOptions.merge())
+                        .await()
+                    true
+                } ?: false
+            } catch (_: Exception) {
+                false
+            }
+        } else false
 
-            savePaymentRecord(
-                NocPaymentRecord(
-                    customerId = customer.customerId,
-                    customerName = customer.fullName,
-                    mobile = customer.mobileNumber,
-                    planName = planName,
-                    amount = amount,
-                    method = method,
-                    utr = utr,
-                    status = "Verified",
-                    source = "Android NOC Renewal"
-                )
-            )
-            logAdminActivity(
-                action = "Customer Renewed",
-                details = "${customer.fullName} renewed $planName (₹${amount.toInt()}) till $newExpiryDate",
-                category = "Billing"
-            )
-            Result.success(Unit)
-        } catch (e: Exception) {
-            Log.w(TAG, "Failed renewing customer in Firestore", e)
-            Result.failure(e)
+        val writeRes = if (sdkOk) {
+            Result.success(docId)
+        } else {
+            patchDocumentViaRest(COLLECTION_CUSTOMERS, docId, restUpdate)
         }
+        if (writeRes.isFailure) {
+            return Result.failure(writeRes.exceptionOrNull() ?: IllegalStateException("Renewal failed"))
+        }
+
+        savePaymentRecord(
+            NocPaymentRecord(
+                customerId = customer.customerId,
+                customerName = customer.fullName,
+                mobile = customer.mobileNumber,
+                planName = planName,
+                amount = amount,
+                method = method,
+                utr = utr,
+                status = "Verified",
+                source = "Android NOC Renewal"
+            )
+        )
+        logAdminActivity(
+            action = "Customer Renewed",
+            details = "${customer.fullName} renewed $planName (₹${amount.toInt()}) till $newExpiryDate",
+            category = "Billing"
+        )
+        return Result.success(Unit)
     }
 
     suspend fun savePaymentRecord(payment: NocPaymentRecord): Result<String> {
-        val firestore = db ?: return Result.failure(IllegalStateException("Firestore unavailable"))
-        return try {
-            val docRef = if (payment.id.isNotBlank()) {
-                firestore.collection(COLLECTION_PAYMENTS).document(payment.id)
-            } else {
-                firestore.collection(COLLECTION_PAYMENTS).document()
-            }
-            val cleanMobile = payment.mobile.filter(Char::isDigit).takeLast(10)
-            val createdMs = if (payment.createdAtMillis > 0L) payment.createdAtMillis else System.currentTimeMillis()
-            val createdIso = formatIsoUtc(createdMs)
-            val cleanName = payment.customerName.trim()
-            val cleanUtr = payment.utr.trim()
-            val payload = hashMapOf<String, Any>(
-                "id" to docRef.id,
-                "customer_id" to payment.customerId,
-                "customerId" to payment.customerId,
-                "customer_name" to cleanName,
-                "customerName" to cleanName,
-                "name" to cleanName,
-                "mobile" to cleanMobile,
-                "mobile_number" to cleanMobile,
-                "mobileNumber" to cleanMobile,
-                "plan_name" to payment.planName,
-                "planName" to payment.planName,
-                "plan" to payment.planName,
-                "amount" to payment.amount,
-                "method" to payment.method,
-                "payment_method" to payment.method,
-                "paymentMethod" to payment.method,
-                "utr" to cleanUtr,
-                "utr_number" to cleanUtr,
-                "utrNumber" to cleanUtr,
-                "status" to payment.status,
-                "payment_status" to payment.status.uppercase(Locale.ENGLISH),
-                "source" to payment.source,
-                "linked_booking_id" to payment.linkedBookingId,
-                "linkedBookingId" to payment.linkedBookingId,
-                "notes" to payment.notes,
-                "created_at" to createdIso,
-                "created_at_ms" to createdMs,
-                "createdAtMillis" to createdMs,
-                "createdAt" to FieldValue.serverTimestamp(),
-                "timestamp" to FieldValue.serverTimestamp(),
-                "updated_at" to createdIso,
-                "updatedAt" to FieldValue.serverTimestamp()
-            )
-            docRef.set(payload, SetOptions.merge()).await()
+        val cleanMobile = payment.mobile.filter(Char::isDigit).takeLast(10)
+        val createdMs = if (payment.createdAtMillis > 0L) payment.createdAtMillis else System.currentTimeMillis()
+        val createdIso = formatIsoUtc(createdMs)
+        val cleanName = payment.customerName.trim()
+        val cleanUtr = payment.utr.trim()
+        val docId = payment.id.ifBlank { "pay_${createdMs}_${(100..999).random()}" }
+        val payload = hashMapOf<String, Any>(
+            "id" to docId,
+            "customer_id" to payment.customerId,
+            "customerId" to payment.customerId,
+            "customer_name" to cleanName,
+            "customerName" to cleanName,
+            "name" to cleanName,
+            "mobile" to cleanMobile,
+            "mobile_number" to cleanMobile,
+            "mobileNumber" to cleanMobile,
+            "plan_name" to payment.planName,
+            "planName" to payment.planName,
+            "plan" to payment.planName,
+            "amount" to payment.amount,
+            "method" to payment.method,
+            "payment_method" to payment.method,
+            "paymentMethod" to payment.method,
+            "utr" to cleanUtr,
+            "utr_number" to cleanUtr,
+            "utrNumber" to cleanUtr,
+            "status" to payment.status,
+            "payment_status" to payment.status.uppercase(Locale.ENGLISH),
+            "source" to payment.source,
+            "linked_booking_id" to payment.linkedBookingId,
+            "linkedBookingId" to payment.linkedBookingId,
+            "notes" to payment.notes,
+            "created_at" to createdIso,
+            "created_at_ms" to createdMs,
+            "createdAtMillis" to createdMs,
+            "createdAt" to FieldValue.serverTimestamp(),
+            "timestamp" to FieldValue.serverTimestamp(),
+            "updated_at" to createdIso,
+            "updatedAt" to FieldValue.serverTimestamp()
+        )
+        val res = writeWithRestFallback(COLLECTION_PAYMENTS, docId, payload)
+        if (res.isSuccess) {
             logAdminActivity(
                 action = "Payment Recorded (${payment.method})",
                 details = "$cleanName • ₹${payment.amount.toInt()} • ${payment.status}",
                 category = "Billing"
             )
-            Result.success(docRef.id)
-        } catch (e: Exception) {
-            Log.w(TAG, "Failed saving payment record to Firestore", e)
-            Result.failure(e)
         }
+        return res.map { docId }
     }
 
     suspend fun updatePaymentRecordStatus(paymentId: String, status: String): Result<Unit> {
-        val firestore = db ?: return Result.failure(IllegalStateException("Firestore unavailable"))
-        return try {
-            firestore.collection(COLLECTION_PAYMENTS).document(paymentId)
-                .set(
-                    mapOf(
-                        "status" to status,
-                        "payment_status" to status.uppercase(Locale.ENGLISH),
-                        "updated_at" to formatIsoUtc(System.currentTimeMillis()),
-                        "updatedAt" to FieldValue.serverTimestamp()
-                    ),
-                    SetOptions.merge()
-                )
-                .await()
+        val payload = mapOf(
+            "status" to status,
+            "payment_status" to status.uppercase(Locale.ENGLISH),
+            "updated_at" to formatIsoUtc(System.currentTimeMillis()),
+            "updatedAt" to FieldValue.serverTimestamp()
+        )
+        val res = writeWithRestFallback(COLLECTION_PAYMENTS, paymentId, payload)
+        if (res.isSuccess) {
             logAdminActivity("Payment $status", "Payment #$paymentId marked $status", "Billing")
-            Result.success(Unit)
-        } catch (e: Exception) {
-            Log.w(TAG, "Failed updating payment status", e)
-            Result.failure(e)
         }
+        return res.map { Unit }
     }
 
     suspend fun saveTechnicianJob(job: NocTechJob): Result<String> {
-        val firestore = db ?: return Result.failure(IllegalStateException("Firestore unavailable"))
-        return try {
-            val docRef = if (job.id.isNotBlank()) {
-                firestore.collection(COLLECTION_TECH_JOBS).document(job.id)
-            } else {
-                firestore.collection(COLLECTION_TECH_JOBS).document()
-            }
-            val createdMs = if (job.createdAtMillis > 0L) job.createdAtMillis else System.currentTimeMillis()
-            val createdIso = formatIsoUtc(createdMs)
-            val cleanName = job.customerName.trim()
-            val cleanMobile = job.mobile.filter(Char::isDigit).takeLast(10)
-            val payload = mapOf(
-                "id" to docRef.id,
-                "customer_name" to cleanName,
-                "customerName" to cleanName,
-                "mobile" to cleanMobile,
-                "address" to job.address.trim(),
-                "job_type" to job.jobType.trim(),
-                "jobType" to job.jobType.trim(),
-                "technician_name" to job.technicianName.trim(),
-                "technicianName" to job.technicianName.trim(),
-                "status" to job.status,
-                "notes" to job.notes.trim(),
-                "linked_ref_id" to job.linkedRefId,
-                "linkedRefId" to job.linkedRefId,
-                "created_at" to createdIso,
-                "created_at_ms" to createdMs,
-                "createdAtMillis" to createdMs,
-                "createdAt" to FieldValue.serverTimestamp(),
-                "updated_at" to createdIso,
-                "updatedAt" to FieldValue.serverTimestamp()
-            )
-            docRef.set(payload, SetOptions.merge()).await()
+        val createdMs = if (job.createdAtMillis > 0L) job.createdAtMillis else System.currentTimeMillis()
+        val createdIso = formatIsoUtc(createdMs)
+        val docId = job.id.ifBlank { "job_${createdMs}_${(100..999).random()}" }
+        val cleanName = job.customerName.trim()
+        val cleanMobile = job.mobile.filter(Char::isDigit).takeLast(10)
+        val payload = mapOf(
+            "id" to docId,
+            "customer_name" to cleanName,
+            "customerName" to cleanName,
+            "mobile" to cleanMobile,
+            "address" to job.address.trim(),
+            "job_type" to job.jobType.trim(),
+            "jobType" to job.jobType.trim(),
+            "technician_name" to job.technicianName.trim(),
+            "technicianName" to job.technicianName.trim(),
+            "status" to job.status,
+            "notes" to job.notes.trim(),
+            "linked_ref_id" to job.linkedRefId,
+            "linkedRefId" to job.linkedRefId,
+            "created_at" to createdIso,
+            "created_at_ms" to createdMs,
+            "createdAtMillis" to createdMs,
+            "createdAt" to FieldValue.serverTimestamp(),
+            "updated_at" to createdIso,
+            "updatedAt" to FieldValue.serverTimestamp()
+        )
+        val res = writeWithRestFallback(COLLECTION_TECH_JOBS, docId, payload)
+        if (res.isSuccess) {
             logAdminActivity("Technician Job ${job.status}", "${job.jobType} for $cleanName (${job.technicianName})", "Operations")
-            Result.success(docRef.id)
-        } catch (e: Exception) {
-            Log.w(TAG, "Failed saving technician job", e)
-            Result.failure(e)
         }
+        return res.map { docId }
     }
 
     suspend fun updateTechnicianJobStatus(jobId: String, status: String): Result<Unit> {
-        val firestore = db ?: return Result.failure(IllegalStateException("Firestore unavailable"))
-        return try {
-            firestore.collection(COLLECTION_TECH_JOBS).document(jobId)
-                .set(
-                    mapOf(
-                        "status" to status,
-                        "updated_at" to formatIsoUtc(System.currentTimeMillis()),
-                        "updatedAt" to FieldValue.serverTimestamp()
-                    ),
-                    SetOptions.merge()
-                )
-                .await()
+        val payload = mapOf(
+            "status" to status,
+            "updated_at" to formatIsoUtc(System.currentTimeMillis()),
+            "updatedAt" to FieldValue.serverTimestamp()
+        )
+        val res = writeWithRestFallback(COLLECTION_TECH_JOBS, jobId, payload)
+        if (res.isSuccess) {
             logAdminActivity("Tech Job Updated", "Job #$jobId marked $status", "Operations")
-            Result.success(Unit)
-        } catch (e: Exception) {
-            Result.failure(e)
         }
+        return res.map { Unit }
     }
 
     suspend fun logAdminActivity(action: String, details: String, category: String = "NOC"): Result<Unit> {
-        val firestore = db ?: return Result.failure(IllegalStateException("Firestore unavailable"))
-        return try {
-            val now = System.currentTimeMillis()
-            val nowIso = formatIsoUtc(now)
-            val payload = mapOf(
-                "action" to action,
-                "actor" to "oneclicknet (Android NOC)",
-                "details" to details,
-                "category" to category,
-                "source" to "Android App",
-                "created_at" to nowIso,
-                "created_at_ms" to now,
-                "createdAtMillis" to now,
-                "createdAt" to FieldValue.serverTimestamp(),
-                "timestamp" to FieldValue.serverTimestamp()
-            )
-            firestore.collection(COLLECTION_ACTIVITY_LOGS).add(payload).await()
-            Result.success(Unit)
-        } catch (_: Exception) {
-            Result.success(Unit)
+        val now = System.currentTimeMillis()
+        val nowIso = formatIsoUtc(now)
+        val payload = mapOf(
+            "action" to action,
+            "actor" to "oneclicknet (Android NOC)",
+            "details" to details,
+            "category" to category,
+            "source" to "Android App",
+            "created_at" to nowIso,
+            "created_at_ms" to now,
+            "createdAtMillis" to now,
+            "createdAt" to FieldValue.serverTimestamp(),
+            "timestamp" to FieldValue.serverTimestamp()
+        )
+        val firestore = db
+        if (firestore != null) {
+            try {
+                val ok = withTimeoutOrNull(3000L) {
+                    firestore.collection(COLLECTION_ACTIVITY_LOGS).add(payload).await()
+                    true
+                }
+                if (ok == true) return Result.success(Unit)
+            } catch (_: Exception) {}
         }
+        addDocumentViaRest(COLLECTION_ACTIVITY_LOGS, payload)
+        return Result.success(Unit)
     }
 
     suspend fun upsertPlanRates(pkg: FiberPlanPackage, bonusDays: Int = 0): Result<Unit> {
-        val firestore = db ?: return Result.failure(IllegalStateException("Firestore unavailable"))
-        return try {
-            val m1 = pkg.rates.firstOrNull { it.days == 30 }?.totalPrice ?: 500
-            val m6 = pkg.rates.firstOrNull { it.days == 180 }?.totalPrice ?: 2200
-            val m12 = pkg.rates.firstOrNull { it.days == 365 }?.totalPrice ?: 4100
-            val m24 = pkg.rates.firstOrNull { it.days == 730 }?.totalPrice ?: 7600
-            val ratesPayload = pkg.rates.map { r ->
-                mapOf(
-                    "short_cycle_label" to r.shortCycleLabel,
-                    "shortCycleLabel" to r.shortCycleLabel,
-                    "days" to r.days,
-                    "validity_days" to r.days,
-                    "cycle_label" to r.cycleLabel,
-                    "cycleLabel" to r.cycleLabel,
-                    "total_price" to r.totalPrice,
-                    "totalPrice" to r.totalPrice,
-                    "price" to r.totalPrice,
-                    "per_month_note" to r.perMonthNote,
-                    "perMonthNote" to r.perMonthNote,
-                    "save_tag" to (r.saveTag ?: ""),
-                    "saveTag" to (r.saveTag ?: "")
-                )
-            }
-            val nowIso = formatIsoUtc(System.currentTimeMillis())
-            val payload = mapOf(
-                "id" to pkg.id,
-                "speed_mbps" to pkg.speedMbps,
-                "speedMbps" to pkg.speedMbps,
-                "speed" to pkg.speedMbps,
-                "plan_name" to pkg.title,
-                "title" to pkg.title,
-                "name" to pkg.title,
-                "tagline" to pkg.tagline,
-                "accent_hex" to pkg.accentHex,
-                "accentHex" to pkg.accentHex,
-                "is_popular" to pkg.popular,
-                "popular" to pkg.popular,
-                "monthly_price" to m1,
-                "monthlyPrice" to m1,
-                "price_1m" to m1,
-                "price1M" to m1,
-                "price_6m" to m6,
-                "price6M" to m6,
-                "price_12m" to m12,
-                "price12M" to m12,
-                "price_24m" to m24,
-                "price24M" to m24,
-                "bonus_days" to bonusDays,
-                "bonusDays" to bonusDays,
-                "rates" to ratesPayload,
-                "updated_at" to nowIso,
-                "updatedAt" to FieldValue.serverTimestamp()
+        val m1 = pkg.rates.firstOrNull { it.days == 30 }?.totalPrice ?: 500
+        val m6 = pkg.rates.firstOrNull { it.days == 180 }?.totalPrice ?: 2200
+        val m12 = pkg.rates.firstOrNull { it.days == 365 }?.totalPrice ?: 4100
+        val m24 = pkg.rates.firstOrNull { it.days == 730 }?.totalPrice ?: 7600
+        val ratesPayload = pkg.rates.map { r ->
+            mapOf(
+                "short_cycle_label" to r.shortCycleLabel,
+                "shortCycleLabel" to r.shortCycleLabel,
+                "days" to r.days,
+                "validity_days" to r.days,
+                "cycle_label" to r.cycleLabel,
+                "cycleLabel" to r.cycleLabel,
+                "total_price" to r.totalPrice,
+                "totalPrice" to r.totalPrice,
+                "price" to r.totalPrice,
+                "per_month_note" to r.perMonthNote,
+                "perMonthNote" to r.perMonthNote,
+                "save_tag" to (r.saveTag ?: ""),
+                "saveTag" to (r.saveTag ?: "")
             )
-            firestore.collection(COLLECTION_PLANS).document(pkg.id)
-                .set(payload, SetOptions.merge())
-                .await()
-            logAdminActivity("Plan Rates Updated", "${pkg.speedMbps} Mbps (1M ₹$m1 / 12M ₹$m12, +${bonusDays}d bonus)", "Plans")
-            Result.success(Unit)
-        } catch (e: Exception) {
-            Log.w(TAG, "Failed saving plan rates to Firestore", e)
-            Result.failure(e)
         }
+        val nowIso = formatIsoUtc(System.currentTimeMillis())
+        val payload = mapOf(
+            "id" to pkg.id,
+            "speed_mbps" to pkg.speedMbps,
+            "speedMbps" to pkg.speedMbps,
+            "speed" to pkg.speedMbps,
+            "plan_name" to pkg.title,
+            "title" to pkg.title,
+            "name" to pkg.title,
+            "tagline" to pkg.tagline,
+            "accent_hex" to pkg.accentHex,
+            "accentHex" to pkg.accentHex,
+            "is_popular" to pkg.popular,
+            "popular" to pkg.popular,
+            "monthly_price" to m1,
+            "monthlyPrice" to m1,
+            "price_1m" to m1,
+            "price1M" to m1,
+            "price_6m" to m6,
+            "price6M" to m6,
+            "price_12m" to m12,
+            "price12M" to m12,
+            "price_24m" to m24,
+            "price24M" to m24,
+            "bonus_days" to bonusDays,
+            "bonusDays" to bonusDays,
+            "rates" to ratesPayload,
+            "updated_at" to nowIso,
+            "updatedAt" to FieldValue.serverTimestamp()
+        )
+        val res = writeWithRestFallback(COLLECTION_PLANS, pkg.id, payload)
+        if (res.isSuccess) {
+            logAdminActivity("Plan Rates Updated", "${pkg.speedMbps} Mbps (1M ₹$m1 / 12M ₹$m12, +${bonusDays}d bonus)", "Plans")
+        }
+        return res.map { Unit }
     }
 
     suspend fun seedDefaultPlans(): Result<Int> {
@@ -1939,392 +1887,325 @@ class OneClickFirestoreBackend(context: Context) {
     }
 
     suspend fun publishNotice(alert: PushAlert): Result<String> {
-        val firestore = db ?: return Result.failure(IllegalStateException("Firestore unavailable"))
-        return try {
-            val docId = alert.id.ifBlank { "notice_${System.currentTimeMillis()}" }
-            val createdMs = if (alert.createdAtMillis > 0L) alert.createdAtMillis else System.currentTimeMillis()
-            val createdIso = formatIsoUtc(createdMs)
-            val isLive = alert.isActive && alert.status.equals("active", ignoreCase = true)
-            val typeSlug = ServiceAlertTemplates.toTypeSlug(alert.noticeType)
-            val startIso = if (alert.startTimeMillis > 0L) formatIsoUtc(alert.startTimeMillis) else createdIso
-            val endIso = if (alert.endTimeMillis > 0L) formatIsoUtc(alert.endTimeMillis) else ""
-            val payload = hashMapOf<String, Any>(
-                "id" to docId,
-                "title" to alert.title,
-                "titleEn" to alert.title,
-                "title_en" to alert.title,
-                "body" to alert.body,
-                "bodyEn" to alert.body,
-                "body_en" to alert.body,
-                "message" to alert.body,
-                "messageEn" to alert.body,
-                "message_en" to alert.body,
-                "titleHi" to alert.titleHi,
-                "title_hi" to alert.titleHi,
-                "bodyHi" to alert.bodyHi,
-                "body_hi" to alert.bodyHi,
-                "message_hi" to alert.bodyHi,
-                "titleMr" to alert.titleMr,
-                "title_mr" to alert.titleMr,
-                "bodyMr" to alert.bodyMr,
-                "body_mr" to alert.bodyMr,
-                "messageMr" to alert.bodyMr,
-                "message_mr" to alert.bodyMr,
-                "category" to alert.category,
-                "type" to typeSlug,
-                "noticeType" to alert.noticeType,
-                "notice_type" to typeSlug,
-                "issueCategory" to alert.issueCategory,
-                "issue_category" to alert.issueCategory,
-                "priority" to alert.priority,
-                "severity" to alert.priority,
-                "status" to alert.status,
-                "is_active" to isLive,
-                "active" to isLive,
-                "isActive" to isLive,
-                "targetAudience" to alert.targetAudienceType,
-                "targetAudienceType" to alert.targetAudienceType,
-                "target_audience_type" to alert.targetAudienceType,
-                "targetAreas" to alert.targetAreas,
-                "target_areas" to alert.targetAreas,
-                "targetCustomerIds" to alert.targetCustomerIds,
-                "target_customer_ids" to alert.targetCustomerIds,
-                "startTime" to startIso,
-                "startTimeMillis" to alert.startTimeMillis,
-                "start_time_ms" to alert.startTimeMillis,
-                "estRestorationMillis" to alert.estRestorationMillis,
-                "est_restoration_ms" to alert.estRestorationMillis,
-                "endTime" to endIso,
-                "endTimeMillis" to alert.endTimeMillis,
-                "end_time_ms" to alert.endTimeMillis,
-                "pushSent" to alert.pushSent,
-                "push_sent" to alert.pushSent,
-                "source" to "Android App",
-                "created_at" to createdIso,
-                "created_at_ms" to createdMs,
-                "createdAtMillis" to createdMs,
-                "createdAt" to FieldValue.serverTimestamp(),
-                "timestamp" to FieldValue.serverTimestamp()
-            )
-            // Two-way sync to both 'notices' and 'network_alerts' collections
-            firestore.collection(COLLECTION_NOTICES).document(docId)
-                .set(payload, SetOptions.merge())
-                .await()
-            try {
-                firestore.collection(COLLECTION_NETWORK_ALERTS).document(docId)
-                    .set(payload, SetOptions.merge())
-                    .await()
-            } catch (e: Exception) {
-                Log.w(TAG, "Optional sync to network_alerts failed (notices succeeded)", e)
-            }
-            logAdminActivity(
-                action = "Service Notice (${alert.status.uppercase(Locale.ENGLISH)})",
-                details = "${alert.priority} • ${alert.title}",
-                category = "Alerts"
-            )
-            Result.success(docId)
+        val docId = alert.id.ifBlank { "notice_${System.currentTimeMillis()}" }
+        val createdMs = if (alert.createdAtMillis > 0L) alert.createdAtMillis else System.currentTimeMillis()
+        val createdIso = formatIsoUtc(createdMs)
+        val isLive = alert.isActive && alert.status.equals("active", ignoreCase = true)
+        val typeSlug = ServiceAlertTemplates.toTypeSlug(alert.noticeType)
+        val startIso = if (alert.startTimeMillis > 0L) formatIsoUtc(alert.startTimeMillis) else createdIso
+        val endIso = if (alert.endTimeMillis > 0L) formatIsoUtc(alert.endTimeMillis) else ""
+        val payload = hashMapOf<String, Any>(
+            "id" to docId,
+            "title" to alert.title,
+            "titleEn" to alert.title,
+            "title_en" to alert.title,
+            "body" to alert.body,
+            "bodyEn" to alert.body,
+            "body_en" to alert.body,
+            "message" to alert.body,
+            "messageEn" to alert.body,
+            "message_en" to alert.body,
+            "titleHi" to alert.titleHi,
+            "title_hi" to alert.titleHi,
+            "bodyHi" to alert.bodyHi,
+            "body_hi" to alert.bodyHi,
+            "message_hi" to alert.bodyHi,
+            "titleMr" to alert.titleMr,
+            "title_mr" to alert.titleMr,
+            "bodyMr" to alert.bodyMr,
+            "body_mr" to alert.bodyMr,
+            "messageMr" to alert.bodyMr,
+            "message_mr" to alert.bodyMr,
+            "category" to alert.category,
+            "type" to typeSlug,
+            "noticeType" to alert.noticeType,
+            "notice_type" to typeSlug,
+            "issueCategory" to alert.issueCategory,
+            "issue_category" to alert.issueCategory,
+            "priority" to alert.priority,
+            "severity" to alert.priority,
+            "status" to alert.status,
+            "is_active" to isLive,
+            "active" to isLive,
+            "isActive" to isLive,
+            "targetAudience" to alert.targetAudienceType,
+            "targetAudienceType" to alert.targetAudienceType,
+            "target_audience_type" to alert.targetAudienceType,
+            "targetAreas" to alert.targetAreas,
+            "target_areas" to alert.targetAreas,
+            "targetCustomerIds" to alert.targetCustomerIds,
+            "target_customer_ids" to alert.targetCustomerIds,
+            "startTime" to startIso,
+            "startTimeMillis" to alert.startTimeMillis,
+            "start_time_ms" to alert.startTimeMillis,
+            "estRestorationMillis" to alert.estRestorationMillis,
+            "est_restoration_ms" to alert.estRestorationMillis,
+            "endTime" to endIso,
+            "endTimeMillis" to alert.endTimeMillis,
+            "end_time_ms" to alert.endTimeMillis,
+            "pushSent" to alert.pushSent,
+            "push_sent" to alert.pushSent,
+            "source" to "Android App",
+            "created_at" to createdIso,
+            "created_at_ms" to createdMs,
+            "createdAtMillis" to createdMs,
+            "createdAt" to FieldValue.serverTimestamp(),
+            "timestamp" to FieldValue.serverTimestamp()
+        )
+        val res = writeWithRestFallback(COLLECTION_NOTICES, docId, payload)
+        if (res.isFailure) return res
+        try {
+            writeWithRestFallback(COLLECTION_NETWORK_ALERTS, docId, payload)
         } catch (e: Exception) {
-            Log.w(TAG, "Failed publishing notice to Firestore", e)
-            Result.failure(e)
+            Log.w(TAG, "Optional sync to network_alerts failed (notices succeeded)", e)
         }
+        logAdminActivity(
+            action = "Service Notice (${alert.status.uppercase(Locale.ENGLISH)})",
+            details = "${alert.priority} • ${alert.title}",
+            category = "Alerts"
+        )
+        return Result.success(docId)
     }
 
     suspend fun updateNoticeStatus(noticeId: String, newStatus: String, isActive: Boolean): Result<Unit> {
-        val firestore = db ?: return Result.failure(IllegalStateException("Firestore unavailable"))
-        return try {
-            val nowMs = System.currentTimeMillis()
-            val update = mapOf(
-                "status" to newStatus,
-                "is_active" to isActive,
-                "active" to isActive,
-                "isActive" to isActive,
-                "updated_at" to formatIsoUtc(nowMs),
-                "updated_at_ms" to nowMs,
-                "updatedAt" to FieldValue.serverTimestamp()
-            )
-            firestore.collection(COLLECTION_NOTICES).document(noticeId)
-                .set(update, SetOptions.merge())
-                .await()
-            try {
-                firestore.collection(COLLECTION_NETWORK_ALERTS).document(noticeId)
-                    .set(update, SetOptions.merge())
-                    .await()
-            } catch (_: Exception) {}
-            logAdminActivity("Notice Updated", "Notice #$noticeId -> $newStatus (active=$isActive)", "Alerts")
-            Result.success(Unit)
-        } catch (e: Exception) {
-            Log.w(TAG, "Failed updating notice status $noticeId", e)
-            Result.failure(e)
-        }
+        val nowMs = System.currentTimeMillis()
+        val update = mapOf(
+            "status" to newStatus,
+            "is_active" to isActive,
+            "active" to isActive,
+            "isActive" to isActive,
+            "updated_at" to formatIsoUtc(nowMs),
+            "updated_at_ms" to nowMs,
+            "updatedAt" to FieldValue.serverTimestamp()
+        )
+        val res = writeWithRestFallback(COLLECTION_NOTICES, noticeId, update)
+        if (res.isFailure) return res.map { Unit }
+        try {
+            writeWithRestFallback(COLLECTION_NETWORK_ALERTS, noticeId, update)
+        } catch (_: Exception) {}
+        logAdminActivity("Notice Updated", "Notice #$noticeId -> $newStatus (active=$isActive)", "Alerts")
+        return Result.success(Unit)
     }
 
     suspend fun deleteNotice(noticeId: String): Result<Unit> {
-        val firestore = db ?: return Result.failure(IllegalStateException("Firestore unavailable"))
-        return try {
-            firestore.collection(COLLECTION_NOTICES).document(noticeId).delete().await()
+        val res = deleteWithRestFallback(COLLECTION_NOTICES, noticeId)
+        if (res.isSuccess) {
             try {
-                firestore.collection(COLLECTION_NETWORK_ALERTS).document(noticeId).delete().await()
+                deleteWithRestFallback(COLLECTION_NETWORK_ALERTS, noticeId)
             } catch (_: Exception) {}
             logAdminActivity("Notice Deleted", "Removed notice #$noticeId from Firestore", "Alerts")
-            Result.success(Unit)
-        } catch (e: Exception) {
-            Log.w(TAG, "Failed deleting notice $noticeId", e)
-            Result.failure(e)
         }
+        return res
     }
 
     suspend fun setTopBannerEnabled(enabled: Boolean): Result<Unit> {
-        val firestore = db ?: return Result.failure(IllegalStateException("Firestore unavailable"))
-        return try {
-            val nowMs = System.currentTimeMillis()
-            val payload = mapOf(
-                "showTopBanner" to enabled,
-                "show_top_banner" to enabled,
-                "isEnabled" to enabled,
-                "is_enabled" to enabled,
-                "enabled" to enabled,
-                "topBannerEnabled" to enabled,
-                "top_banner_enabled" to enabled,
-                "bannerEnabled" to enabled,
-                "banner_enabled" to enabled,
-                "showBanner" to enabled,
-                "updatedBy" to "NOC Admin",
-                "updated_at" to formatIsoUtc(nowMs),
-                "updated_at_ms" to nowMs,
-                "updatedAt" to FieldValue.serverTimestamp()
-            )
-            firestore.collection(COLLECTION_APP_CONFIG)
-                .document(DOC_BANNER_SETTINGS)
-                .set(payload, SetOptions.merge())
-                .await()
+        val nowMs = System.currentTimeMillis()
+        val payload = mapOf(
+            "showTopBanner" to enabled,
+            "show_top_banner" to enabled,
+            "isEnabled" to enabled,
+            "is_enabled" to enabled,
+            "enabled" to enabled,
+            "topBannerEnabled" to enabled,
+            "top_banner_enabled" to enabled,
+            "bannerEnabled" to enabled,
+            "banner_enabled" to enabled,
+            "showBanner" to enabled,
+            "updatedBy" to "NOC Admin",
+            "updated_at" to formatIsoUtc(nowMs),
+            "updated_at_ms" to nowMs,
+            "updatedAt" to FieldValue.serverTimestamp()
+        )
+        val res = writeWithRestFallback(COLLECTION_APP_CONFIG, DOC_BANNER_SETTINGS, payload)
+        if (res.isSuccess) {
             logAdminActivity(
                 action = "Top Banner ${if (enabled) "Enabled" else "Disabled"}",
                 details = "Synced across Web + Android APK + iPhone via app_config/banner_settings",
                 category = "Alerts"
             )
-            Result.success(Unit)
-        } catch (e: Exception) {
-            Log.w(TAG, "Failed updating app_config/banner_settings", e)
-            Result.failure(e)
         }
+        return res.map { Unit }
     }
 
     suspend fun fetchDeviceTokens(): List<String> {
-        val firestore = db ?: return emptyList()
-        return try {
-            val snap = firestore.collection(COLLECTION_DEVICE_TOKENS).get().await()
-            snap.documents.mapNotNull { doc ->
-                readStringField(doc, "token", "fcmToken", "fcm_token")
-            }.distinct()
-        } catch (e: Exception) {
-            Log.w(TAG, "fetchDeviceTokens failed", e)
-            emptyList()
+        val firestore = db
+        if (firestore != null) {
+            try {
+                val snap = withTimeoutOrNull(4500L) { firestore.collection(COLLECTION_DEVICE_TOKENS).get().await() }
+                if (snap != null) {
+                    return snap.documents.mapNotNull { doc ->
+                        readStringField(doc, "token", "fcmToken", "fcm_token")
+                    }.distinct()
+                }
+            } catch (e: Exception) {
+                Log.w(TAG, "fetchDeviceTokens failed", e)
+            }
         }
+        return emptyList()
     }
 
     suspend fun updateSiteSettings(settings: SiteSettings): Result<Unit> {
-        val firestore = db ?: return Result.failure(IllegalStateException("Firestore unavailable"))
-        return try {
-            val nowIso = formatIsoUtc(System.currentTimeMillis())
-            val payload = mapOf(
-                "support_phone" to settings.supportPhone.trim(),
-                "supportPhone" to settings.supportPhone.trim(),
-                "phone" to settings.supportPhone.trim(),
-                "whatsapp_number" to settings.whatsappNumber.trim(),
-                "whatsappNumber" to settings.whatsappNumber.trim(),
-                "whatsapp" to settings.whatsappNumber.trim(),
-                "upi_id" to settings.upiId.trim(),
-                "upiId" to settings.upiId.trim(),
-                "booking_fee" to settings.bookingFee,
-                "bookingFee" to settings.bookingFee,
-                "google_review_url" to settings.googleReviewUrl.trim(),
-                "googleReviewUrl" to settings.googleReviewUrl.trim(),
-                "default_pin" to settings.defaultPinCode.trim(),
-                "defaultPinCode" to settings.defaultPinCode.trim(),
-                "serviceable_pins" to settings.serviceablePins.toList(),
-                "serviceablePins" to settings.serviceablePins.toList(),
-                "hero_subtitle" to settings.heroSubtitle.trim(),
-                "heroSubtitle" to settings.heroSubtitle.trim(),
-                "latest_apk_url" to settings.latestApkUrl.trim(),
-                "latestApkUrl" to settings.latestApkUrl.trim(),
-                "updated_at" to nowIso,
-                "updatedAt" to FieldValue.serverTimestamp()
-            )
-            firestore.collection(COLLECTION_SETTINGS).document("general")
-                .set(payload, SetOptions.merge())
-                .await()
+        val nowIso = formatIsoUtc(System.currentTimeMillis())
+        val payload = mapOf(
+            "support_phone" to settings.supportPhone.trim(),
+            "supportPhone" to settings.supportPhone.trim(),
+            "phone" to settings.supportPhone.trim(),
+            "whatsapp_number" to settings.whatsappNumber.trim(),
+            "whatsappNumber" to settings.whatsappNumber.trim(),
+            "whatsapp" to settings.whatsappNumber.trim(),
+            "upi_id" to settings.upiId.trim(),
+            "upiId" to settings.upiId.trim(),
+            "booking_fee" to settings.bookingFee,
+            "bookingFee" to settings.bookingFee,
+            "google_review_url" to settings.googleReviewUrl.trim(),
+            "googleReviewUrl" to settings.googleReviewUrl.trim(),
+            "default_pin" to settings.defaultPinCode.trim(),
+            "defaultPinCode" to settings.defaultPinCode.trim(),
+            "serviceable_pins" to settings.serviceablePins.toList(),
+            "serviceablePins" to settings.serviceablePins.toList(),
+            "hero_subtitle" to settings.heroSubtitle.trim(),
+            "heroSubtitle" to settings.heroSubtitle.trim(),
+            "latest_apk_url" to settings.latestApkUrl.trim(),
+            "latestApkUrl" to settings.latestApkUrl.trim(),
+            "updated_at" to nowIso,
+            "updatedAt" to FieldValue.serverTimestamp()
+        )
+        val res = writeWithRestFallback(COLLECTION_SETTINGS, "general", payload)
+        if (res.isSuccess) {
             logAdminActivity("Website Settings Updated", "UPI: ${settings.upiId} • Fee: ₹${settings.bookingFee.toInt()}", "Settings")
-            Result.success(Unit)
-        } catch (e: Exception) {
-            Log.w(TAG, "Failed saving site settings to Firestore", e)
-            Result.failure(e)
         }
+        return res.map { Unit }
     }
 
     suspend fun savePaytmConfig(config: NocPaytmConfig): Result<Unit> {
-        val firestore = db ?: return Result.failure(IllegalStateException("Firestore unavailable"))
-        return try {
-            val nowIso = formatIsoUtc(System.currentTimeMillis())
-            val cleanUpi = config.upiId.trim().ifBlank { OneClickCatalog.OFFICIAL_UPI_ID }
-            val payload = mapOf(
-                "merchant_id" to config.merchantId.trim(),
-                "merchantId" to config.merchantId.trim(),
-                "mid" to config.merchantId.trim(),
-                "merchant_key_hint" to config.merchantKeyHint.trim(),
-                "merchantKeyHint" to config.merchantKeyHint.trim(),
-                "upi_id" to cleanUpi,
-                "upiId" to cleanUpi,
-                "merchant_name" to config.merchantName.trim(),
-                "merchantName" to config.merchantName.trim(),
-                "environment" to config.environment,
-                "callback_url" to config.callbackUrl.trim(),
-                "callbackUrl" to config.callbackUrl.trim(),
-                "is_enabled" to config.isEnabled,
-                "isEnabled" to config.isEnabled,
-                "updated_at" to nowIso,
-                "updatedAt" to FieldValue.serverTimestamp()
-            )
-            firestore.collection(COLLECTION_SETTINGS).document("paytm")
-                .set(payload, SetOptions.merge())
-                .await()
-            firestore.collection(COLLECTION_SETTINGS).document("general")
-                .set(mapOf("upi_id" to cleanUpi, "upiId" to cleanUpi, "updated_at" to nowIso), SetOptions.merge())
-                .await()
-            logAdminActivity("Paytm Gateway Updated", "MID: ${config.merchantId.ifBlank { "UPI Direct" }} • UPI: $cleanUpi (${config.environment})", "Paytm")
-            Result.success(Unit)
-        } catch (e: Exception) {
-            Log.w(TAG, "Failed saving Paytm settings", e)
-            Result.failure(e)
-        }
+        val nowIso = formatIsoUtc(System.currentTimeMillis())
+        val cleanUpi = config.upiId.trim().ifBlank { OneClickCatalog.OFFICIAL_UPI_ID }
+        val payload = mapOf(
+            "merchant_id" to config.merchantId.trim(),
+            "merchantId" to config.merchantId.trim(),
+            "mid" to config.merchantId.trim(),
+            "merchant_key_hint" to config.merchantKeyHint.trim(),
+            "merchantKeyHint" to config.merchantKeyHint.trim(),
+            "upi_id" to cleanUpi,
+            "upiId" to cleanUpi,
+            "merchant_name" to config.merchantName.trim(),
+            "merchantName" to config.merchantName.trim(),
+            "environment" to config.environment,
+            "callback_url" to config.callbackUrl.trim(),
+            "callbackUrl" to config.callbackUrl.trim(),
+            "is_enabled" to config.isEnabled,
+            "isEnabled" to config.isEnabled,
+            "updated_at" to nowIso,
+            "updatedAt" to FieldValue.serverTimestamp()
+        )
+        val res = writeWithRestFallback(COLLECTION_SETTINGS, "paytm", payload)
+        if (res.isFailure) return res.map { Unit }
+        writeWithRestFallback(
+            COLLECTION_SETTINGS,
+            "general",
+            mapOf("upi_id" to cleanUpi, "upiId" to cleanUpi, "updated_at" to nowIso)
+        )
+        logAdminActivity("Paytm Gateway Updated", "MID: ${config.merchantId.ifBlank { "UPI Direct" }} • UPI: $cleanUpi (${config.environment})", "Paytm")
+        return Result.success(Unit)
     }
 
     suspend fun upsertOperatorAccount(account: NocOperatorAccount): Result<String> {
-        val firestore = db ?: return Result.failure(IllegalStateException("Firestore unavailable"))
-        return try {
-            val cleanUser = account.username.trim().lowercase(Locale.ENGLISH)
-            val docId = account.id.ifBlank { "op_$cleanUser" }
-            val nowMs = System.currentTimeMillis()
-            val nowIso = formatIsoUtc(nowMs)
-            val payload = hashMapOf<String, Any>(
-                "id" to docId,
-                "username" to cleanUser,
-                "full_name" to account.fullName.trim().ifBlank { cleanUser },
-                "fullName" to account.fullName.trim().ifBlank { cleanUser },
-                "role" to account.role,
-                "mobile" to account.mobile.filter(Char::isDigit).takeLast(10),
-                "is_active" to account.isActive,
-                "isActive" to account.isActive,
-                "updated_at" to nowIso,
-                "updatedAt" to FieldValue.serverTimestamp()
-            )
-            if (account.password.isNotBlank()) {
-                payload["password"] = account.password.trim()
-            }
-            if (account.id.isBlank()) {
-                payload["created_at"] = nowIso
-                payload["created_at_ms"] = nowMs
-                payload["createdAt"] = FieldValue.serverTimestamp()
-            }
-            firestore.collection(COLLECTION_OPERATOR_ACCOUNTS).document(docId)
-                .set(payload, SetOptions.merge())
-                .await()
-            logAdminActivity("Operator Saved", "${account.fullName.ifBlank { cleanUser }} ($cleanUser) • ${account.role}", "Operators")
-            Result.success(docId)
-        } catch (e: Exception) {
-            Log.w(TAG, "Failed saving operator account", e)
-            Result.failure(e)
+        val cleanUser = account.username.trim().lowercase(Locale.ENGLISH)
+        val docId = account.id.ifBlank { "op_$cleanUser" }
+        val nowMs = System.currentTimeMillis()
+        val nowIso = formatIsoUtc(nowMs)
+        val payload = hashMapOf<String, Any>(
+            "id" to docId,
+            "username" to cleanUser,
+            "full_name" to account.fullName.trim().ifBlank { cleanUser },
+            "fullName" to account.fullName.trim().ifBlank { cleanUser },
+            "role" to account.role,
+            "mobile" to account.mobile.filter(Char::isDigit).takeLast(10),
+            "is_active" to account.isActive,
+            "isActive" to account.isActive,
+            "updated_at" to nowIso,
+            "updatedAt" to FieldValue.serverTimestamp()
+        )
+        if (account.password.isNotBlank()) {
+            payload["password"] = account.password.trim()
         }
+        if (account.id.isBlank()) {
+            payload["created_at"] = nowIso
+            payload["created_at_ms"] = nowMs
+            payload["createdAt"] = FieldValue.serverTimestamp()
+        }
+        val res = writeWithRestFallback(COLLECTION_OPERATOR_ACCOUNTS, docId, payload)
+        if (res.isSuccess) {
+            logAdminActivity("Operator Saved", "${account.fullName.ifBlank { cleanUser }} ($cleanUser) • ${account.role}", "Operators")
+        }
+        return res.map { docId }
     }
 
     suspend fun toggleOperatorAccountActive(operatorId: String, isActive: Boolean): Result<Unit> {
-        val firestore = db ?: return Result.failure(IllegalStateException("Firestore unavailable"))
-        return try {
-            firestore.collection(COLLECTION_OPERATOR_ACCOUNTS).document(operatorId)
-                .set(
-                    mapOf(
-                        "is_active" to isActive,
-                        "isActive" to isActive,
-                        "updated_at" to formatIsoUtc(System.currentTimeMillis()),
-                        "updatedAt" to FieldValue.serverTimestamp()
-                    ),
-                    SetOptions.merge()
-                )
-                .await()
+        val payload = mapOf(
+            "is_active" to isActive,
+            "isActive" to isActive,
+            "updated_at" to formatIsoUtc(System.currentTimeMillis()),
+            "updatedAt" to FieldValue.serverTimestamp()
+        )
+        val res = writeWithRestFallback(COLLECTION_OPERATOR_ACCOUNTS, operatorId, payload)
+        if (res.isSuccess) {
             logAdminActivity("Operator Status Updated", "Operator $operatorId active=$isActive", "Operators")
-            Result.success(Unit)
-        } catch (e: Exception) {
-            Result.failure(e)
         }
+        return res.map { Unit }
     }
 
     suspend fun deleteOperatorAccount(operatorId: String): Result<Unit> {
-        val firestore = db ?: return Result.failure(IllegalStateException("Firestore unavailable"))
-        return try {
-            firestore.collection(COLLECTION_OPERATOR_ACCOUNTS).document(operatorId).delete().await()
+        val res = deleteWithRestFallback(COLLECTION_OPERATOR_ACCOUNTS, operatorId)
+        if (res.isSuccess) {
             logAdminActivity("Operator Removed", "Removed operator $operatorId", "Operators")
-            Result.success(Unit)
-        } catch (e: Exception) {
-            Result.failure(e)
         }
+        return res
     }
 
     suspend fun saveOwnerVerificationConfig(config: NocOwnerVerificationConfig): Result<Unit> {
-        val firestore = db ?: return Result.failure(IllegalStateException("Firestore unavailable"))
-        return try {
-            val nowIso = formatIsoUtc(System.currentTimeMillis())
-            val payload = mapOf(
-                "owner_name" to config.ownerName.trim(),
-                "ownerName" to config.ownerName.trim(),
-                "owner_email" to config.ownerEmail.trim(),
-                "ownerEmail" to config.ownerEmail.trim(),
-                "owner_mobile" to config.ownerMobile.filter(Char::isDigit).takeLast(10),
-                "ownerMobile" to config.ownerMobile.filter(Char::isDigit).takeLast(10),
-                "require_otp_plan_changes" to config.requireOtpForPlanChanges,
-                "requireOtpForPlanChanges" to config.requireOtpForPlanChanges,
-                "require_otp_refunds" to config.requireOtpForRefunds,
-                "requireOtpForRefunds" to config.requireOtpForRefunds,
-                "daily_digest_enabled" to config.dailyDigestEnabled,
-                "dailyDigestEnabled" to config.dailyDigestEnabled,
-                "last_verified_at" to config.lastVerifiedAt,
-                "lastVerifiedAt" to config.lastVerifiedAt,
-                "updated_at" to nowIso,
-                "updatedAt" to FieldValue.serverTimestamp()
-            )
-            firestore.collection(COLLECTION_SETTINGS).document("owner_verification")
-                .set(payload, SetOptions.merge())
-                .await()
+        val nowIso = formatIsoUtc(System.currentTimeMillis())
+        val payload = mapOf(
+            "owner_name" to config.ownerName.trim(),
+            "ownerName" to config.ownerName.trim(),
+            "owner_email" to config.ownerEmail.trim(),
+            "ownerEmail" to config.ownerEmail.trim(),
+            "owner_mobile" to config.ownerMobile.filter(Char::isDigit).takeLast(10),
+            "ownerMobile" to config.ownerMobile.filter(Char::isDigit).takeLast(10),
+            "require_otp_plan_changes" to config.requireOtpForPlanChanges,
+            "requireOtpForPlanChanges" to config.requireOtpForPlanChanges,
+            "require_otp_refunds" to config.requireOtpForRefunds,
+            "requireOtpForRefunds" to config.requireOtpForRefunds,
+            "daily_digest_enabled" to config.dailyDigestEnabled,
+            "dailyDigestEnabled" to config.dailyDigestEnabled,
+            "last_verified_at" to config.lastVerifiedAt,
+            "lastVerifiedAt" to config.lastVerifiedAt,
+            "updated_at" to nowIso,
+            "updatedAt" to FieldValue.serverTimestamp()
+        )
+        val res = writeWithRestFallback(COLLECTION_SETTINGS, "owner_verification", payload)
+        if (res.isSuccess) {
             logAdminActivity("Owner Verification Updated", "Owner: ${config.ownerName} (${config.ownerEmail})", "Security")
-            Result.success(Unit)
-        } catch (e: Exception) {
-            Log.w(TAG, "Failed saving owner verification config", e)
-            Result.failure(e)
         }
+        return res.map { Unit }
     }
 
     suspend fun updateAdminPassword(newPassword: String): Result<Unit> {
-        val firestore = db ?: return Result.failure(IllegalStateException("Firestore unavailable"))
-        return try {
-            val nowIso = formatIsoUtc(System.currentTimeMillis())
-            val cleanPass = newPassword.trim()
-            firestore.collection(COLLECTION_SETTINGS).document("admin_auth")
-                .set(
-                    mapOf(
-                        "operator_username" to "oneclicknet",
-                        "operator_password" to cleanPass,
-                        "admin_password" to cleanPass,
-                        "password" to cleanPass,
-                        "updated_at" to nowIso,
-                        "updatedAt" to FieldValue.serverTimestamp()
-                    ),
-                    SetOptions.merge()
-                )
-                .await()
+        val nowIso = formatIsoUtc(System.currentTimeMillis())
+        val cleanPass = newPassword.trim()
+        val payload = mapOf(
+            "operator_username" to "oneclicknet",
+            "operator_password" to cleanPass,
+            "admin_password" to cleanPass,
+            "password" to cleanPass,
+            "updated_at" to nowIso,
+            "updatedAt" to FieldValue.serverTimestamp()
+        )
+        val res = writeWithRestFallback(COLLECTION_SETTINGS, "admin_auth", payload)
+        if (res.isSuccess) {
             logAdminActivity("Operator Password Changed", "NOC master operator password updated", "Security")
-            Result.success(Unit)
-        } catch (e: Exception) {
-            Log.w(TAG, "Failed updating admin password in Firestore", e)
-            Result.failure(e)
         }
+        return res.map { Unit }
     }
 
     suspend fun findCustomerByIdOrMobile(identifier: String): Result<CustomerAccountRecord?> {
@@ -2578,85 +2459,61 @@ class OneClickFirestoreBackend(context: Context) {
     }
 
     suspend fun saveSupportTicket(ticket: SupportTicket): Result<String> {
-        val firestore = db ?: return Result.failure(IllegalStateException("Firestore unavailable"))
-        return try {
-            val docRef = if (ticket.id.isNotBlank()) {
-                firestore.collection(COLLECTION_TICKETS).document(ticket.id)
-            } else {
-                firestore.collection(COLLECTION_TICKETS).document()
-            }
-            val cleanMobile = ticket.mobileNumber.filter(Char::isDigit).takeLast(10)
-            val createdMs = if (ticket.createdAtMillis > 0L) ticket.createdAtMillis else System.currentTimeMillis()
-            val createdIso = formatIsoUtc(createdMs)
-            val payload = mapOf(
-                "id" to docRef.id,
-                "customer_name" to ticket.customerName,
-                "customerName" to ticket.customerName,
-                "name" to ticket.customerName,
-                "mobile" to cleanMobile,
-                "mobile_number" to cleanMobile,
-                "mobileNumber" to cleanMobile,
-                "phone" to cleanMobile,
-                "issue_type" to ticket.issueType,
-                "issueType" to ticket.issueType,
-                "subject" to ticket.issueType,
-                "description" to ticket.description,
-                "message" to ticket.description,
-                "status" to ticket.status,
-                "source" to "Android App",
-                "created_at" to createdIso,
-                "created_at_ms" to createdMs,
-                "createdAtMillis" to createdMs,
-                "createdAt" to FieldValue.serverTimestamp(),
-                "timestamp" to FieldValue.serverTimestamp()
-            )
-            docRef.set(payload, SetOptions.merge()).await()
-            Result.success(docRef.id)
-        } catch (e: Exception) {
-            Log.w(TAG, "Failed saving support ticket to Firestore", e)
-            Result.failure(e)
-        }
+        val cleanMobile = ticket.mobileNumber.filter(Char::isDigit).takeLast(10)
+        val createdMs = if (ticket.createdAtMillis > 0L) ticket.createdAtMillis else System.currentTimeMillis()
+        val createdIso = formatIsoUtc(createdMs)
+        val docId = ticket.id.ifBlank { "tkt_${createdMs}_${(100..999).random()}" }
+        val payload = mapOf(
+            "id" to docId,
+            "customer_name" to ticket.customerName,
+            "customerName" to ticket.customerName,
+            "name" to ticket.customerName,
+            "mobile" to cleanMobile,
+            "mobile_number" to cleanMobile,
+            "mobileNumber" to cleanMobile,
+            "phone" to cleanMobile,
+            "issue_type" to ticket.issueType,
+            "issueType" to ticket.issueType,
+            "subject" to ticket.issueType,
+            "description" to ticket.description,
+            "message" to ticket.description,
+            "status" to ticket.status,
+            "source" to "Android App",
+            "created_at" to createdIso,
+            "created_at_ms" to createdMs,
+            "createdAtMillis" to createdMs,
+            "createdAt" to FieldValue.serverTimestamp(),
+            "timestamp" to FieldValue.serverTimestamp()
+        )
+        return writeWithRestFallback(COLLECTION_TICKETS, docId, payload).map { docId }
     }
 
     suspend fun updateTicketStatus(ticketId: String, status: TicketStatus): Result<Unit> {
-        val firestore = db ?: return Result.failure(IllegalStateException("Firestore unavailable"))
-        return try {
-            val isComplaintDoc = ticketId.startsWith("complaint_")
-            val collection = if (isComplaintDoc) COLLECTION_COMPLAINTS else COLLECTION_TICKETS
-            val realId = if (isComplaintDoc) ticketId.removePrefix("complaint_") else ticketId
-            firestore.collection(collection).document(realId)
-                .set(mapOf("status" to status.name, "updatedAt" to FieldValue.serverTimestamp()), SetOptions.merge())
-                .await()
+        val isComplaintDoc = ticketId.startsWith("complaint_")
+        val collection = if (isComplaintDoc) COLLECTION_COMPLAINTS else COLLECTION_TICKETS
+        val realId = if (isComplaintDoc) ticketId.removePrefix("complaint_") else ticketId
+        val payload = mapOf("status" to status.name, "updatedAt" to FieldValue.serverTimestamp())
+        val res = writeWithRestFallback(collection, realId, payload)
+        if (res.isSuccess) {
             logAdminActivity("Complaint ${status.label}", "Ticket #$realId marked ${status.label}", "Complaints")
-            Result.success(Unit)
-        } catch (e: Exception) {
-            Result.failure(e)
         }
+        return res.map { Unit }
     }
 
     suspend fun saveDeviceToken(token: String, appVersion: String): Result<Unit> {
-        val firestore = db ?: return Result.failure(IllegalStateException("Firestore unavailable"))
         if (token.isBlank()) return Result.failure(IllegalArgumentException("Blank FCM token"))
-        return try {
-            val safeDocId = token.trim().replace("/", "_").take(1400)
-            val payload = mapOf(
-                "token" to token.trim(),
-                "platform" to "android",
-                "packageName" to appContext.packageName,
-                "appVersion" to appVersion,
-                "deviceModel" to "${Build.MANUFACTURER} ${Build.MODEL}",
-                "topic" to OneClickCatalog.FCM_TOPIC_ALL_CUSTOMERS,
-                "createdAt" to FieldValue.serverTimestamp(),
-                "updatedAt" to FieldValue.serverTimestamp()
-            )
-            firestore.collection(COLLECTION_DEVICE_TOKENS).document(safeDocId)
-                .set(payload, SetOptions.merge())
-                .await()
-            Result.success(Unit)
-        } catch (e: Exception) {
-            Log.w(TAG, "Failed saving FCM device token to Firestore", e)
-            Result.failure(e)
-        }
+        val safeDocId = token.trim().replace("/", "_").take(1400)
+        val payload = mapOf(
+            "token" to token.trim(),
+            "platform" to "android",
+            "packageName" to appContext.packageName,
+            "appVersion" to appVersion,
+            "deviceModel" to "${Build.MANUFACTURER} ${Build.MODEL}",
+            "topic" to OneClickCatalog.FCM_TOPIC_ALL_CUSTOMERS,
+            "createdAt" to FieldValue.serverTimestamp(),
+            "updatedAt" to FieldValue.serverTimestamp()
+        )
+        return writeWithRestFallback(COLLECTION_DEVICE_TOKENS, safeDocId, payload).map { Unit }
     }
 
     // --- Resilient Multi-Schema Document Parsers ---
@@ -3181,6 +3038,199 @@ class OneClickFirestoreBackend(context: Context) {
         }
     }
 
+    // --- Direct HTTPS Firestore REST v1 Fallback Engine (works even when SDK/WebChannel is unavailable) ---
+
+    private suspend fun writeWithRestFallback(
+        collection: String,
+        docId: String,
+        payload: Map<String, Any>
+    ): Result<String> {
+        val cleanDocId = docId.replace("/", "_").ifBlank { "doc_${System.currentTimeMillis()}" }
+        val firestore = db
+        if (firestore != null) {
+            try {
+                val ok = withTimeoutOrNull(4500L) {
+                    firestore.collection(collection).document(cleanDocId)
+                        .set(payload, SetOptions.merge())
+                        .await()
+                    true
+                }
+                if (ok == true) return Result.success(cleanDocId)
+            } catch (e: Exception) {
+                Log.w(TAG, "SDK write failed for $collection/$cleanDocId, using HTTPS REST v1 fallback", e)
+            }
+        }
+        return patchDocumentViaRest(collection, cleanDocId, payload)
+    }
+
+    private suspend fun deleteWithRestFallback(collection: String, docId: String): Result<Unit> {
+        val cleanDocId = docId.replace("/", "_")
+        val firestore = db
+        if (firestore != null) {
+            try {
+                val ok = withTimeoutOrNull(4500L) {
+                    firestore.collection(collection).document(cleanDocId).delete().await()
+                    true
+                }
+                if (ok == true) return Result.success(Unit)
+            } catch (e: Exception) {
+                Log.w(TAG, "SDK delete failed for $collection/$cleanDocId, using HTTPS REST v1 fallback", e)
+            }
+        }
+        return deleteDocumentViaRest(collection, cleanDocId)
+    }
+
+    private suspend fun patchDocumentViaRest(
+        collection: String,
+        docId: String,
+        payload: Map<String, Any>
+    ): Result<String> = withContext(Dispatchers.IO) {
+        try {
+            val encodedCollection = URLEncoder.encode(collection, "UTF-8")
+            val encodedDocId = URLEncoder.encode(docId.replace("/", "_"), "UTF-8")
+            val maskParams = payload.keys.joinToString("&") { key ->
+                "updateMask.fieldPaths=${URLEncoder.encode(key, "UTF-8")}"
+            }
+            val url = "$FIRESTORE_REST_BASE/$encodedCollection/$encodedDocId" +
+                if (maskParams.isNotEmpty()) "?$maskParams" else ""
+            val jsonBody = FirestoreRestJsonEncoder.buildDocumentJson(payload, formatIsoUtc(System.currentTimeMillis()))
+            val req = Request.Builder()
+                .url(url)
+                .header("Accept", "application/json")
+                .header("Content-Type", "application/json; charset=utf-8")
+                .patch(jsonBody.toString().toRequestBody(JSON_MEDIA_TYPE))
+                .build()
+            restClient.newCall(req).execute().use { resp ->
+                if (resp.isSuccessful) {
+                    Result.success(docId)
+                } else {
+                    val err = resp.body?.string().orEmpty().take(240)
+                    Result.failure(IllegalStateException("Firestore REST HTTP ${resp.code}: $err"))
+                }
+            }
+        } catch (e: Exception) {
+            Result.failure(e)
+        }
+    }
+
+    private suspend fun addDocumentViaRest(
+        collection: String,
+        payload: Map<String, Any>
+    ): Result<String> = withContext(Dispatchers.IO) {
+        try {
+            val encodedCollection = URLEncoder.encode(collection, "UTF-8")
+            val url = "$FIRESTORE_REST_BASE/$encodedCollection"
+            val jsonBody = FirestoreRestJsonEncoder.buildDocumentJson(payload, formatIsoUtc(System.currentTimeMillis()))
+            val req = Request.Builder()
+                .url(url)
+                .header("Accept", "application/json")
+                .header("Content-Type", "application/json; charset=utf-8")
+                .post(jsonBody.toString().toRequestBody(JSON_MEDIA_TYPE))
+                .build()
+            restClient.newCall(req).execute().use { resp ->
+                val body = resp.body?.string().orEmpty()
+                if (resp.isSuccessful) {
+                    val name = JSONObject(body).optString("name").substringAfterLast('/')
+                    Result.success(name.ifBlank { "doc_${System.currentTimeMillis()}" })
+                } else {
+                    Result.failure(IllegalStateException("Firestore REST POST HTTP ${resp.code}: ${body.take(200)}"))
+                }
+            }
+        } catch (e: Exception) {
+            Result.failure(e)
+        }
+    }
+
+    private suspend fun deleteDocumentViaRest(collection: String, docId: String): Result<Unit> =
+        withContext(Dispatchers.IO) {
+            try {
+                val encodedCollection = URLEncoder.encode(collection, "UTF-8")
+                val encodedDocId = URLEncoder.encode(docId.replace("/", "_"), "UTF-8")
+                val url = "$FIRESTORE_REST_BASE/$encodedCollection/$encodedDocId"
+                val req = Request.Builder().url(url).delete().build()
+                restClient.newCall(req).execute().use { resp ->
+                    if (resp.isSuccessful || resp.code == 404) {
+                        Result.success(Unit)
+                    } else {
+                        val err = resp.body?.string().orEmpty().take(200)
+                        Result.failure(IllegalStateException("Firestore REST DELETE HTTP ${resp.code}: $err"))
+                    }
+                }
+            } catch (e: Exception) {
+                Result.failure(e)
+            }
+        }
+
+    private suspend fun fetchCustomersViaRest(): Result<List<CustomerAccountRecord>> =
+        withContext(Dispatchers.IO) {
+            try {
+                val url = "$FIRESTORE_REST_BASE/$COLLECTION_CUSTOMERS?pageSize=300"
+                val req = Request.Builder()
+                    .url(url)
+                    .header("Cache-Control", "no-cache")
+                    .get()
+                    .build()
+                restClient.newCall(req).execute().use { resp ->
+                    val body = resp.body?.string().orEmpty()
+                    if (!resp.isSuccessful) {
+                        return@withContext Result.failure(
+                            IllegalStateException("Firestore customers REST HTTP ${resp.code}")
+                        )
+                    }
+                    val root = JSONObject(body)
+                    val docs = root.optJSONArray("documents") ?: return@withContext Result.success(emptyList())
+                    val list = mutableListOf<CustomerAccountRecord>()
+                    for (i in 0 until docs.length()) {
+                        val docObj = docs.optJSONObject(i) ?: continue
+                        val docId = docObj.optString("name").substringAfterLast('/')
+                        val fields = docObj.optJSONObject("fields") ?: JSONObject()
+                        fun str(vararg keys: String): String? {
+                            for (k in keys) {
+                                val f = fields.optJSONObject(k) ?: continue
+                                if (f.has("stringValue")) {
+                                    val s = f.optString("stringValue").trim()
+                                    if (s.isNotEmpty()) return s
+                                }
+                            }
+                            return null
+                        }
+                        fun intVal(vararg keys: String): Int? {
+                            for (k in keys) {
+                                val f = fields.optJSONObject(k) ?: continue
+                                if (f.has("integerValue")) return f.optString("integerValue").toIntOrNull()
+                                if (f.has("doubleValue")) return f.optDouble("doubleValue").toInt()
+                            }
+                            return null
+                        }
+                        val custId = str("customer_id", "user_id", "customerId", "userId", "id") ?: docId
+                        val fullName = str("full_name", "customer_name", "name", "fullName", "customerName") ?: custId
+                        val plan = str("plan_name", "planName", "active_plan", "activePlan", "plan") ?: "Fiber Plan"
+                        val addr = str("address", "full_address", "fullAddress").orEmpty().ifBlank { "Kalyan East (421306)" }
+                        val pin = str("pincode", "pin_code", "pinCode") ?: OneClickCatalog.DEFAULT_PIN_CODE
+                        list.add(
+                            CustomerAccountRecord(
+                                id = docId,
+                                customerId = custId,
+                                fullName = fullName,
+                                mobileNumber = str("mobile", "phone", "mobile_number", "mobileNumber").orEmpty(),
+                                email = str("email", "email_id", "customer_email").orEmpty(),
+                                address = addr,
+                                activePlan = plan,
+                                speedMbps = intVal("speed", "speed_mbps", "speedMbps") ?: extractCustomerSpeed(plan),
+                                expiryDate = str("expiry_date", "expiryDate", "expiry").orEmpty(),
+                                status = str("status", "connection_status") ?: "Active",
+                                pinCode = pin,
+                                updatedAtMillis = System.currentTimeMillis()
+                            )
+                        )
+                    }
+                    Result.success(list)
+                }
+            } catch (e: Exception) {
+                Result.failure(e)
+            }
+        }
+
     private fun sha256Short(input: String): String {
         val bytes = MessageDigest.getInstance("SHA-256").digest(input.toByteArray())
         return bytes.joinToString("") { "%02x".format(it) }.take(28)
@@ -3188,8 +3238,11 @@ class OneClickFirestoreBackend(context: Context) {
 
     companion object {
         private const val TAG = "OneClickFirestore"
+        private const val FIRESTORE_REST_BASE =
+            "https://firestore.googleapis.com/v1/projects/oneclick-internet/databases/(default)/documents"
         private const val ANDROID_UPDATE_REST_ENDPOINT =
-            "https://firestore.googleapis.com/v1/projects/oneclick-internet/databases/(default)/documents/app_config/android_update"
+            "$FIRESTORE_REST_BASE/app_config/android_update"
+        private val JSON_MEDIA_TYPE = "application/json; charset=utf-8".toMediaType()
         const val COLLECTION_PLANS = "plans"
         const val COLLECTION_BOOKINGS = "bookings"
         const val COLLECTION_NOTICES = "notices"
@@ -3207,5 +3260,47 @@ class OneClickFirestoreBackend(context: Context) {
         const val COLLECTION_TECH_JOBS = "technician_jobs"
         const val COLLECTION_VISITOR_LOGS = "visitor_logs"
         const val COLLECTION_ACTIVITY_LOGS = "activity_logs"
+    }
+}
+
+object FirestoreRestJsonEncoder {
+    fun buildDocumentJson(payload: Map<String, Any?>, fallbackTimestampIso: String): JSONObject {
+        val fields = JSONObject()
+        payload.forEach { (key, value) ->
+            fields.put(key, toFirestoreValue(value, fallbackTimestampIso))
+        }
+        return JSONObject().put("fields", fields)
+    }
+
+    fun toFirestoreValue(value: Any?, fallbackTimestampIso: String): JSONObject {
+        return when (value) {
+            null -> JSONObject().put("nullValue", JSONObject.NULL)
+            is FieldValue -> JSONObject().put("timestampValue", fallbackTimestampIso)
+            is Timestamp -> {
+                val sdf = SimpleDateFormat("yyyy-MM-dd'T'HH:mm:ss.SSS'Z'", Locale.US)
+                sdf.timeZone = TimeZone.getTimeZone("UTC")
+                JSONObject().put("timestampValue", sdf.format(value.toDate()))
+            }
+            is Boolean -> JSONObject().put("booleanValue", value)
+            is Int -> JSONObject().put("integerValue", value.toString())
+            is Long -> JSONObject().put("integerValue", value.toString())
+            is Double -> JSONObject().put("doubleValue", value)
+            is Float -> JSONObject().put("doubleValue", value.toDouble())
+            is List<*> -> {
+                val arr = JSONArray()
+                value.forEach { arr.put(toFirestoreValue(it, fallbackTimestampIso)) }
+                JSONObject().put("arrayValue", JSONObject().put("values", arr))
+            }
+            is Map<*, *> -> {
+                val mapFields = JSONObject()
+                value.forEach { (k, v) ->
+                    if (k != null) {
+                        mapFields.put(k.toString(), toFirestoreValue(v, fallbackTimestampIso))
+                    }
+                }
+                JSONObject().put("mapValue", JSONObject().put("fields", mapFields))
+            }
+            else -> JSONObject().put("stringValue", value.toString())
+        }
     }
 }

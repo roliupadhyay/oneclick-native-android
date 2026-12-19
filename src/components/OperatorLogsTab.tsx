@@ -809,12 +809,12 @@ export const OperatorLogsTab: React.FC<OperatorLogsTabProps> = ({ operatorAuthTo
                               </span>
                             )}
                             {log.planName && <span className="font-semibold">{log.planName}</span>}
-                            {(log.utrNumber || log.metadata?.utrNumber) && (
+                            {Boolean(log.utrNumber || log.metadata?.utrNumber) && (
                               <span className="inline-flex items-center gap-1 font-mono text-[11px] bg-white border border-slate-200 rounded px-1.5 py-0.5 text-slate-800">
                                 <strong>UTR:</strong> {log.utrNumber || String(log.metadata?.utrNumber)}
                               </span>
                             )}
-                            {(log.metadata?.hasScreenshot || log.metadata?.screenshotName) && (
+                            {Boolean(log.metadata?.hasScreenshot || log.metadata?.screenshotName) && (
                               <span className="inline-flex items-center gap-1 rounded bg-sky-100 border border-sky-200 px-1.5 py-0.5 text-[10px] font-bold text-[#002970]">
                                 📸 Screenshot Attached
                               </span>

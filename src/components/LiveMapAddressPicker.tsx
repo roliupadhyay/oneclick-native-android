@@ -433,6 +433,11 @@ export const LiveMapAddressPicker: React.FC<LiveMapAddressPickerProps> = ({
         maximumAge: 0,
       })
         .then((position) => {
+          if (!position) {
+            setGpsLoading(false);
+            setErrorMsg('Unable to capture current GPS location. Please enable Location services.');
+            return;
+          }
           const coords = {
             lat: position.coords.latitude,
             lng: position.coords.longitude,

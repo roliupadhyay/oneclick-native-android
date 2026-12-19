@@ -872,6 +872,66 @@ fun launchUpiPayment(
     }
 }
 
+fun convertAmountToIndianWords(amountValue: Double): String {
+    val n = kotlin.math.round(amountValue.coerceAtLeast(0.0)).toLong()
+    if (n == 0L) return "Rupees Zero Only"
+    val ones = arrayOf(
+        "", "One", "Two", "Three", "Four", "Five", "Six", "Seven", "Eight", "Nine",
+        "Ten", "Eleven", "Twelve", "Thirteen", "Fourteen", "Fifteen", "Sixteen",
+        "Seventeen", "Eighteen", "Nineteen"
+    )
+    val tens = arrayOf(
+        "", "", "Twenty", "Thirty", "Forty", "Fifty", "Sixty", "Seventy", "Eighty", "Ninety"
+    )
+    fun twoDigits(v: Long): String {
+        val x = v.toInt()
+        return if (x < 20) ones[x] else "${tens[x / 10]}${if (x % 10 > 0) " ${ones[x % 10]}" else ""}"
+    }
+    fun threeDigits(v: Long): String {
+        val h = (v / 100).toInt()
+        val rem = v % 100
+        return buildString {
+            if (h > 0) {
+                append("${ones[h]} Hundred")
+                if (rem > 0) append(" ")
+            }
+            if (rem > 0) append(twoDigits(rem))
+        }
+    }
+
+    val crore = n / 10_000_000L
+    val lakh = (n % 10_000_000L) / 100_000L
+    val thousand = (n % 100_000L) / 1_000L
+    val rest = n % 1_000L
+    val parts = buildList {
+        if (crore > 0) add("${threeDigits(crore)} Crore")
+        if (lakh > 0) add("${twoDigits(lakh)} Lakh")
+        if (thousand > 0) add("${twoDigits(thousand)} Thousand")
+        if (rest > 0) add(threeDigits(rest))
+    }
+    return "Rupees ${parts.joinToString(" ").trim()} Only"
+}
+
+private fun wrapInvoiceText(text: String, maxCharsPerLine: Int): List<String> {
+    val clean = text.trim()
+    if (clean.isEmpty()) return emptyList()
+    val words = clean.split(Regex("\\s+"))
+    val lines = mutableListOf<String>()
+    var current = StringBuilder()
+    for (word in words) {
+        if (current.isEmpty()) {
+            current.append(word.take(maxCharsPerLine))
+        } else if (current.length + 1 + word.length <= maxCharsPerLine) {
+            current.append(" ").append(word)
+        } else {
+            lines.add(current.toString())
+            current = StringBuilder(word.take(maxCharsPerLine))
+        }
+    }
+    if (current.isNotEmpty()) lines.add(current.toString())
+    return lines
+}
+
 fun generateAndShareInvoicePdf(
     context: Context,
     invoiceNumber: String,
@@ -883,6 +943,18 @@ fun generateAndShareInvoicePdf(
     customerId: String = "",
     customerAddress: String = "",
     ontDevice: String = "Syrotech Dual Band Fiber ONT",
+    mobile: String = "",
+    planSpeed: String = "",
+    planValidity: String = "",
+    activationDate: String = "",
+    expiryDate: String = "",
+    chargeDescription: String = "",
+    paymentMethod: String = "UPI",
+    subtotalAmount: Double = amount,
+    discountAmount: Double = 0.0,
+    amountPaid: Double = amount,
+    remainingBalance: Double = 0.0,
+    invoiceDate: String = "",
     onError: (String) -> Unit
 ) {
     try {
@@ -891,113 +963,341 @@ fun generateAndShareInvoicePdf(
         val page = doc.startPage(pageInfo)
         val canvas = page.canvas
 
-        val bgPaint = Paint().apply {
+        val navyColor = android.graphics.Color.parseColor("#0B1F51")
+        val orangeColor = android.graphics.Color.parseColor("#F96302")
+        val slate900 = android.graphics.Color.parseColor("#0F172A")
+        val slate600 = android.graphics.Color.parseColor("#475569")
+        val slate500 = android.graphics.Color.parseColor("#64748B")
+        val borderLight = android.graphics.Color.parseColor("#CBD5E1")
+        val cardFill = android.graphics.Color.parseColor("#F8FAFC")
+        val greenSolid = android.graphics.Color.parseColor("#057A55")
+        val greenLightBg = android.graphics.Color.parseColor("#ECFDF5")
+        val greenLightBorder = android.graphics.Color.parseColor("#6EE7B7")
+        val amberSolid = android.graphics.Color.parseColor("#D97706")
+        val redSolid = android.graphics.Color.parseColor("#DC2626")
+
+        // Pure crisp white background
+        canvas.drawRect(0f, 0f, 595f, 842f, Paint().apply {
             color = android.graphics.Color.WHITE
             style = Paint.Style.FILL
-        }
-        canvas.drawRect(0f, 0f, 595f, 842f, bgPaint)
+        })
 
-        val headerPaint = Paint().apply {
-            color = android.graphics.Color.parseColor("#0B1221")
-            style = Paint.Style.FILL
-        }
-        canvas.drawRect(0f, 0f, 595f, 110f, headerPaint)
+        // Top Navy + Orange accent bars
+        canvas.drawRect(0f, 0f, 595f, 5f, Paint().apply { color = navyColor })
+        canvas.drawRect(0f, 5f, 595f, 8.5f, Paint().apply { color = orangeColor })
 
-        val accentBarPaint = Paint().apply {
-            color = android.graphics.Color.parseColor("#FF6B00")
-            style = Paint.Style.FILL
+        // Draw brand logo bitmap if available
+        val rawLogo = runCatching {
+            android.graphics.BitmapFactory.decodeResource(context.resources, R.drawable.oneclick_logo)
+        }.getOrNull()
+        if (rawLogo != null) {
+            val dest = android.graphics.RectF(30f, 22f, 76f, 68f)
+            canvas.drawBitmap(rawLogo, null, dest, Paint(Paint.FILTER_BITMAP_FLAG))
+            rawLogo.recycle()
         }
-        canvas.drawRect(0f, 106f, 595f, 112f, accentBarPaint)
 
-        val titlePaint = Paint().apply {
+        // Company Heading (ONE navy, CLICK orange, INTERNET navy)
+        val onePaint = Paint().apply { color = navyColor; textSize = 18f; isFakeBoldText = true }
+        val clickPaint = Paint().apply { color = orangeColor; textSize = 18f; isFakeBoldText = true }
+        canvas.drawText("ONE", 86f, 38f, onePaint)
+        val oneW = onePaint.measureText("ONE")
+        canvas.drawText("CLICK", 86f + oneW, 38f, clickPaint)
+        val clickW = clickPaint.measureText("CLICK")
+        canvas.drawText(" INTERNET", 86f + oneW + clickW, 38f, onePaint)
+
+        val compSubPaint = Paint().apply { color = navyColor; textSize = 9.5f; isFakeBoldText = true }
+        val compAddrPaint = Paint().apply { color = slate600; textSize = 8.2f }
+        canvas.drawText("OneClick Internet Broadband Services", 86f, 52f, compSubPaint)
+        canvas.drawText("Shop No. 2, Nishank Apartment, Near Rijo Banquet Hall,", 86f, 64f, compAddrPaint)
+        canvas.drawText("Hanuman Nagar, Katemanevali, Kalyan East, Maharashtra - 421306", 86f, 75f, compAddrPaint)
+        canvas.drawText(
+            "Helpline / WhatsApp: +91 7208749934 | oneclickinternetbroadband@gmail.com",
+            86f,
+            87f,
+            compAddrPaint
+        )
+
+        // Right Header: Invoice Title, Number, Date & Status Pill
+        val rightEdge = 565f
+        val hdrTagPaint = Paint().apply {
+            color = orangeColor
+            textSize = 8.8f
+            isFakeBoldText = true
+            textAlign = Paint.Align.RIGHT
+        }
+        val invNumPaint = Paint().apply {
+            color = navyColor
+            textSize = 15f
+            isFakeBoldText = true
+            textAlign = Paint.Align.RIGHT
+        }
+        val invDatePaint = Paint().apply {
+            color = slate600
+            textSize = 8.8f
+            textAlign = Paint.Align.RIGHT
+        }
+        val formattedDate = invoiceDate.ifBlank {
+            java.text.SimpleDateFormat("dd MMM yyyy", java.util.Locale.ENGLISH).format(java.util.Date())
+        }
+        canvas.drawText("OFFICIAL INVOICE & PAYMENT RECEIPT", rightEdge, 32f, hdrTagPaint)
+        canvas.drawText(invoiceNumber, rightEdge, 50f, invNumPaint)
+        canvas.drawText("Invoice Date: $formattedDate", rightEdge, 63f, invDatePaint)
+
+        val normalizedStatus = statusLabel.trim().uppercase(java.util.Locale.ENGLISH)
+        val badgeColor = when {
+            normalizedStatus.contains("UNPAID") || normalizedStatus.contains("REJECT") -> redSolid
+            normalizedStatus.contains("PARTIAL") || normalizedStatus.contains("PENDING") -> amberSolid
+            else -> greenSolid
+        }
+        val badgeText = when {
+            normalizedStatus.contains("UNPAID") -> "UNPAID"
+            normalizedStatus.contains("PARTIAL") -> "PARTIAL"
+            normalizedStatus.contains("PAID") || normalizedStatus.contains("VERIFIED") -> "PAID"
+            else -> normalizedStatus.take(12)
+        }
+        canvas.drawRoundRect(
+            android.graphics.RectF(452f, 71f, 565f, 92f),
+            4f,
+            4f,
+            Paint().apply { color = badgeColor; style = Paint.Style.FILL }
+        )
+        canvas.drawText(
+            badgeText,
+            508.5f,
+            85f,
+            Paint().apply {
+                color = android.graphics.Color.WHITE
+                textSize = 9.5f
+                isFakeBoldText = true
+                textAlign = Paint.Align.CENTER
+            }
+        )
+
+        // Header divider
+        val strokePaint = Paint().apply {
+            color = borderLight
+            style = Paint.Style.STROKE
+            strokeWidth = 0.9f
+        }
+        canvas.drawLine(30f, 108f, 565f, 108f, strokePaint)
+
+        // Two-column Info Cards (Billed To + Internet Plan & Validity)
+        val boxTop = 122f
+        val boxBottom = 228f
+        val boxBgPaint = Paint().apply { color = cardFill; style = Paint.Style.FILL }
+        val leftRect = android.graphics.RectF(30f, boxTop, 288f, boxBottom)
+        val rightRect = android.graphics.RectF(304f, boxTop, 565f, boxBottom)
+        canvas.drawRoundRect(leftRect, 4f, 4f, boxBgPaint)
+        canvas.drawRoundRect(leftRect, 4f, 4f, strokePaint)
+        canvas.drawRoundRect(rightRect, 4f, 4f, boxBgPaint)
+        canvas.drawRoundRect(rightRect, 4f, 4f, strokePaint)
+
+        val cardHeaderPaint = Paint().apply { color = navyColor; textSize = 8.8f; isFakeBoldText = true }
+        val darkBoldPaint = Paint().apply { color = slate900; textSize = 10.5f; isFakeBoldText = true }
+        val detailPaint = Paint().apply { color = slate600; textSize = 8.6f }
+        val greenDetailPaint = Paint().apply { color = greenSolid; textSize = 8.8f; isFakeBoldText = true }
+
+        canvas.drawText("BILLED TO / CUSTOMER DETAILS", 40f, boxTop + 16f, cardHeaderPaint)
+        canvas.drawText(customerName.ifBlank { "OneClick Subscriber" }.take(34), 40f, boxTop + 34f, darkBoldPaint)
+        canvas.drawText("Customer ID: ${customerId.ifBlank { "N/A" }}", 40f, boxTop + 48f, detailPaint)
+        val resolvedMobile = mobile.ifBlank {
+            if (customerAddress.startsWith("Mobile:", ignoreCase = true)) {
+                customerAddress.removePrefix("Mobile:").trim()
+            } else "N/A"
+        }
+        canvas.drawText("Mobile: $resolvedMobile", 40f, boxTop + 61f, detailPaint)
+        val cleanAddress = customerAddress
+            .takeIf { it.isNotBlank() && !it.startsWith("Mobile:", ignoreCase = true) }
+            ?: "Kalyan East, Maharashtra - 421306"
+        val addrLines = wrapInvoiceText("Address: $cleanAddress", 44).take(2)
+        addrLines.forEachIndexed { idx, line ->
+            canvas.drawText(line, 40f, boxTop + 74f + (idx * 12f), detailPaint)
+        }
+
+        // Right Card: Plan & Validity
+        canvas.drawText("INTERNET PLAN, ACTIVATION & VALIDITY", 314f, boxTop + 16f, cardHeaderPaint)
+        val cleanPlan = planName.ifBlank { "OneClick Broadband Service" }.take(38)
+        canvas.drawText("Plan: $cleanPlan", 314f, boxTop + 34f, darkBoldPaint.apply { textSize = 9.8f })
+        val resolvedSpeed = planSpeed.ifBlank {
+            Regex("""(\d+\s*Mbps)""", RegexOption.IGNORE_CASE).find(planName)?.groupValues?.getOrNull(1)
+                ?: "High-Speed FTTH"
+        }
+        canvas.drawText("Internet Speed: $resolvedSpeed", 314f, boxTop + 48f, detailPaint)
+        canvas.drawText("Plan Validity: ${planValidity.ifBlank { "30 Days" }}", 314f, boxTop + 61f, detailPaint)
+        canvas.drawText("Activation Date: ${activationDate.ifBlank { formattedDate }}", 314f, boxTop + 74f, detailPaint)
+        val expiryLine = expiryDate.ifBlank { "ONT: ${ontDevice.take(24)}" }
+        val expiryLabel = if (expiryDate.isNotBlank()) "Expiry Date: $expiryLine" else expiryLine
+        canvas.drawText(expiryLabel, 314f, boxTop + 88f, greenDetailPaint)
+
+        // Itemized Table Header (Solid Navy)
+        val tableTop = 246f
+        canvas.drawRect(30f, tableTop, 565f, tableTop + 26f, Paint().apply { color = navyColor })
+        val tblHeadPaint = Paint().apply {
             color = android.graphics.Color.WHITE
-            textSize = 21f
+            textSize = 8.6f
             isFakeBoldText = true
         }
-        canvas.drawText("ONECLICK INTERNET BROADBAND SERVICES", 36f, 44f, titlePaint)
-
-        val subPaint = Paint().apply {
-            color = android.graphics.Color.parseColor("#FF8A00")
-            textSize = 12f
+        val tblHeadRightPaint = Paint().apply {
+            color = android.graphics.Color.WHITE
+            textSize = 8.6f
             isFakeBoldText = true
+            textAlign = Paint.Align.RIGHT
         }
-        canvas.drawText("Official Tax Invoice & Payment Receipt • Inclusive of All Charges (No Extra GST)", 36f, 68f, subPaint)
+        canvas.drawText("#", 40f, tableTop + 16.5f, tblHeadPaint)
+        canvas.drawText("SERVICE / CHARGE DESCRIPTION", 60f, tableTop + 16.5f, tblHeadPaint)
+        canvas.drawText("QTY", 386f, tableTop + 16.5f, tblHeadPaint)
+        canvas.drawText("RATE", 468f, tableTop + 16.5f, tblHeadRightPaint)
+        canvas.drawText("AMOUNT", 554f, tableTop + 16.5f, tblHeadRightPaint)
 
-        val subLightPaint = Paint().apply {
-            color = android.graphics.Color.parseColor("#CBD5E1")
-            textSize = 10.5f
-        }
-        canvas.drawText("Shop No. 2, Nishank Apartment, Kalyan East (421306) • Support: +91 7208749934", 36f, 90f, subLightPaint)
+        // Table Row
+        val rowTop = tableTop + 26f
+        val rowBottom = rowTop + 34f
+        canvas.drawRect(30f, rowTop, 565f, rowBottom, Paint().apply { color = android.graphics.Color.WHITE })
+        canvas.drawRect(30f, rowTop, 565f, rowBottom, strokePaint)
 
-        val bodyPaint = Paint().apply {
-            color = android.graphics.Color.parseColor("#0F172A")
-            textSize = 13f
+        val subtotal = subtotalAmount.coerceAtLeast(0.0)
+        val discount = discountAmount.coerceAtLeast(0.0).coerceAtMost(subtotal)
+        val finalPayable = (subtotal - discount).coerceAtLeast(0.0)
+        val effectivePaid = if (badgeText == "UNPAID") 0.0 else amountPaid.coerceIn(0.0, finalPayable.coerceAtLeast(amount))
+        val effectiveBalance = if (remainingBalance > 0.0 || badgeText == "UNPAID" || badgeText == "PARTIAL") {
+            remainingBalance.coerceAtLeast(0.0)
+        } else {
+            (finalPayable - effectivePaid).coerceAtLeast(0.0)
         }
-        val boldPaint = Paint().apply {
-            color = android.graphics.Color.parseColor("#0F172A")
-            textSize = 13.5f
+
+        val itemTitle = chargeDescription.ifBlank { cleanPlan }.take(46)
+        val rowDarkPaint = Paint().apply { color = slate900; textSize = 9.2f; isFakeBoldText = true }
+        val rowMutedPaint = Paint().apply { color = slate600; textSize = 9f }
+        val rowAmountRight = Paint().apply {
+            color = navyColor
+            textSize = 9.2f
             isFakeBoldText = true
+            textAlign = Paint.Align.RIGHT
         }
-        val mutedPaint = Paint().apply {
-            color = android.graphics.Color.parseColor("#475569")
-            textSize = 11.5f
-        }
-        val linePaint = Paint().apply {
-            color = android.graphics.Color.parseColor("#CBD5E1")
-            strokeWidth = 1f
+        val rowRateRight = Paint().apply {
+            color = slate600
+            textSize = 9f
+            textAlign = Paint.Align.RIGHT
         }
 
-        var y = 146f
-        canvas.drawText("Invoice Number: $invoiceNumber", 36f, y, boldPaint)
-        canvas.drawText("Status: ${statusLabel.uppercase()}", 415f, y, boldPaint)
-        y += 24f
-        canvas.drawText("Subscriber Name: ${customerName.ifBlank { "OneClick Subscriber" }}", 36f, y, bodyPaint); y += 22f
-        if (customerId.isNotBlank()) {
-            canvas.drawText("Account / User ID: $customerId", 36f, y, bodyPaint); y += 22f
+        canvas.drawText("1", 40f, rowTop + 20f, rowDarkPaint)
+        canvas.drawText(itemTitle, 60f, rowTop + 20f, rowDarkPaint)
+        canvas.drawText("1", 392f, rowTop + 20f, rowMutedPaint)
+        canvas.drawText(String.format(java.util.Locale.ENGLISH, "Rs. %.2f", subtotal), 468f, rowTop + 20f, rowRateRight)
+        canvas.drawText(String.format(java.util.Locale.ENGLISH, "Rs. %.2f", subtotal), 554f, rowTop + 20f, rowAmountRight)
+
+        // Bottom Two-Column Payment Reference & Totals
+        val summaryTop = rowBottom + 20f
+        val summaryBottom = summaryTop + 126f
+        val payRefRect = android.graphics.RectF(30f, summaryTop, 288f, summaryBottom)
+        val totalsRect = android.graphics.RectF(304f, summaryTop, 565f, summaryBottom)
+        canvas.drawRoundRect(payRefRect, 4f, 4f, boxBgPaint)
+        canvas.drawRoundRect(payRefRect, 4f, 4f, strokePaint)
+        canvas.drawRoundRect(totalsRect, 4f, 4f, Paint().apply { color = android.graphics.Color.WHITE; style = Paint.Style.FILL })
+        canvas.drawRoundRect(totalsRect, 4f, 4f, strokePaint)
+
+        // Left: Payment Reference
+        canvas.drawText("PAYMENT & TRANSACTION REFERENCE", 40f, summaryTop + 18f, cardHeaderPaint)
+        canvas.drawText("Payment Method: $paymentMethod", 40f, summaryTop + 36f, detailPaint)
+        canvas.drawText("Payment Status: $badgeText", 40f, summaryTop + 51f, Paint().apply {
+            color = slate900; textSize = 8.8f; isFakeBoldText = true
+        })
+        canvas.drawText("UTR / Txn Ref: ${utrOrPeriod.ifBlank { "Not Provided" }.take(32)}", 40f, summaryTop + 66f, detailPaint)
+        canvas.drawText("All-Inclusive Price (No Hidden Charges)", 40f, summaryTop + 92f, Paint().apply {
+            color = slate500; textSize = 8f
+        })
+        canvas.drawText("Helpline: +91 7208749934", 40f, summaryTop + 106f, Paint().apply {
+            color = slate500; textSize = 8f
+        })
+
+        // Right: Totals
+        val labelPaint = Paint().apply { color = slate600; textSize = 8.8f }
+        val valRightPaint = Paint().apply {
+            color = slate900; textSize = 8.8f; isFakeBoldText = true; textAlign = Paint.Align.RIGHT
         }
-        if (customerAddress.isNotBlank()) {
-            canvas.drawText("Details / Mobile: ${customerAddress.take(72)}", 36f, y, bodyPaint); y += 22f
+        canvas.drawText("Plan Amount / Subtotal", 316f, summaryTop + 20f, labelPaint)
+        canvas.drawText(String.format(java.util.Locale.ENGLISH, "Rs. %.2f", subtotal), 553f, summaryTop + 20f, valRightPaint)
+        canvas.drawText("Discount", 316f, summaryTop + 36f, labelPaint)
+        canvas.drawText(String.format(java.util.Locale.ENGLISH, "- Rs. %.2f", discount), 553f, summaryTop + 36f, valRightPaint)
+
+        canvas.drawLine(316f, summaryTop + 45f, 553f, summaryTop + 45f, Paint().apply {
+            color = navyColor; strokeWidth = 1.2f
+        })
+
+        val finalLabelPaint = Paint().apply { color = navyColor; textSize = 9.8f; isFakeBoldText = true }
+        val finalRightPaint = Paint().apply {
+            color = navyColor; textSize = 9.8f; isFakeBoldText = true; textAlign = Paint.Align.RIGHT
         }
-        canvas.drawText("ONT / Router Device: $ontDevice", 36f, y, mutedPaint); y += 22f
-        canvas.drawText("Billing Period / Reference: $utrOrPeriod", 36f, y, bodyPaint); y += 24f
+        canvas.drawText("Final Payable Amount", 316f, summaryTop + 61f, finalLabelPaint)
+        canvas.drawText(String.format(java.util.Locale.ENGLISH, "Rs. %.2f", finalPayable), 553f, summaryTop + 61f, finalRightPaint)
 
-        canvas.drawLine(36f, y, 559f, y, linePaint); y += 24f
-
-        val totalRounded = amount.coerceAtLeast(0.0)
-
-        canvas.drawText("SERVICE DESCRIPTION", 36f, y, boldPaint)
-        canvas.drawText("AMOUNT (INR)", 445f, y, boldPaint)
-        y += 12f
-        canvas.drawLine(36f, y, 559f, y, linePaint); y += 24f
-
-        canvas.drawText(planName.take(54), 36f, y, bodyPaint)
-        canvas.drawText(String.format(java.util.Locale.ENGLISH, "INR %.2f", totalRounded), 445f, y, bodyPaint)
-        y += 22f
-        canvas.drawText("All-Inclusive Price (No Hidden Charges / No Extra GST)", 36f, y, mutedPaint)
-        y += 26f
-        canvas.drawLine(36f, y, 559f, y, linePaint); y += 30f
-
-        val totalPaint = Paint().apply {
-            color = android.graphics.Color.parseColor("#FF5A00")
-            textSize = 18f
-            isFakeBoldText = true
+        val paidPaint = Paint().apply { color = greenSolid; textSize = 8.8f; isFakeBoldText = true }
+        val paidRightPaint = Paint().apply {
+            color = greenSolid; textSize = 8.8f; isFakeBoldText = true; textAlign = Paint.Align.RIGHT
         }
-        canvas.drawText("TOTAL INVOICE AMOUNT:", 36f, y, boldPaint)
-        canvas.drawText(String.format(java.util.Locale.ENGLISH, "INR %.2f", totalRounded), 415f, y, totalPaint)
-        y += 42f
-
-        val footerPaint = Paint().apply {
-            color = android.graphics.Color.parseColor("#475569")
-            textSize = 10.5f
+        val balColor = if (effectiveBalance <= 0.0) greenSolid else amberSolid
+        val balPaint = Paint().apply { color = balColor; textSize = 8.8f; isFakeBoldText = true }
+        val balRightPaint = Paint().apply {
+            color = balColor; textSize = 8.8f; isFakeBoldText = true; textAlign = Paint.Align.RIGHT
         }
-        canvas.drawText("Payment Receipt Confirmed • Received Rs. ${String.format(java.util.Locale.ENGLISH, "%.2f", totalRounded)} in full.", 36f, y, footerPaint); y += 18f
-        canvas.drawText("Website: https://oneclickinternetbroadbandservices.com • Helpline: +91 7208749934", 36f, y, footerPaint)
+
+        canvas.drawText("Amount Paid", 316f, summaryTop + 77f, paidPaint)
+        canvas.drawText(String.format(java.util.Locale.ENGLISH, "Rs. %.2f", effectivePaid), 553f, summaryTop + 77f, paidRightPaint)
+        canvas.drawText("Remaining Balance", 316f, summaryTop + 93f, balPaint)
+        canvas.drawText(String.format(java.util.Locale.ENGLISH, "Rs. %.2f", effectiveBalance), 553f, summaryTop + 93f, balRightPaint)
+
+        canvas.drawText(
+            "Words: ${convertAmountToIndianWords(finalPayable)}".take(48),
+            316f,
+            summaryTop + 112f,
+            Paint().apply { color = slate500; textSize = 7.6f }
+        )
+
+        // Green Receipt Confirmation Banner
+        val confTop = summaryBottom + 18f
+        val confRect = android.graphics.RectF(30f, confTop, 565f, confTop + 48f)
+        val bannerFill = if (effectiveBalance <= 0.0 && badgeText != "UNPAID") greenLightBg else android.graphics.Color.parseColor("#FFFBEB")
+        val bannerBorder = if (effectiveBalance <= 0.0 && badgeText != "UNPAID") greenLightBorder else android.graphics.Color.parseColor("#FCD34D")
+        val bannerTitleColor = if (effectiveBalance <= 0.0 && badgeText != "UNPAID") greenSolid else amberSolid
+        canvas.drawRoundRect(confRect, 4f, 4f, Paint().apply { color = bannerFill; style = Paint.Style.FILL })
+        canvas.drawRoundRect(confRect, 4f, 4f, Paint().apply { color = bannerBorder; style = Paint.Style.STROKE; strokeWidth = 1f })
+
+        val confTitle = if (effectiveBalance <= 0.0 && badgeText != "UNPAID") {
+            "PAYMENT RECEIPT CONFIRMED"
+        } else {
+            "PAYMENT RECEIPT ($badgeText)"
+        }
+        val confSubtitle = String.format(
+            java.util.Locale.ENGLISH,
+            "Received Rs. %.2f via %s. Balance due: Rs. %.2f.",
+            effectivePaid,
+            paymentMethod,
+            effectiveBalance
+        )
+        canvas.drawText(confTitle, 42f, confTop + 19f, Paint().apply {
+            color = bannerTitleColor; textSize = 9f; isFakeBoldText = true
+        })
+        canvas.drawText(confSubtitle, 42f, confTop + 35f, Paint().apply {
+            color = slate600; textSize = 8.4f
+        })
+
+        // Footer
+        canvas.drawLine(30f, 774f, 565f, 774f, strokePaint)
+        canvas.drawText("OneClick Internet Broadband Services", 30f, 792f, Paint().apply {
+            color = navyColor; textSize = 8.8f; isFakeBoldText = true
+        })
+        canvas.drawText("Computer-generated Official Broadband Invoice & Payment Receipt.", 30f, 805f, Paint().apply {
+            color = slate500; textSize = 8f
+        })
+        canvas.drawText("Authorized Signatory", 565f, 798f, Paint().apply {
+            color = navyColor; textSize = 8.8f; isFakeBoldText = true; textAlign = Paint.Align.RIGHT
+        })
 
         doc.finishPage(page)
 
         val dir = File(context.cacheDir, "invoices").apply { mkdirs() }
-        val safeInv = invoiceNumber.replace(Regex("[^A-Za-z0-9_-]"), "_")
-        val file = File(dir, "OneClick_GST_$safeInv.pdf")
+        val safeInv = invoiceNumber.replace(Regex("[^A-Za-z0-9_-]"), "_").ifBlank { "Receipt" }
+        val file = File(dir, "OneClick-Invoice-$safeInv.pdf")
         FileOutputStream(file).use { out -> doc.writeTo(out) }
         doc.close()
 
@@ -1005,12 +1305,57 @@ fun generateAndShareInvoicePdf(
         val shareIntent = Intent(Intent.ACTION_SEND).apply {
             type = "application/pdf"
             putExtra(Intent.EXTRA_STREAM, uri)
-            putExtra(Intent.EXTRA_SUBJECT, "OneClick GST Invoice $invoiceNumber")
+            putExtra(Intent.EXTRA_SUBJECT, "OneClick Invoice $invoiceNumber")
             addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
         }
-        context.startActivity(Intent.createChooser(shareIntent, "Download / Share GST Invoice PDF"))
+        context.startActivity(
+            Intent.createChooser(shareIntent, "Download / Share OneClick Invoice PDF").apply {
+                addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+            }
+        )
     } catch (e: Exception) {
-        onError(e.localizedMessage ?: "Failed to generate GST Invoice PDF")
+        onError(e.localizedMessage ?: "Failed to generate Invoice PDF")
+    }
+}
+
+fun generateAndShareInvoicePdfFromJson(
+    context: Context,
+    jsonPayload: String,
+    onError: (String) -> Unit
+) {
+    try {
+        val obj = org.json.JSONObject(jsonPayload)
+        val subtotal = obj.optDouble("subtotal", obj.optDouble("amount", 0.0))
+        val discount = obj.optDouble("discount", 0.0)
+        val finalAmt = obj.optDouble("finalAmount", (subtotal - discount).coerceAtLeast(0.0))
+        val paid = obj.optDouble("amountPaid", finalAmt)
+        val bal = obj.optDouble("remainingBalance", (finalAmt - paid).coerceAtLeast(0.0))
+        generateAndShareInvoicePdf(
+            context = context,
+            invoiceNumber = obj.optString("invoiceNumber", "INV-${System.currentTimeMillis().toString().takeLast(6)}"),
+            customerName = obj.optString("customerName", "OneClick Subscriber"),
+            planName = obj.optString("planName", "OneClick Fiber Broadband"),
+            amount = finalAmt,
+            statusLabel = obj.optString("paymentStatus", obj.optString("statusText", "PAID")),
+            utrOrPeriod = obj.optString("utrRef", obj.optString("paymentMethod", "UPI")),
+            customerId = obj.optString("customerId", ""),
+            customerAddress = obj.optString("address", ""),
+            mobile = obj.optString("mobile", ""),
+            planSpeed = obj.optString("speedLabel", ""),
+            planValidity = obj.optString("validityLabel", "30 Days"),
+            activationDate = obj.optString("activationDate", ""),
+            expiryDate = obj.optString("expiryDate", ""),
+            chargeDescription = obj.optString("chargeDescription", obj.optString("planName", "")),
+            paymentMethod = obj.optString("paymentMethod", "UPI"),
+            subtotalAmount = subtotal,
+            discountAmount = discount,
+            amountPaid = paid,
+            remainingBalance = bal,
+            invoiceDate = obj.optString("invoiceDate", ""),
+            onError = onError
+        )
+    } catch (e: Exception) {
+        onError(e.localizedMessage ?: "Invalid invoice payload")
     }
 }
 

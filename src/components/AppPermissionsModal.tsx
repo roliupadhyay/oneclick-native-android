@@ -127,7 +127,7 @@ export const AppPermissionsModal: React.FC<AppPermissionsModalProps> = ({ isOper
   useEffect(() => {
     const onPushChange = () => {
       if (isCapacitorNativePlatform()) {
-        void getNativePushPermissionState().then(setPushState);
+        setPushState(getNativePushPermissionState());
       } else {
         setPushState(getBrowserPushPermission());
       }

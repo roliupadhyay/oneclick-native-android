@@ -617,7 +617,7 @@ export const QuickPrePaymentModal: React.FC<QuickPrePaymentModalProps> = ({
       return;
     }
 
-    setFallbackOrder(res.order);
+    setFallbackOrder(res.order ?? null);
     setError(
       res.error ||
         'Unable to launch PhonePe Payment Gateway right now. Use Zero-Fee UPI QR or Confirm Booking above.'
@@ -1445,7 +1445,7 @@ export const QuickPrePaymentModal: React.FC<QuickPrePaymentModalProps> = ({
       <ZeroFeeUpiModal
         isOpen={upiQrOpen}
         onClose={() => setUpiQrOpen(false)}
-        orderType={orderType}
+        orderType={orderType === 'new_connection' ? 'new_connection' : 'plan_renewal'}
         planName={`${selectedPlan.planName} (${selectedPlan.validityLabel})`}
         amount={orderType === 'new_connection' ? 300 : selectedPlan.amount}
         trackingId={trackingIdDisplay || undefined}
