@@ -944,14 +944,14 @@ export const NetworkAlertSystem: React.FC<NetworkAlertSystemProps> = ({
 
         return (
           <div
-            className="fixed inset-0 z-[99999] flex items-center justify-center bg-black/75 backdrop-blur-sm p-4 overflow-y-auto no-print"
+            className="fixed inset-0 z-[99999] block overflow-y-auto bg-black/80 p-4 no-print"
             role="dialog"
             aria-modal="true"
             aria-labelledby="service-alert-modal-title"
             onClick={() => handleCloseModal(selectedModalNotice)}
           >
             <div
-              className="relative block w-full max-w-lg min-h-[240px] max-h-[85vh] overflow-y-auto bg-[#0F172A] border border-slate-700 rounded-2xl p-6 text-white shadow-2xl space-y-4"
+              className="relative mx-auto my-4 sm:my-10 block w-full max-w-lg min-h-[240px] bg-[#0F172A] border border-slate-700 rounded-2xl p-6 text-white shadow-2xl space-y-4"
               onClick={(e) => e.stopPropagation()}
             >
               {/* Top Gradient Accent Bar */}

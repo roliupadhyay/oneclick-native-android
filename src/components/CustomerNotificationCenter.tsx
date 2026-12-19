@@ -480,14 +480,14 @@ export const CustomerNotificationCenter: React.FC<CustomerNotificationCenterProp
       {/* Full Notice Reader Dialog */}
       {selectedNotice && (
         <div
-          className="fixed inset-0 z-[98] flex items-center justify-center bg-black/80 backdrop-blur-sm p-4"
+          className="fixed inset-0 z-[99999] block overflow-y-auto bg-black/80 p-4"
           role="dialog"
           aria-modal="true"
           onClick={() => setSelectedNotice(null)}
         >
           <div
             onClick={(e) => e.stopPropagation()}
-            className="w-full max-w-xl max-h-[88dvh] overflow-y-auto rounded-3xl border border-slate-700 bg-[#0B1736] p-5 sm:p-6 text-white space-y-4 shadow-2xl"
+            className="mx-auto my-4 sm:my-10 block w-full max-w-xl rounded-3xl border border-slate-700 bg-[#0B1736] p-5 sm:p-6 text-white space-y-4 shadow-2xl"
           >
             <div className="flex items-start justify-between gap-3">
               <div>

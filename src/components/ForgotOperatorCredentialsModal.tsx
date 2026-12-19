@@ -612,19 +612,19 @@ export const ForgotOperatorCredentialsModal: React.FC<ForgotOperatorCredentialsM
 
   return (
     <div
-      className="fixed inset-0 z-50 flex items-center justify-center bg-[#030712]/85 backdrop-blur-md p-3 sm:p-4 overflow-y-auto"
+      className="fixed inset-0 z-[9999] block overflow-y-auto bg-[#030712]/85 p-3 sm:p-6"
       role="dialog"
       aria-modal="true"
       aria-label="OneClick Operator Recovery"
     >
-      <div className="my-auto relative flex max-h-[92dvh] w-full max-w-md flex-col rounded-3xl bg-[#0F1C3F]/95 backdrop-blur-xl border border-slate-700/70 shadow-2xl shadow-black/70 text-white overflow-hidden">
+      <div className="relative mx-auto my-2 sm:my-8 block w-full max-w-md rounded-3xl bg-[#0F1C3F] border border-slate-700/70 shadow-2xl shadow-black/70 text-white">
         <div
           aria-hidden="true"
           className="pointer-events-none absolute inset-x-0 top-0 h-px bg-gradient-to-r from-transparent via-orange-400/70 to-cyan-400/60"
         />
 
         {/* Header */}
-        <div className="px-5 sm:px-6 pt-5 pb-4 border-b border-slate-700/60 bg-[#0A1430]/80 flex items-start justify-between gap-3 shrink-0">
+        <div className="rounded-t-3xl px-5 sm:px-6 pt-5 pb-4 border-b border-slate-700/60 bg-[#0A1430] flex items-start justify-between gap-3">
           <div className="min-w-0 space-y-1">
             <div className="inline-flex items-center gap-1.5 rounded-full border border-orange-500/35 bg-orange-500/10 px-2.5 py-0.5 text-[10px] font-bold uppercase tracking-[0.14em] text-orange-300">
               <ShieldCheck className="h-3 w-3 text-orange-400" />
@@ -651,7 +651,7 @@ export const ForgotOperatorCredentialsModal: React.FC<ForgotOperatorCredentialsM
         </div>
 
         {/* Body */}
-        <div className="overflow-y-auto p-5 sm:p-6 space-y-4">
+        <div className="p-5 sm:p-6 space-y-4">
           {viewMode === 'smart_owner_recovery' ? (
             <SmartOwnerRecoveryFlow
               onBack={handleBackToWhatsappOtp}

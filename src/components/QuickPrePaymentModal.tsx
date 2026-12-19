@@ -689,18 +689,18 @@ export const QuickPrePaymentModal: React.FC<QuickPrePaymentModalProps> = ({
 
   return (
     <div
-      className="fixed inset-0 z-50 flex items-center justify-center bg-[#020617]/80 backdrop-blur-sm p-2.5 sm:p-4 overflow-y-auto no-print"
+      className="fixed inset-0 z-[9999] block overflow-y-auto bg-black/80 p-3 sm:p-6 no-print"
       role="dialog"
       aria-modal="true"
       aria-labelledby="direct-phonepe-checkout-title"
       onClick={onClose}
     >
       <div
-        className="my-auto flex max-h-[92dvh] w-full max-w-xl flex-col overflow-hidden rounded-2xl border border-slate-700/60 bg-[#0F1C3F] text-white shadow-2xl"
+        className="mx-auto my-2 sm:my-6 block w-full max-w-xl rounded-2xl border border-slate-700/60 bg-[#0F1C3F] text-white shadow-2xl"
         onClick={(e) => e.stopPropagation()}
       >
         {/* Header */}
-        <div className="bg-[#060D1F] border-b border-slate-700/60 px-5 py-4 flex items-start justify-between gap-3 shrink-0">
+        <div className="rounded-t-2xl bg-[#060D1F] border-b border-slate-700/60 px-5 py-4 flex items-start justify-between gap-3">
           <div className="min-w-0">
             <p className="text-[11px] font-bold uppercase tracking-wider text-cyan-400 flex items-center gap-1.5">
               <Sparkles className="h-3.5 w-3.5 text-orange-400 shrink-0" />
@@ -740,7 +740,7 @@ export const QuickPrePaymentModal: React.FC<QuickPrePaymentModalProps> = ({
 
         {/* CONFIRMED RECEIPT CARD VIEW */}
         {confirmedBooking ? (
-          <div className="overflow-y-auto p-5 space-y-4">
+          <div className="p-5 space-y-4">
             <div className="rounded-2xl border border-cyan-500/40 bg-[#060D1F] p-5 space-y-4 shadow-xl">
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <div>
@@ -861,7 +861,7 @@ export const QuickPrePaymentModal: React.FC<QuickPrePaymentModalProps> = ({
           /* BUILDING SELECTION + BOOKING FORM */
           <form
             onSubmit={handleConfirmDirectBookingSubmit}
-            className="overflow-y-auto p-5 space-y-4"
+            className="p-5 pb-7 space-y-4"
             noValidate
           >
             {/* Mode Switcher */}

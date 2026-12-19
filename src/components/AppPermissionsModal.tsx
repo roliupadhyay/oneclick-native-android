@@ -236,14 +236,14 @@ export const AppPermissionsModal: React.FC<AppPermissionsModalProps> = ({ isOper
 
   return (
     <div
-      className="fixed inset-0 z-[96] flex items-center justify-center bg-[#030712]/80 backdrop-blur-md p-3 sm:p-4 pb-safe no-print"
+      className="fixed inset-0 z-[96] block overflow-y-auto bg-[#030712]/85 p-3 sm:p-6 pb-safe no-print"
       role="dialog"
       aria-modal="true"
       aria-labelledby="app-permissions-modal-title"
       onClick={handleClose}
     >
       <div
-        className="relative w-full max-w-lg max-h-[92dvh] overflow-y-auto rounded-3xl border border-[#10B981]/35 bg-gradient-to-b from-[#08132B]/98 via-[#071126]/98 to-[#060D1F] p-5 sm:p-6 text-white shadow-2xl shadow-black/75 backdrop-blur-xl space-y-4"
+        className="relative mx-auto my-2 sm:my-6 block w-full max-w-lg rounded-3xl border border-[#10B981]/35 bg-[#071126] p-5 sm:p-6 text-white shadow-2xl shadow-black/75 space-y-4"
         onClick={(e) => e.stopPropagation()}
       >
         <div
@@ -514,14 +514,14 @@ export const AppPermissionsModal: React.FC<AppPermissionsModalProps> = ({ isOper
       {/* Safari / Android Install Guide Modal */}
       {showInstallGuideModal && (
         <div
-          className="fixed inset-0 z-[100] flex items-center justify-center bg-[#030712]/90 backdrop-blur-md p-3 sm:p-4 pb-safe no-print"
+          className="fixed inset-0 z-[100] block overflow-y-auto bg-[#030712]/90 p-3 sm:p-6 pb-safe no-print"
           role="dialog"
           aria-modal="true"
           aria-labelledby="pwa-guide-title"
           onClick={() => setShowInstallGuideModal(false)}
         >
           <div
-            className="max-h-[92dvh] w-full max-w-md overflow-y-auto rounded-3xl border border-orange-500/40 bg-gradient-to-b from-[#0B1F51] via-[#091538] to-[#060D1F] p-5 sm:p-6 text-white shadow-2xl shadow-black/85 backdrop-blur-xl space-y-4"
+            className="mx-auto my-2 sm:my-6 block w-full max-w-md rounded-3xl border border-orange-500/40 bg-[#091538] p-5 sm:p-6 text-white shadow-2xl shadow-black/85 space-y-4"
             onClick={(e) => e.stopPropagation()}
           >
             <div className="flex items-start justify-between gap-3 pt-1">

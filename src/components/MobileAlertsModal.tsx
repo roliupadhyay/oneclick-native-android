@@ -112,7 +112,7 @@ export const MobileAlertsModal: React.FC<MobileAlertsModalProps> = ({
 
   return (
     <div
-      className="fixed inset-0 z-[99999] flex items-center justify-center bg-black/75 backdrop-blur-sm p-4 no-print"
+      className="fixed inset-0 z-[99999] block overflow-y-auto bg-black/80 p-4 no-print"
       role="dialog"
       aria-modal="true"
       aria-label="Service Alerts and Network Notices"
@@ -120,9 +120,9 @@ export const MobileAlertsModal: React.FC<MobileAlertsModalProps> = ({
     >
       <div
         onClick={(e) => e.stopPropagation()}
-        className="w-full max-w-lg min-h-[240px] max-h-[85vh] flex flex-col rounded-2xl border border-slate-700 bg-[#0F172A] text-white shadow-2xl overflow-hidden"
+        className="mx-auto my-4 sm:my-10 block w-full max-w-lg min-h-[240px] rounded-2xl border border-slate-700 bg-[#0F172A] text-white shadow-2xl"
       >
-        <div className="shrink-0 flex items-center justify-between gap-3 px-4 py-3.5 border-b border-slate-800 bg-[#040814]">
+        <div className="rounded-t-2xl flex items-center justify-between gap-3 px-4 py-3.5 border-b border-slate-800 bg-[#040814]">
           <div className="flex items-center gap-2.5 min-w-0">
             <span className="flex h-9 w-9 items-center justify-center rounded-xl bg-cyan-500/15 border border-cyan-500/40 text-cyan-300 shrink-0">
               <Bell className="h-5 w-5" />
@@ -187,7 +187,7 @@ export const MobileAlertsModal: React.FC<MobileAlertsModalProps> = ({
         </div>
 
         {/* Notices List */}
-        <div className="flex-1 min-h-0 overflow-y-auto p-4 pb-[calc(1rem+env(safe-area-inset-bottom,0px))] space-y-3">
+        <div className="p-4 pb-[calc(1.25rem+env(safe-area-inset-bottom,0px))] space-y-3">
           {loading && activeNotices.length === 0 ? (
             <div className="rounded-2xl border border-slate-800 bg-slate-900/60 p-6 text-center text-xs text-slate-400">
               Checking live fiber network status...

@@ -509,14 +509,14 @@ export const PaymentModal: React.FC<PaymentModalProps> = ({
 
   return (
     <div
-      className="fixed inset-0 z-50 flex items-center justify-center bg-[#0B1F51]/75 p-2.5 sm:p-4 overflow-y-auto no-print"
+      className="fixed inset-0 z-[9999] block overflow-y-auto bg-[#0B1F51]/80 p-2.5 sm:p-6 no-print"
       role="dialog"
       aria-modal="true"
       aria-labelledby="payment-modal-title"
     >
-      <div className="my-auto flex max-h-[90dvh] w-full max-w-lg flex-col rounded-2xl border border-slate-200 bg-white shadow-2xl overflow-hidden">
+      <div className="mx-auto my-2 sm:my-6 block w-full max-w-lg rounded-2xl border border-slate-200 bg-white shadow-2xl">
         {/* Header */}
-        <div className="flex items-center justify-between gap-2 bg-[#0B1F51] px-4 sm:px-6 py-3.5 text-white shrink-0">
+        <div className="flex items-center justify-between gap-2 rounded-t-2xl bg-[#0B1F51] px-4 sm:px-6 py-3.5 text-white">
           <div className="min-w-0 pr-1">
             <h2 id="payment-modal-title" className="font-display text-sm sm:text-base font-bold truncate">
               {resultStatus === 'success'
@@ -550,7 +550,7 @@ export const PaymentModal: React.FC<PaymentModalProps> = ({
         </div>
 
         {loggedInCustomer && resultStatus === 'none' && (
-          <div className="border-b border-emerald-200 bg-emerald-50 px-4 sm:px-6 py-2 flex items-center gap-2 text-xs text-emerald-900 shrink-0">
+          <div className="border-b border-emerald-200 bg-emerald-50 px-4 sm:px-6 py-2 flex items-center gap-2 text-xs text-emerald-900">
             <Lock className="h-3.5 w-3.5 text-emerald-700 shrink-0" />
             <span className="truncate">
               Signed in as <strong>{loggedInCustomer.name}</strong> (
@@ -559,7 +559,7 @@ export const PaymentModal: React.FC<PaymentModalProps> = ({
           </div>
         )}
 
-        <div className="overflow-y-auto p-4 sm:p-6 pb-safe space-y-4">
+        <div className="p-4 sm:p-6 pb-safe space-y-4">
           {/* Plan & Locked Amount Summary */}
           <div className="rounded-xl border border-slate-200 bg-slate-50 px-4 py-3.5 flex flex-wrap items-center justify-between gap-2">
             <div className="min-w-0">

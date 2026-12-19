@@ -3754,7 +3754,7 @@ export const PublicWebsite: React.FC<PublicWebsiteProps> = ({
   return (
     <div className="min-h-[100dvh] bg-[#F5F8FF] text-[#0F172A] flex flex-col overflow-x-clip">
       {/* Clean Responsive OnClickNetWebsite Top Bar (All Viewports) */}
-      <header className="sticky top-0 z-40 border-b border-slate-200 bg-white/95 backdrop-blur-sm pt-safe pl-safe pr-safe no-print">
+      <header className="sticky top-0 z-40 border-b border-slate-200 bg-white pt-safe pl-safe pr-safe no-print">
         <div className="mx-auto flex max-w-6xl items-center justify-between gap-2 sm:gap-4 lg:gap-8 px-3 sm:px-6 py-2.5 sm:py-3">
           {/* Zone 1: Single-line OneClick Brand Logo */}
           <div className="flex items-center gap-1.5 sm:gap-2 min-w-0">
@@ -8947,13 +8947,13 @@ export const PublicWebsite: React.FC<PublicWebsiteProps> = ({
       {/* Live Phone / Browser Camera Capture Modal for KYC Document Photo */}
       {activeCameraSlot && (
         <div
-          className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/75 p-4 overflow-y-auto no-print"
+          className="fixed inset-0 z-[9999] block overflow-y-auto bg-slate-950/80 p-4 no-print"
           role="dialog"
           aria-modal="true"
           aria-label="Capture KYC Document Photo"
         >
-          <div className="my-auto flex max-h-[90dvh] w-full max-w-md flex-col rounded-2xl bg-white shadow-2xl border border-slate-200 overflow-hidden">
-            <div className="bg-[#0B1F51] text-white px-4 py-3 flex items-center justify-between shrink-0">
+          <div className="mx-auto my-4 block w-full max-w-md rounded-2xl bg-white shadow-2xl border border-slate-200">
+            <div className="rounded-t-2xl bg-[#0B1F51] text-white px-4 py-3 flex items-center justify-between">
               <div className="flex items-center gap-2">
                 <Camera className="h-4 w-4 text-[#FF9A4D]" />
                 <div>
@@ -8979,7 +8979,7 @@ export const PublicWebsite: React.FC<PublicWebsiteProps> = ({
               </button>
             </div>
 
-            <div className="overflow-y-auto p-4 pb-safe space-y-3">
+            <div className="p-4 pb-safe space-y-3">
               <div className="relative aspect-[4/3] w-full overflow-hidden rounded-xl border border-slate-200 bg-slate-900 flex items-center justify-center">
                 <video
                   ref={cameraVideoRef}

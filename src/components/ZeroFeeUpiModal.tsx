@@ -298,18 +298,18 @@ export const ZeroFeeUpiModal: React.FC<ZeroFeeUpiModalProps> = ({
 
   return (
     <div
-      className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/75 backdrop-blur-xs p-3 sm:p-5 overflow-y-auto"
+      className="fixed inset-0 z-[10000] block overflow-y-auto bg-black/80 p-3 sm:p-5"
       role="dialog"
       aria-modal="true"
       aria-labelledby="zero-fee-upi-modal-title"
       onClick={onClose}
     >
       <div
-        className="my-auto flex max-h-[90dvh] w-full max-w-lg flex-col overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-2xl"
+        className="mx-auto my-2 sm:my-8 block w-full max-w-lg rounded-2xl border border-slate-200 bg-white shadow-2xl"
         onClick={(e) => e.stopPropagation()}
       >
         {/* Header */}
-        <div className="bg-[#0B1F51] px-5 py-4 text-white flex items-start justify-between gap-3 shrink-0">
+        <div className="rounded-t-2xl bg-[#0B1F51] px-5 py-4 text-white flex items-start justify-between gap-3">
           <div className="min-w-0">
             <p className="text-xs font-semibold text-[#FF9A4D]">
               Zero-Fee Custom UPI · PhonePe / GPay / Paytm
@@ -331,8 +331,8 @@ export const ZeroFeeUpiModal: React.FC<ZeroFeeUpiModalProps> = ({
           </button>
         </div>
 
-        {/* Scrollable Content */}
-        <div className="overflow-y-auto p-5 space-y-4">
+        {/* Content */}
+        <div className="p-5 pb-7 space-y-4">
           {/* Amount & Plan Banner */}
           <div className="rounded-xl border border-slate-200 bg-slate-50 px-4 py-3 flex items-center justify-between gap-3">
             <div className="min-w-0">

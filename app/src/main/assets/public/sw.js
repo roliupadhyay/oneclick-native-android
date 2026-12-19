@@ -87,7 +87,7 @@ define(['./workbox-43e44e5a'], (function (workbox) { 'use strict';
     "revision": "1c6d2cccefaf03e671a12095c21957eb"
   }, {
     "url": "index.html",
-    "revision": "b93bffa088dbf2f0ecc7e77e163767d0"
+    "revision": "adee1ed3c32ae507207ef70882842b05"
   }, {
     "url": "icon.svg",
     "revision": "615820d6965d2ddc31e6bf845ba1846c"
@@ -110,31 +110,31 @@ define(['./workbox-43e44e5a'], (function (workbox) { 'use strict';
     "url": "src/assets/images/fiber_router_home_1796659507144.jpg",
     "revision": "5a197a0b3969c4010ecf99c3f9aad1de"
   }, {
-    "url": "assets/menu-AKTMPlz5.js",
+    "url": "assets/menu-CWpp6azs.js",
     "revision": null
   }, {
-    "url": "assets/index-BrT7S3wp.css",
+    "url": "assets/index-DUdA-MOj.css",
     "revision": null
   }, {
-    "url": "assets/index-4MyupRff.js",
+    "url": "assets/index-CQR1zDJY.js",
     "revision": null
   }, {
-    "url": "assets/dualCustomerOtp-LxHfvT-Q.js",
+    "url": "assets/dualCustomerOtp-mHfFdy2J.js",
     "revision": null
   }, {
-    "url": "assets/PaymentModal-CFR7I19U.js",
+    "url": "assets/PaymentModal-AmRfW7Qa.js",
     "revision": null
   }, {
-    "url": "assets/PaymentAuthModal-kCfQGTaO.js",
+    "url": "assets/PaymentAuthModal-Blez3m9K.js",
     "revision": null
   }, {
-    "url": "assets/OperatorPortal-IvQIECEy.js",
+    "url": "assets/OperatorPortal-DVovN9Wx.js",
     "revision": null
   }, {
-    "url": "assets/InvoiceModal-BAyw2EVE.js",
+    "url": "assets/InvoiceModal-BSZMUdAT.js",
     "revision": null
   }, {
-    "url": "assets/CustomerApp-CTctSYYY.js",
+    "url": "assets/CustomerApp-CGdCN1Nq.js",
     "revision": null
   }, {
     "url": "assets/aistudio/image_bac30e5f.png",
@@ -180,6 +180,9 @@ define(['./workbox-43e44e5a'], (function (workbox) { 'use strict';
     "revision": null
   }, {
     "url": "assets/aistudio/image_0d657e07.png",
+    "revision": null
+  }, {
+    "url": "assets/aistudio/Screenshot_2026-12-20-00-27-38-69_b859036e9805527b3deb73e7bedd6075_ade50955.jpg",
     "revision": null
   }, {
     "url": "assets/aistudio/Screenshot_2026-12-19-21-24-36-35_b859036e9805527b3deb73e7bedd6075_d76a766e.jpg",

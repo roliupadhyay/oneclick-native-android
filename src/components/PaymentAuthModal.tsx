@@ -558,14 +558,14 @@ export const PaymentAuthModal: React.FC<PaymentAuthModalProps> = ({
       role="dialog"
       aria-modal="true"
       aria-labelledby="customer-login-modal-title"
-      className="fixed inset-0 z-50 flex items-start sm:items-center justify-center overflow-y-auto pt-4 pb-10 px-3 sm:px-4 bg-black/75 backdrop-blur-sm animate-fade-in"
+      className="fixed inset-0 z-[9999] block overflow-y-auto bg-black/80 px-3 py-5 sm:p-6 animate-fade-in"
     >
       {/* Hidden container for Firebase Phone Auth invisible reCAPTCHA */}
       <div id={RECAPTCHA_CONTAINER_ID} className="hidden" />
 
-      <div className="relative w-full max-w-md max-h-[90vh] overflow-y-auto overscroll-contain rounded-2xl border border-slate-700 bg-[#0B132B] shadow-2xl text-slate-100">
-        {/* Sticky Compact Top Header Bar */}
-        <div className="sticky top-0 z-20 flex items-center justify-between border-b border-slate-800 px-4 py-2 bg-slate-900/95 backdrop-blur-md">
+      <div className="relative mx-auto my-2 sm:my-8 block w-full max-w-md rounded-2xl border border-slate-700 bg-[#0B132B] shadow-2xl text-slate-100">
+        {/* Compact Top Header Bar */}
+        <div className="flex items-center justify-between rounded-t-2xl border-b border-slate-800 px-4 py-2.5 bg-[#081024]">
           <button
             type="button"
             onClick={onClose}
@@ -592,7 +592,7 @@ export const PaymentAuthModal: React.FC<PaymentAuthModalProps> = ({
         </div>
 
         {/* Compact Brand + Live Server Time Strip */}
-        <div className="border-b border-slate-800 py-2 px-4 bg-slate-900/60 flex items-center justify-between gap-2">
+        <div className="border-b border-slate-800 py-2 px-4 bg-[#0D1734] flex items-center justify-between gap-2">
           <OneClickLogo variant="dark" compact />
           <div className="flex items-center gap-1.5 shrink-0">
             <span className="hidden xs:inline text-[10px] font-semibold uppercase tracking-wider text-slate-400">
@@ -602,8 +602,8 @@ export const PaymentAuthModal: React.FC<PaymentAuthModalProps> = ({
           </div>
         </div>
 
-        {/* Scrollable Body with Bottom Safe Clearance */}
-        <div className="relative p-5 pb-10 space-y-3.5">
+        {/* Body with Bottom Safe Clearance */}
+        <div className="relative p-5 pb-8 space-y-3.5">
           {paymentTitle && (
             <div className="rounded-xl border border-orange-500/30 bg-orange-500/10 px-3.5 py-2.5 space-y-0.5">
               <p className="text-xs font-bold text-orange-200">{paymentTitle}</p>

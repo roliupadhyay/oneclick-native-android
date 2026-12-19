@@ -349,14 +349,14 @@ export const FloatingDownloadAppBanner: React.FC = () => {
 
       {showGuide && (
         <div
-          className="fixed inset-0 z-[90] flex items-center justify-center bg-[#030712]/80 backdrop-blur-md p-3 sm:p-4 pb-safe no-print"
+          className="fixed inset-0 z-[9999] block overflow-y-auto bg-[#030712]/85 p-3 sm:p-6 pb-safe no-print"
           role="dialog"
           aria-modal="true"
           aria-labelledby="floating-app-install-title"
           onClick={() => setShowGuide(false)}
         >
           <div
-            className="w-full max-w-md rounded-3xl border border-slate-700/70 bg-[#0F1C3F]/95 p-5 sm:p-6 text-white shadow-2xl backdrop-blur-xl"
+            className="mx-auto my-2 sm:my-6 block w-full max-w-md rounded-3xl border border-slate-700/70 bg-[#0F1C3F] p-5 sm:p-6 text-white shadow-2xl"
             onClick={(e) => e.stopPropagation()}
           >
             <div className="flex items-start justify-between gap-3">

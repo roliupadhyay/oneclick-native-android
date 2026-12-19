@@ -2416,7 +2416,7 @@ export const OperatorPortal: React.FC<OperatorPortalProps> = ({
           </div>
         </header>
 
-        <main className="relative flex-1 flex items-start sm:items-center justify-center px-3.5 py-4 sm:p-8 overflow-y-auto pt-4 pb-10">
+        <main className="relative flex-1 px-3.5 py-5 sm:p-8">
           {/* Subtle Ambient Radial Glows behind the Login Card */}
           <div
             aria-hidden="true"
@@ -2427,8 +2427,8 @@ export const OperatorPortal: React.FC<OperatorPortalProps> = ({
             className="pointer-events-none absolute -bottom-24 right-1/4 h-72 w-72 sm:h-96 sm:w-96 rounded-full bg-orange-500/15 blur-[115px]"
           />
 
-          {/* Scrollable Dark Card */}
-          <div className="relative z-10 w-full max-w-md max-h-[90vh] overflow-y-auto overscroll-contain rounded-2xl bg-[#0F1C3F]/95 backdrop-blur-xl border border-slate-700/60 shadow-2xl shadow-black/50 p-5 pb-10 space-y-3.5">
+          {/* Full-Height WebView-Safe Dark Card */}
+          <div className="relative z-10 mx-auto my-2 sm:my-6 block w-full max-w-md rounded-2xl bg-[#0F1C3F] border border-slate-700/60 shadow-2xl shadow-black/50 p-5 pb-8 space-y-4">
             {/* Subtle top luminous accent hairline */}
             <div
               aria-hidden="true"

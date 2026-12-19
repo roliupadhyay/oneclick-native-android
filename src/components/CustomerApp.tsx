@@ -1467,7 +1467,7 @@ export const CustomerApp: React.FC<CustomerAppProps> = ({
       {mobileNavOpen && (
         <div className="lg:hidden fixed inset-0 z-50 flex no-print" role="dialog" aria-modal="true" aria-label="Navigation menu">
           <div
-            className="fixed inset-0 bg-[#020617]/75 backdrop-blur-xs"
+            className="fixed inset-0 bg-[#020617]/80"
             onClick={() => setMobileNavOpen(false)}
           />
           <div className="relative z-10 w-72 max-w-[84vw] h-full shadow-2xl">
@@ -1489,7 +1489,7 @@ export const CustomerApp: React.FC<CustomerAppProps> = ({
         />
 
         {/* Top Bar — Clean Single Row */}
-        <header className="sticky top-0 z-20 pt-safe pl-safe pr-safe border-b border-slate-800/80 bg-[#060D1F]/90 backdrop-blur-xl no-print">
+        <header className="sticky top-0 z-20 pt-safe pl-safe pr-safe border-b border-slate-800/80 bg-[#060D1F] no-print">
           <div className="mx-auto flex min-h-[58px] sm:h-16 max-w-6xl items-center justify-between gap-2 sm:gap-4 px-3 sm:px-6 lg:px-8">
             <div className="flex items-center gap-2.5 sm:gap-3 min-w-0">
               <button
@@ -1636,7 +1636,7 @@ export const CustomerApp: React.FC<CustomerAppProps> = ({
           {/* AUTHENTICATION SCREEN — SINGLE SMART INPUT (USER ID OR MOBILE) + INLINE HEADLESS WHATSAPP OTP */}
           {!customer && (
             <div className="mx-auto max-w-md relative">
-              <div className="relative max-h-[90vh] overflow-y-auto overscroll-contain rounded-2xl border border-slate-700/60 bg-[#0F1C3F]/95 backdrop-blur-xl p-5 pb-10 space-y-4 shadow-[0_24px_80px_rgba(2,6,23,0.7)]">
+              <div className="relative block w-full rounded-2xl border border-slate-700/60 bg-[#0F1C3F] p-5 pb-8 space-y-4 shadow-[0_24px_80px_rgba(2,6,23,0.7)]">
                 <div className="flex items-center justify-between gap-2 pb-1.5 border-b border-slate-800/80">
                   <div id={PORTAL_RECAPTCHA_ID} className="hidden" />
                   <div className="flex items-center gap-2.5 min-w-0">
@@ -4293,12 +4293,12 @@ export const CustomerApp: React.FC<CustomerAppProps> = ({
         {/* Header Notification Center Drawer/Modal */}
         {notificationDrawerOpen && customer && (
           <div
-            className="fixed inset-0 z-[94] flex items-center justify-center bg-black/75 backdrop-blur-sm p-3 sm:p-6 pb-safe no-print"
+            className="fixed inset-0 z-[9999] block overflow-y-auto bg-black/80 p-3 sm:p-6 pb-safe no-print"
             role="dialog"
             aria-modal="true"
             onClick={() => setNotificationDrawerOpen(false)}
           >
-            <div onClick={(e) => e.stopPropagation()} className="w-full max-w-3xl">
+            <div onClick={(e) => e.stopPropagation()} className="mx-auto my-2 sm:my-6 block w-full max-w-3xl">
               <CustomerNotificationCenter
                 customer={customer}
                 mode="modal"

@@ -108,14 +108,14 @@ export const PWAInstallButton: React.FC<PWAInstallButtonProps> = ({ variant = 'd
 
       {showGuide && (
         <div
-          className="fixed inset-0 z-[90] flex items-center justify-center bg-[#030712]/85 backdrop-blur-md p-3 sm:p-4 pb-safe no-print"
+          className="fixed inset-0 z-[9999] block overflow-y-auto bg-[#030712]/85 p-3 sm:p-6 pb-safe no-print"
           role="dialog"
           aria-modal="true"
           aria-labelledby="pwa-install-title"
           onClick={() => setShowGuide(false)}
         >
           <div
-            className="max-h-[92dvh] w-full max-w-md overflow-y-auto rounded-3xl border border-cyan-500/40 bg-gradient-to-b from-[#0B1F51] via-[#091538] to-[#060D1F] p-5 sm:p-6 text-white shadow-2xl shadow-black/80 backdrop-blur-xl space-y-4"
+            className="mx-auto my-2 sm:my-6 block w-full max-w-md rounded-3xl border border-cyan-500/40 bg-[#091538] p-5 sm:p-6 text-white shadow-2xl shadow-black/80 space-y-4"
             onClick={(e) => e.stopPropagation()}
           >
             <div className="flex items-start justify-between gap-3 pt-1">
