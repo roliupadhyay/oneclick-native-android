@@ -558,14 +558,14 @@ export const PaymentAuthModal: React.FC<PaymentAuthModalProps> = ({
       role="dialog"
       aria-modal="true"
       aria-labelledby="customer-login-modal-title"
-      className="fixed inset-0 z-50 flex items-start justify-center pt-4 pb-8 px-4 overflow-y-auto bg-black/75 backdrop-blur-sm animate-fade-in"
+      className="fixed inset-0 z-50 flex items-start sm:items-center justify-center overflow-y-auto pt-6 pb-10 px-4 bg-black/75 backdrop-blur-sm animate-fade-in"
     >
       {/* Hidden container for Firebase Phone Auth invisible reCAPTCHA */}
       <div id={RECAPTCHA_CONTAINER_ID} className="hidden" />
 
-      <div className="relative w-full max-w-lg rounded-3xl border border-slate-700 bg-[#0B132B] shadow-2xl overflow-hidden text-slate-100 my-auto">
+      <div className="relative w-full max-w-lg max-h-[90vh] overflow-y-auto overscroll-contain rounded-2xl sm:rounded-3xl border border-slate-700 bg-[#0B132B] shadow-2xl text-slate-100 my-auto">
         {/* Sticky Top Header Bar */}
-        <div className="sticky top-0 z-20 flex items-center justify-between border-b border-slate-800 px-4 sm:px-6 py-3.5 bg-slate-900/95 backdrop-blur-md">
+        <div className="sticky top-0 z-20 flex items-center justify-between border-b border-slate-800 px-4 sm:px-6 py-3 bg-slate-900/95 backdrop-blur-md">
           <button
             type="button"
             onClick={onClose}
@@ -587,31 +587,28 @@ export const PaymentAuthModal: React.FC<PaymentAuthModalProps> = ({
         </div>
 
         {/* Header */}
-        <div className="border-b border-slate-800 p-4 sm:p-6 bg-gradient-to-r from-slate-900 to-[#0B132B] flex flex-col sm:flex-row items-center sm:items-start justify-between gap-3">
-          <div className="flex flex-col items-center sm:items-start text-center sm:text-left flex-1">
+        <div className="border-b border-slate-800 py-2.5 px-4 sm:px-6 bg-gradient-to-r from-slate-900 to-[#0B132B] flex items-center justify-between gap-3">
+          <div className="flex items-center gap-3 min-w-0">
             <OneClickLogo variant="dark" compact showSubtext />
-            <h2
-              id="customer-login-modal-title"
-              className="mt-2.5 font-display text-lg sm:text-xl font-bold tracking-tight text-white"
-            >
-              {verifiedCustomer ? 'Confirm Customer Details' : 'Customer Login'}
-            </h2>
-            <p className="mt-1 text-xs sm:text-sm text-slate-300 leading-relaxed">
-              {verifiedCustomer
-                ? 'Verify your account details below and proceed directly to Final Payment.'
-                : 'Sign in instantly via WhatsApp OTP, Mobile SMS, or Email OTP using your registered User ID, Mobile, or Email.'}
-            </p>
-            <div className="mt-2.5 flex flex-wrap items-center justify-center sm:justify-start gap-2">
-              <span className="text-[10px] font-semibold uppercase tracking-wider text-slate-400 whitespace-nowrap">
-                Live Server Time (IST)
-              </span>
-              <LiveClockBadge variant="dark-header" />
+            <div className="min-w-0 leading-tight">
+              <h2
+                id="customer-login-modal-title"
+                className="font-display text-sm sm:text-base font-bold tracking-tight text-white truncate"
+              >
+                {verifiedCustomer ? 'Confirm Customer Details' : 'Customer Login'}
+              </h2>
+              <div className="flex items-center gap-2 pt-0.5">
+                <span className="text-[10px] font-semibold uppercase tracking-wider text-slate-400 whitespace-nowrap">
+                  Live Server Time (IST)
+                </span>
+                <LiveClockBadge variant="dark-header" className="!py-0 !px-1.5 !text-[10px]" />
+              </div>
             </div>
           </div>
         </div>
 
         {/* Body */}
-        <div className="relative max-h-[80vh] overflow-y-auto p-5 sm:p-6 pb-safe space-y-5">
+        <div className="relative p-4 sm:p-6 pb-safe space-y-4">
           {paymentTitle && (
             <div className="rounded-2xl border border-orange-500/30 bg-orange-500/10 px-4 py-3 space-y-0.5">
               <p className="text-xs sm:text-sm font-bold text-orange-200">{paymentTitle}</p>
