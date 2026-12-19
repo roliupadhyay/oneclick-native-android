@@ -1,6 +1,8 @@
 package com.example.data
 
 import android.content.Context
+import android.net.ConnectivityManager
+import android.net.NetworkCapabilities
 import android.os.Build
 import android.util.Log
 import com.example.R
@@ -27,7 +29,9 @@ import okhttp3.Request
 import okhttp3.RequestBody.Companion.toRequestBody
 import org.json.JSONArray
 import org.json.JSONObject
+import java.io.IOException
 import java.net.URLEncoder
+import java.net.UnknownHostException
 import java.security.MessageDigest
 import java.text.SimpleDateFormat
 import java.util.Date
@@ -45,6 +49,18 @@ class OneClickFirestoreBackend(context: Context) {
             .connectTimeout(10, TimeUnit.SECONDS)
             .readTimeout(10, TimeUnit.SECONDS)
             .build()
+    }
+
+    private fun isNetworkAvailable(): Boolean {
+        return try {
+            val cm = appContext.getSystemService(Context.CONNECTIVITY_SERVICE) as? ConnectivityManager
+                ?: return false
+            val activeNetwork = cm.activeNetwork ?: return false
+            val caps = cm.getNetworkCapabilities(activeNetwork) ?: return false
+            caps.hasCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET)
+        } catch (_: Exception) {
+            false
+        }
     }
 
     @Volatile
@@ -783,6 +799,10 @@ class OneClickFirestoreBackend(context: Context) {
     }
 
     suspend fun fetchLiveNoticesViaRest(): List<PushAlert> = withContext(Dispatchers.IO) {
+        if (!isNetworkAvailable()) {
+            Log.d(TAG, "REST notices fetch skipped: no active network")
+            return@withContext emptyList()
+        }
         val collected = LinkedHashMap<String, PushAlert>()
         for (collection in listOf(COLLECTION_NOTICES, COLLECTION_NETWORK_ALERTS)) {
             try {
@@ -902,6 +922,10 @@ class OneClickFirestoreBackend(context: Context) {
     }
 
     private suspend fun fetchAndroidUpdateConfigViaRest(): Result<AndroidUpdateConfig> = withContext(Dispatchers.IO) {
+        if (!isNetworkAvailable()) {
+            Log.d(TAG, "REST android_update fetch skipped: no active network")
+            return@withContext Result.failure(IOException("No active network connection"))
+        }
         try {
             val url = "${ANDROID_UPDATE_REST_ENDPOINT}?t=${System.currentTimeMillis()}"
             val request = Request.Builder()
@@ -925,8 +949,14 @@ class OneClickFirestoreBackend(context: Context) {
                 val fields = root.optJSONObject("fields") ?: JSONObject()
                 Result.success(parseAndroidUpdateRestFields(fields))
             }
+        } catch (e: UnknownHostException) {
+            Log.d(TAG, "REST android_update DNS unavailable (offline or unreachable): ${e.message}")
+            Result.failure(e)
+        } catch (e: IOException) {
+            Log.d(TAG, "REST android_update network request deferred: ${e.message}")
+            Result.failure(e)
         } catch (e: Exception) {
-            Log.e(TAG, "REST android_update fetch failed: ${e.message}", e)
+            Log.w(TAG, "REST android_update fetch failed: ${e.message}")
             Result.failure(e)
         }
     }
