@@ -1,0 +1,377 @@
+bhakti20_tp	PPPoE	Residential	other	Bhakti Bharat Gaikar	Laxmi palace a wing 3rd floor room 20 beside tai nana building Hanuman nagar,	kalyan	kalyan	NA	Kalyan	ULTRANET	abcd@gmail.com	7208353862	NA	ict_30Mbps_30days	onecick_zone	FTTH	
+2	10181424	mishra106_tp	PPPoE	Residential	other	Indreshchandra Rajmani Mishra	Sai height recidency opposite Dashrath plaza, near twinkle apartment kailash nagar,	kalyan	kalyan	NA	Kalyan	ULTRANET	abcd@gmail.com	9987422128	NA	ict_50Mbps_30days	onecick_zone	FTTH	
+3	10567762	pramodkumar_tp	PPPoE	Residential	other	Pramod Kumar	laxmi dham a wing 204 chinchpada parmeshwar back side,	kalyan	kalyan	NA	Kalyan	ULTRANET	abcd@gmail.com	9004412897	NA	ict_60Mbps_90days	onecick_zone	FTTH	
+4	10525879	shantanu_tp	PPPoE	Residential	owned	Shantanu Pramod Chandekar	1802 rai aragya e wing 100fit road,	kalyan	kalyan	1802	Kalyan	ULTRANET	abcd@gmail.com	8928542785	NA	ict_60Mbps_90days	onecick_zone	FTTH	
+5	10566549	anildagale_tp	PPPoE	Residential	other	Anil Dagale	Lambodar chwl bhagwan nagar,	kalyan	kalyan	NA	Kalyan	ULTRANET	abcd@gmail.com	9623208868	NA	ict_50Mbps_30days	onecick_zone	FTTH	
+6	10534445	un_gaurav	PPPoE	Residential	other	Gaurav Chauhan	G2 shiv durga apartment, near anugraha tower chinchpada,	kalyan	kalyan	2	Kalyan	ULTRANET	gkchauhan1408@gmail.com	9156773785	NA	ict_50Mbps_30days	onecick_zone	FTTH	
+7	10244814	rupsa_tp	PPPoE	Residential	other	Rupsa Manik Naskar	Om gajanan smbe side chetan book depo 4th floor b wing 401,	kalyan	kalyan	NA	Kalyan	ULTRANET	abcd@gmail.com	7304156798	NA	ict_50Mbps_30days	onecick_zone	Copper	
+8	10319639	anand702_tp	PPPoE	Residential	other	Anand Surwade	702/a wing satkar apartment a wing near saket college chinchpada,	VIJAYNAGAR	satakr apt	702	Kalyan	ULTRANET	abcd@gmail.com	8652694344	NA	ict_50Mbps_90days	onecick_zone	FTTH	
+9	10414179	jayeshgaikwad_tp	PPPoE	Residential	other	Jayesh Gaikwad	krish bar near,	kalyan	kalyan	1	Kalyan	ULTRANET	abcd@gmail.com	8010594475	NA	ict_100Mbps_30days	onecick_zone	FTTH	
+10	10452959	ASPIRARE_TP	PPPoE	Residential	other	Vikas Jha	SBFC 1st Floor Kripa Chambers, Katemanivali Chowk, Kalyan East KALYAN, MAHARASHTRA, 421306,	kalyan	kalyan	1	Kalyan	ULTRANET	helpdesk@aspirare.in	8861528713	NA	ict_50Mbps_30days	onecick_zone	FTTH	
+11	10511166	yogesh301_tp	PPPoE	Residential	other	Yogesh Gaikwad	Vijay nagar,	kalyan	kalyan	301	Kalyan	ULTRANET	abcd@gmail.com	8080808080	NA	prepaid	onecick_zone	FTTH	
+12	10278950	himanshu504_tp	PPPoE	Residential	other	Himanshu Yadav	504/ sahara elite building, cheroba chwok 100fit road chinchpada road kalyan,	kalyan	kalyan	504	Kalyan	ULTRANET	abcd@gmail.com	7985286401	NA	ict_100Mbps_30days	onecick_zone	FTTH	
+13	10492955	anil804_tp	PPPoE	Residential	other	Anil Antre	100fit road,	kalyan	kalyan	804	Kalyan	ULTRANET	anilantre92@gmail.com	9130210902	NA	ict_60Mbps_30days	onecick_zone	FTTH	
+14	10317367	vivek_tp	PPPoE	Residential	other	Vivek Pillai	Triveni tower 201,	kalyan	kalyan	NA	Kalyan	ULTRANET	abcd@gmail.com	8080808080	NA	ict_100Mbps_30days	onecick_zone	FTTH	
+15	10578419	anurag_click	PPPoE	Residential	other	Anurag Dubey	Shop bhagyshri darshan opposite sairachna,	kalyan	kalyan	NA	Kalyan	ULTRANET	abcd@gmail.com	8097949714	NA	ict_100Mbps_30days	onecick_zone	FTTH	
+16	10490306	hariparkashdubey	PPPoE	Residential	other	Hari prakash Dubey	Saroja collection, nana pawshe chwok kolsewadi,	kalyan	kalyan	NA	Kalyan	ULTRANET	abcd@gmail.com	8080808080	NA	ict_20Mbps_180days	onecick_zone	FTTH	
+17	10405811	nikita105_tp	PPPoE	Residential	other	Nikita Andez	Anugraha tower,	kalyan	kalyan	101	Kalyan	ULTRANET	abcd@gmail.com	8080808080	NA	ict_100Mbps_30days	onecick_zone	FTTH	
+18	10137867	deepakwaje_tp	PPPoE	Residential	owned	Deepak Waje	Sai gurudatta Apartment ,Room no-201, 2nd floor , behind atul desi bar, near jarimari hospital, shivaji colony road, kolsewadi,	kalyan	kalyan	201	Kalyan	ULTRANET	abcd@gmail.com	9892739044	NA	ict_60Mbps_30days	onecick_zone	FTTH	
+19	10515869	manish02_tp	PPPoE	Residential	other	Manish Nitnaware	Jm apt neeche gala,	dombivli	Gaondevi arcade	NA	Kalyan	ULTRANET	Abc@gmail.com	9860399497	NA	ict_40Mbps_30days	onecick_zone	FTTH	
+20	10293822	un_gauri	PPPoE	Residential	other	Gauri Chavhan	A wing 403 rai paradise shankar pawshe road katemanevali kalyan east,	kalyan	kalyan	403	Kalyan	ULTRANET	abcd@gmail.com	8262812663	NA	ict_50Mbps_30days	onecick_zone	FTTH	
+21	10204833	swatikitchen	PPPoE	Residential	other	Swati Adhav	Swati kitchen opposite gurukrupa hotel kolsewadi road,	kalyan	kalyan	1	Kalyan	ULTRANET	abcd@gmail.com	9004846183	NA	ict_50Mbps_30days	onecick_zone	FTTH	
+22	10428031	nagesh303_tp	PPPoE	Residential	other	Nagesh Gaikwad	303- shiv shankar apartment near ideal english high school katemanevali kalyan east,	kalyan	kalyan	NA	Kalyan	ULTRANET	abcd@gmail.com	9987491501	NA	ict_50Mbps_30days	onecick_zone	FTTH	
+23	10582017	siddhi_tp	PPPoE	Residential	other	Siddhi Nardhekar	Lambodar chwl bhagwan nagar,	kalyan	kalyan	NA	Kalyan	ULTRANET	abcd@gmail.com	7715919481	NA	ict_50Mbps_30days	onecick_zone	FTTH	
+24	10538036	prabhakar_tp	PPPoE	Residential	owned	Prabhakar Harikrishna Raut	Gopal krishna park 104 b wing near Krishna paradise 100fit road,	kalyan	kalyan	104	Kalyan	ULTRANET	abcd@gmail.com	8097942842	NA	ict_50Mbps_30days	onecick_zone	FTTH	
+25	10122899	kartikeya_tp	PPPoE	Residential	other	Kartikeya Tiwari	Kalpana heights 202 opposite satkar tower chinchpada road near saket college,	kalyan	kalyan	202	Kalyan	ULTRANET	abcd@gmail.com	9137992491	NA	ict_100Mbps_30days	onecick_zone	FTTH	
+26	10355189	un_gayatrib	PPPoE	Residential	other	Gayatri Bhusari	krishna kunj back side sumit neboiur,	kalyan	kalyan	NA	Kalyan	ULTRANET	abcd@gmail.com	8169040471	NA	ict_20Mbps_90days	onecick_zone	Copper	
+27	10533267	un_pratiksharma	PPPoE	Residential	other	Pratik Sharma	Rai paradise 1201,	kalyan	rai paradise	1201	Kalyan	ULTRANET	abcd@gmail.com	8080808080	NA	ict_50Mbps_30days	onecick_zone	FTTH	
+28	10583136	anjali_01	PPPoE	Residential	other	Anjali Yadav	Xxx,	kalyan	kalyan	NA	Kalyan	ULTRANET	abcd@gmail.com	8291887144	NA	ict_75mbps_30days	onecick_zone	FTTH	
+29	10371476	akshay_gaikwad	PPPoE	Residential	other	Akshay Gaikwad	adarsh colony kd clg back side,	kalyan	kalyan	NA	Kalyan	ULTRANET	abcd@gmail.com	9821212239	NA	ict_200Mbps_30days	onecick_zone	FTTH	
+30	10272302	shubhammishra_click	PPPoE	Residential	other	Shubham Mishra	Classic bldg shop no 1 kailash nagar katemanevali kalyan east,	kalyan	kalyan	NA	Kalyan	ULTRANET	abcd@gmail.com	8976645021	NA	ict_50Mbps_30days	onecick_zone	FTTH	
+31	10272811	suyog1804	PPPoE	Residential	other	Suyog Joshi	Rai tulip 1804 100 fit road,	kalyan	kalyan	1804	Kalyan	ULTRANET	abcd@gmail.com	9619190542	NA	ict_100Mbps_30days	onecick_zone	FTTH	
+32	10360679	riteshsingh_tp	PPPoE	Residential	other	RITESH SINGH	C4-5 chwl mayur society opposite heritage english school,	kalyan	kalyan	5	Kalyan	ULTRANET	abcd@gmail.com	9372005026	NA	ict_50Mbps_30days	onecick_zone	FTTH	
+33	10489579	sanjiv301_tp	PPPoE	Residential	other	Sanjiv Hazra	301/b ram shyam apartment opposite luvdeep apartment Hanuman Nagar katemanevali kalyan east,	kalyan	kalyan	301	Kalyan	ULTRANET	abcd@gmail.com	9930404279	NA	ict_100Mbps_30days	onecick_zone	FTTH	
+34	10294911	krishna97_tp	PPPoE	Residential	other	Krishna Naik	Shop no 3 mangeshi sanskar near kdmc office gas company road chinchpada khadegowali,	kalyan	Khadegolwali	3	Kalyan	ULTRANET	abcd@gmail.com	9765083465	NA	ict_50Mbps_30days	onecick_zone	FTTH	
+35	10265269	shashi402_tp	PPPoE	Residential	other	Shashi Gupta	Gajanan icon b wing 402 near gas company road chinchpada,	Gajanan icon	Gajanan icon	402	Kalyan	ULTRANET	abcd@gmail.com	9029876706	NA	ict_100Mbps_90days	onecick_zone	FTTH	
+36	10173318	jeebr_1	PPPoE	Residential	other	Ajay Jadhav	Fedlbank shop no 1 beside rebancel balloon cake shop kdmc,	kalyan	kalyan	NA	Kalyan	ULTRANET	abcd@gmail.com	7304742842	NA	prepaid	onecick_zone	FTTH	
+37	10500324	hrutvik_tp	PPPoE	Residential	other	Hrutvik Meshram	Gangagiri apartment 602 opposite prasad hotel katemanevali kalyan east,	kalyan	kalyan	602	Kalyan	ULTRANET	abcd@gmail.com	9869658002	NA	ict_50Mbps_30days	onecick_zone	FTTH	
+38	10446377	meena10_tp	PPPoE	Residential	owned	Meena Redline	Chwl no 2 room no 10 parivartan society near new dutt krupa building Hanuman nagar katemanevali kalyan east,	kalyan	kalyan	10	Kalyan	ULTRANET	abcd@gmail.com	9029295946	NA	ict_50Mbps_30days	onecick_zone	FTTH	
+39	10440877	shurti202_tp	PPPoE	Residential	owned	Shruti S Nimje	Jai vaishnavi park room non 202 A wing Tisgoan pada kalyan east,	kalyan	kalyan	202	Kalyan	ULTRANET	abcd@gmail.com	916710384	NA	ict_50Mbps_30days	onecick_zone	FTTH	
+40	10110266	un_sakshi	PPPoE	Residential	other	Sakshi Tripathi	Madhuban society b wing 204 near pandey bhawan chinchpada road katemanevali kalyan,	kalyan	kalyan	204	Kalyan	ULTRANET	abcd@gmail.com	9324301595	NA	ict_20Mbps_30days	onecick_zone	FTTH	
+41	10586776	kiran406_tp	PPPoE	Residential	owned	Kiran Kamble	C-406 mangeshi sanskar, gas company road chinchpada khadegowali kalyan east,	kalyan	Khadegolwali	406	Kalyan	ULTRANET	abcd@gmail.com	9545668558	NA	ict_60Mbps_90days	onecick_zone	Copper	
+42	10478363	vaibhav21_tp	PPPoE	Residential	owned	VAIBHAV NIRANJAN MAKERI	OM BALAJI APT, A WING , 21 ROOM NO , CHINCHPADA ROAD KALYAN EAST,	kalyan	kalyan	21	Kalyan	ULTRANET	vaibhavmakeriwork@gmail.com	7977703667	NA	ict_50Mbps_30days	onecick_zone	Copper	
+43	10324760	poonamsingh_tp	PPPoE	Residential	other	Poonam Singh	501- shubham paradise A wing kailash nagar katemanevali kalyan east,	kalyan	kalyan	501	Kalyan	ULTRANET	abcd@gmail.com	8806889821	NA	ict_100Mbps_90days	onecick_zone	Copper	
+44	10296894	sudha_tp	PPPoE	Residential	owned	Sudha Nayak	shivaji colony,	kalyan	kalyan	NA	Kalyan	ULTRANET	abcd@gmail.com	8080808080	NA	ict_50Mbps_30days	onecick_zone	FTTH	
+45	10142410	vasudev_tp	PPPoE	Residential	owned	Vasudev Chowkekar	Sai rachna b wing 202 Hanuman nagar near krish bar,	kalyan	kalyan	202	Kalyan	ULTRANET	abcd@gmail.com	9321754689	NA	ict_50Mbps_30days	onecick_zone	Copper	
+46	10594215	ashish1602_tp	PPPoE	Residential	other	Ashish Nandanwar	Rai Tulip 1602 100fit road,	kalyan	Krishana paradise 100 feet road	1602	Kalyan	ULTRANET	abcd@gmail.com	9766555512	NA	ict_100Mbps_30days	onecick_zone	FTTH	
+47	10428824	narendra02_tp	PPPoE	Residential	owned	Narendra Pathak	shop no 2 sadguru apartment near Domino's chinchpada road,	kalyan	kalyan	NA	Kalyan	ULTRANET	abcd@gmail.com	8369473265	NA	ict_25Mbps_30days	onecick_zone	FTTH	
+48	10306574	artigupta_tp	PPPoE	Residential	other	Arti Gupta	Rai paradise d wing 502 shankar pawshe road Kailash Nagar katemanevali kalyan east,	kalyan	kalyan	502	Kalyan	ULTRANET	abcd@gmail.com	9892494455	NA	ict_50Mbps_30days	onecick_zone	Copper	
+49	10587615	prakash503_tp	PPPoE	Residential	other	Prakash Upadhyay	Satkar tower A wing 503,	dombivali	Gajanan chowk	A503	Kalyan	ULTRANET	Abc@gmail.com	8424035257	NA	ict_50Mbps_90days	onecick_zone	FTTH	
+50	10459029	mangeshshinde_tp	PPPoE	Residential	other	Mangesh Shinde	Shankar pawshe road,	kalyan	kalyan	NA	Kalyan	ULTRANET	abcd@gmail.com	8080808080	NA	ict_30Mbps_30days	onecick_zone	Copper	
+51	10594229	un_sachin	PPPoE	Residential	other	Sachin Bholenath patangram	Ganesh bhawan shubham palace opposite right 1st floor Hanuman nagar,	kalyan	kalyan	NA	Kalyan	ULTRANET	abcd@gmail.com	8828434218	NA	ict_30Mbps_30days	onecick_zone	Copper	
+52	10145754	robin_tp	PPPoE	Residential	other	Robin Garzar	11/1 om shiv ganga chs, old ideal school chinchpada road kalyan east,	kalyan	kalyan	11	Kalyan	ULTRANET	abcd@gmail.com	9773004763	NA	ict_100Mbps_180days	onecick_zone	FTTH	
+53	10140693	anita_utekar	PPPoE	Residential	owned	Anita Santosh Utekar	Shop no 30Sadguru apartment near Domino's chinchpada road kalyan east,	kalyan	kalyan	NA	Kalyan	ULTRANET	abcd@gmail.com	8369214055	NA	ict_25Mbps_30days	onecick_zone	Copper	
+54	10382317	pranali101_tp	PPPoE	Residential	owned	Pranali Prakash Raypure	Room no- 101, Yashoda Palace Apt, above GK Mart, opposite Ambernath Jai Hind Bank Saket Harmony, Mhatre Naka, 90 feet road, Chin,	kalyan	kalyan	101	Kalyan	ULTRANET	abcd@gmail.com	9594655038	NA	ict_50Mbps_30days	onecick_zone	FTTH	
+55	10510638	sanjeet002_tp	PPPoE	Residential	owned	Sanjeet Valmiki	Lav kush b wing ground floor 002 bldg near saket college,	kalyan	kalyan	002	Kalyan	ULTRANET	abcd@gmail.com	9867474150	NA	ict_50Mbps_30days	onecick_zone	Copper	
+56	10163109	zeroaircon	PPPoE	Residential	owned	Amar Pawar	Zero Aircon Shubham paradise shop no 13 Kailash Nagar katemanevali kalyan east,	kalyan	kalyan	13	Kalyan	ULTRANET	abcd@gmail.com	9773670871	NA	ict_50Mbps_30days	onecick_zone	Copper	
+57	10342317	akhilesh1304	PPPoE	Residential	owned	Akhilesh Tambe	Rai heritage d wing 1304 near kamladevi college vithalwadi,	kalyan	kalyan	NA	Kalyan	ULTRANET	abcd@gmail.com	8928719413	NA	ict_50Mbps_30days	onecick_zone	Copper	
+58	10460564	ajay203_tp	PPPoE	Residential	other	Ajay Sharma	A wing 203 mangeshi sanskar gas company road chinchpada,	kalyan	kalyan	203	Kalyan	ULTRANET	abcd@gmail.com	8454020270	NA	ict_50Mbps_270days	onecick_zone	FTTH	
+59	10347256	mohini_shukla	PPPoE	Residential	owned	Mohini Shukla	Luvdeep society 209 Raj salon near Hanuman nagar,	kalyan	kalyan	209	Kalyan	ULTRANET	abcd@gmail.com	7506150286	NA	ict_70Mbps_30days	onecick_zone	Copper	
+60	10293760	soham505	PPPoE	Residential	owned	Soham Rahane	satkar tower 505 a wing beside saket height bldg,	kalyan	kalyan	505	Kalyan	ULTRANET	fxshadow1222@gmail.com	9561303318	NA	ict_100Mbps_30days	onecick_zone	FTTH	
+61	10404048	sheela205	PPPoE	Residential	other	Sheela Rao	Saket height bldg no 2 205,	kalyan	kalyan	205	Kalyan	ULTRANET	abcd@gmail.com	9930406728	NA	ict_100Mbps_30days	onecick_zone	Copper	
+62	10360460	harshu_tp	PPPoE	Residential	other	Harshu Sanjay Jadhav	Jay jagdamba society krishna kunj back side,	kalyan	kalyan	NA	Kalyan	ULTRANET	abcd@gmail.com	9920275977	NA	ict_40Mbps_30days	onecick_zone		
+63	10191047	saurabh33_tp	PPPoE	Residential	other	Saurabh Sandip Pawar	B-1 33 Jai ma santoshi complex hanuman nagar katemanevali kalyan east,	kalyan	kalyan	33	Kalyan	ULTRANET	abcd@gmail.com	9702699129	NA	ict_100Mbps_90days	onecick_zone		
+64	10389109	devendra_tp	PPPoE	Residential	other	Devendra Hiralal Prasad	Neeta apartment 103/104 durga mata mandir road katemanevali kalyan east, Kolsewadi	kalyan	kalyan	104	Kalyan	ULTRANET	abcd@gmail.com	9867739176	NA	ict_50Mbps_30days	onecick_zone		
+65	10528761	tejasvi_tp	PPPoE	Residential	other	Tejasvi Sagar More	Parmeshwaram c-002 chinchpada road d Ed college,	kalyan	kalyan	003	Kalyan	ULTRANET	abcd@gmail.com	932181993	NA	ict_50Mbps_30days	onecick_zone		
+66	10414830	avinash104_tp	PPPoE	Residential	other	Avinash Mishra	D104 rameshwaram apts near saket college chinchpada road,	kalyan	kalyan	104	Kalyan	ULTRANET	abcd@gmail.com	8657763640	NA	ict_100Mbps_30days	onecick_zone		
+67	10535919	priyabhoir_tp	PPPoE	Residential	other	Priya Bhoir	Shanti sadan 3rd floor room no 302 khadaan opposite chinchpada road,	kalyan	kalyan	302	Kalyan	ULTRANET	abcd@gmail.com	9321285553	NA	ict_25Mbps_30days	onecick_zone		
+68	10498622	peeyush_tp	PPPoE	Residential	other	Peeyush Sunil Hedaoo	A-3 room no 3 ma santoshi complex hanuman nagar katemanevali kalyan east, Katemanivali - 421306,,	kalyan	kalyan	3	Kalyan	ULTRANET	abcd@gmail.com	766656349	NA	ict_100Mbps_30days	onecick_zone		
+69	10448746	vishalsawant86	PPPoE	Residential	other	Vishal Sawant	Bhagwan nagar chwl no 2 room no 5,	kalyan	kalyan	NA	Kalyan	ULTRANET	abcd@gmail.com	9930873012	NA	ict_40Mbps_180days	onecick_zone		
+70	10239591	deepakm206_tp	PPPoE	Residential	other	Deepak Kumar Mehta	Dutt Krupa bldg old 206 near triveni tower hanuman nagar katemanevali kalyan east,	kalyan	kalyan	206	Kalyan	ULTRANET	abcd@gmail.com	958231304	NA	ict_50Mbps_360days	onecick_zone		
+71	10447117	lbsolution	PPPoE	Corporate	other	L B Solution	No 1 narayan nagar opposite samurai tailor hanuman nagar katemanevali kalyan east,	kalyan	kalyan	1	Kalyan	ULTRANET	abcd@gmail.com	8956813569	NA	ict_50Mbps_30days	onecick_zone		
+72	10194158	mahendra505_tp	PPPoE	Residential	other	Mahendra Mudaliyar	vithu paradise 1st wing 5th 505 floor,	kalyan	kalyan	505	Kalyan	ULTRANET	abcd@gmail.com	9967712639	NA	ict_70Mbps_510days	onecick_zone		
+73	10271028	pravin602_tp	PPPoE	Residential	other	Pravin Mahadev Tikone	Trimurti park bldg no 2 602 near saket college chinchpada road kalyan east,	kalyan	kalyan	602	Kalyan	ULTRANET	abcd@gmail.com	992140224	NA	ict_25Mbps_90days	onecick_zone		
+74	10261621	vinod08_tp	PPPoE	Residential	other	Vinod Bhanushali	Shop no 8 mangeshi sanskar,	kalyan	kalyan	8	Kalyan	ULTRANET	abcd@gmail.com	9892214675	NA	ict_50Mbps_270days	onecick_zone		
+75	10505793	un_bhupesh802	PPPoE	Residential	other	Bhupesh Bhandari	E-802 Rai paradise , near kamladevi college pawshe road kalyan east,	kalyan	kalyan	802	Kalyan	ULTRANET	abcd@gmail.com	7304330825	NA	ict_100Mbps_30days	onecick_zone		
+76	10304940	prasadenterprises	PPPoE	Residential	other	Anup Prasad	pankaj niwas 1st floor room no 5 Prasad enterprises near little flower bldg kolsewadi,	kalyan	kalyan	5	Kalyan	ULTRANET	abcd@gmail.com	9702446335	NA	ict_70Mbps_30days	onecick_zone		
+77	10580231	un_vinay96	PPPoE	Residential	other	Vinay Pandey	Prabhuram society 3rd floor hanuman nagar opposite Manisha gas agency,	kalyan	kalyan	6	Kalyan	ULTRANET	abcd@gmail.com	9653229233	NA	ict_50Mbps_30days	onecick_zone		
+78	10379248	shanju_tp	PPPoE	Residential	other	Daisy Shanju	B - 4 Ground floor Madhuri Happy Home CHS Hanuman Nagar Katemanavli,	kalyan	kalyan	4	Kalyan	ULTRANET	abcd@gmail.com	869294185	NA	ict_50Mbps_30days	onecick_zone		
+79	10557833	rohanrathod_tp	PPPoE	Residential	other	Rohan Rathod	vaishnavi society, vaishnavi park back side Sai Baba nagar katemanevali kalyan east,	kalyan	kalyan	11	Kalyan	ULTRANET	abcd@gmail.com	8879949082	NA	ict_50Mbps_30days	onecick_zone		
+80	10297123	ram_tp	PPPoE	Residential	other	Ram Kharat	13 lambodar housing society bhagwan nagar katemanevali kalyan east,	kalyan	kalyan	13	Kalyan	ULTRANET	abcd@gmail.com	720838725	NA	ict_50Mbps_30days	onecick_zone		
+81	10432713	rajmohan_tp	PPPoE	Residential	other	Rajmohan Menon	Luvdeep society shop no 1 hanuman nagar katemanevali kalyan east,	kalyan	kalyan	1	Kalyan	ULTRANET	abcd@gmail.com	8080808080	NA	ict_100Mbps_30days	onecick_zone		
+82	10219472	viki005_tp	PPPoE	Residential	other	Viki Gaikwad	New dutt Krupa apartment, near bhagwan nagar ganesh building back side hanuman nagar,	kalyan	kalyan	005	Kalyan	ULTRANET	abcd@gmail.com	9867646477	NA	ict_70Mbps_30days	onecick_zone		
+83	10354646	vinay09_tp	PPPoE	Residential	other	Vinay Singh	c-9 krishna bhagwan chs , opposite Surya school kalyan east,	kalyan	kalyan	9	Kalyan	ULTRANET	abcd@gmail.com	9819086916	NA	ict_50Mbps_30days	onecick_zone		
+84	10550629	deepak202_tp	PPPoE	Residential	other	Deepak Pattnayak	202/2 gajanan apartment no 2 near model English high school kolsewadi jolly tailor,	kalyan	kalyan	202	Kalyan	ULTRANET	abcd@gmail.com	9967904388	NA	ict_50Mbps_90days	onecick_zone		
+85	10346327	akashdubey	PPPoE	Residential	other	Akash Dubey	b1 wing ground floor krishn bhgwn apt near Surya school,	kalyan	kalyan	1	Kalyan	ULTRANET	abcd@gmail.com	9137268427	NA	ict_50Mbps_30days	onecick_zone		
+86	10238531	nishant402_tp	PPPoE	Residential	other	Nishant Krishna Unde	B wing 402 mangeshi sanskar gas company road,	kalyan	kalyan	402	Kalyan	ULTRANET	abcd@gmail.com	808234037	NA	ict_70Mbps_30days	onecick_zone		
+87	10233844	prashant205_tp	PPPoE	Residential	other	Prashant Sinha	Balaji Paradise 2 b wing 2nd floor near shardha English school,	kalyan	kalyan	205	Kalyan	ULTRANET	abcd@gmail.com	982025734	NA	ict_100Mbps_30days	onecick_zone		
+88	10301774	vinod605	PPPoE	Residential	other	Vinod P	Gajanan icon b wing 605 khadegowali near mageshi saskar, Katemanivali - 421306, Kalyan, Thane, Maharashtra, India,	kalyan	kalyan	605	Kalyan	ULTRANET	abcd@gmail.com	8080808080	NA	ict_100Mbps_30days	onecick_zone		
+89	10392927	dineshtonde	PPPoE	Residential	other	Dinesh Tonde	Chawl no3 room no 5 Parivartan Chwl bhagwan nagar near Dutt Krupa building,	kalyan	kalyan	5	Kalyan	ULTRANET	abcd@gmail.com	865286786	NA	ict_50Mbps_30days	onecick_zone		
+90	10245037	suyash_tp	PPPoE	Residential	other	Suyash Dombe	siddhivinayak bdg , 3rd floor room no 18 opposite satish jadhav office kailash nagar katemanevali kalyan,	kalyan	kalyan	18	Kalyan	ULTRANET	abcd@gmail.com	7021104942	NA	ict_50Mbps_30days	onecick_zone		
+91	10204717	santosh_sawant1	PPPoE	Residential	other	Santosh Sawant	bhagwan nagar chwl 9 room 16,	kalyan	kalyan	NA	Kalyan	ULTRANET	abcd@Gmail.com	9768482641	NA	ict_50Mbps_30days	onecick_zone		
+92	10531562	parave_tp	PPPoE	Residential	other	Mahesh Datta Parave	Parivartan Chwl no 1 room no last 2 room near Dutt Krupa hanuman nagar,	kalyan	kalyan	2	Kalyan	ULTRANET	abcd@gmail.com	8380010704	NA	ict_50Mbps_30days	onecick_zone		
+93	10499445	vaishali38_tp	PPPoE	Residential	other	Vaishali Gavande	b 38 Hira apartment near Lotus building hanuman nagar,	kalyan	kalyan	38	Kalyan	ULTRANET	abcd@gmail.com	8976715973	NA	ict_50Mbps_30days	onecick_zone		
+94	10416309	nikitakadam01_tp	PPPoE	Residential	other	Nikita Kadam	Bhagwan nagar,	kalyan	kalyan	2	Kalyan	ULTRANET	abcd@gmail.com	8080808080	NA	ict_25Mbps_30days	onecick_zone		
+95	10207256	un_yash4	PPPoE	Residential	other	Yash Dubey	Luv kush b wing 404,	kalyan	kalyan	404	Kalyan	ULTRANET	abcd@gmail.com	7021811106	NA	ict_30Mbps_30days	onecick_zone		
+96	10432620	un_pradnya002	PPPoE	Residential	other	Pradnya K	skylene near bhanujyot hospital nitinraj,	kalyan	kalyan	5	Kalyan	ULTRANET	abcd@gmail.com	8080808080	NA	ict_50Mbps_30days	onecick_zone		
+97	10518195	saurabh_tp	PPPoE	Residential	other	Saurabh Tripathi	G-1 jai Shakti maa chs Ltd Ganesh nagar chinchpada road Kalyan east,	kalyan	kalyan	1	Kalyan	ULTRANET	abcd@gmail.com	9137323091	NA	ict_50Mbps_270days	onecick_zone		
+98	10103613	vishalkamble_tp	PPPoE	Residential	other	Vishal Kamble	nav Sagar deep society 2/4 near bhagwan nagar, gajanan park,	kalyan	kalyan	4	Kalyan	ULTRANET	abcd@gmail.com	7517471287	NA	ict_50Mbps_30days	onecick_zone		
+99	10332057	pankaj602_tp	PPPoE	Residential	other	Pankaj Singh	Saket heights 602 near saket college,	kalyan	kalyan	602	Kalyan	ULTRANET	abcd@gmail.com	8104009276	NA	ict_50Mbps_30days	onecick_zone		
+100	10363408	jayeshingle_tp	PPPoE	Residential	other	Jayesh Ingle	401 B wing sai Ganesh sankul near KDMC office Vijay Nagar Kalyan,	kalyan	kalyan	401	Kalyan	ULTRANET	abcd@gmail.com	902265052	NA	ict_50Mbps_30days	onecick_zone		
+101	10451607	gayatri_tp	PPPoE	Residential	other	Gayatri Gaikwad	Room no 24 4th floor Durga apartment near nutan Hindi high school kolsewadi kalyan east,	kalyan	kalyan	24	Kalyan	ULTRANET	abcd@gmail.com	7039526933	NA	ict_50Mbps_30days	onecick_zone		
+102	10398840	manju602_tp	PPPoE	Residential	other	Manju Rajesh Patil	A-7 602 Vaishnavi park kailash nagar katemanevali kalyan east,	kalyan	kalyan	602	Kalyan	ULTRANET	abcd@gmail.com	961928638	NA	ict_50Mbps_30days	onecick_zone		
+103	10239325	arun07_tp	PPPoE	Residential	other	Arun Babu	Nav vishal 2nd floor opposite anugrah tower,	kalyan	kalyan	NA	Kalyan	ULTRANET	abcd@gmail.com	9930080883	NA	ict_100Mbps_90days	onecick_zone		
+104	10326137	akash105_tp	PPPoE	Residential	other	Akash Dahane	105, Sneha apartment near ma jagdamba bdg and yogiraj bldg near khadaan chinchpada road,	kalyan	kalyan	105	Kalyan	ULTRANET	abcd@gmail.com	883003988	NA	ict_100Mbps_30days	onecick_zone		
+105	10288768	subhash11_tp	PPPoE	Residential	other	Subhash Velu	Ma santoshi complex, ma Laxmi 3 room no 11 hanuman nagar katemanevali kalyan east,	kalyan	kalyan	11	Kalyan	ULTRANET	abcd@gmail.com	9594972118	NA	ict_70Mbps_30days	onecick_zone		
+106	10413876	manoj001	PPPoE	Residential	other	Manoj Vishwakarma	eknath height 001,	kalyan	kalyan	001	Kalyan	ULTRANET	abcd@gmail.com	7039431974	NA	ict_30Mbps_30days	onecick_zone		
+107	10100088	aman_tp	PPPoE	Residential	other	Aman D Ekghara	rail paradise f wing 601,	kalyan	kalyan	601	Kalyan	ULTRANET	abcd@gmail.com	809712769	NA	ict_50Mbps_30days	onecick_zone		
+108	10171104	sunilgupta_tp	PPPoE	Residential	other	Sunil Gupta	gupta sadan kolsewadi station road,	kalyan	kalyan	2	Kalyan	ULTRANET	abcd@gmail.com	703934343	NA	ict_200Mbps_30days	onecick_zone		
+109	10372910	abhishek503_tp	PPPoE	Residential	other	Abhishek Kharade	F 503 Rai paradise pawshe road kailash nagar,	kalyan	kalyan	503	Kalyan	ULTRANET	abcd@gmail.com	986769371	NA	ict_100Mbps_30days	onecick_zone		
+110	10365756	parth_tp	PPPoE	Residential	other	Parth Rane	a wing 704 sahjeevan near prsad hotel katemanevali kalyan east,	kalyan	kalyan	704	Kalyan	ULTRANET	abcd@gmail.com	9321871810	NA	ict_75mbps_30days	onecick_zone		
+111	10481898	ashokbhalerao_tp	PPPoE	Residential	other	Ashok Bhalerao	Hari bhau pawshe pada near Krish bar,	kalyan	kalyan	NA	Kalyan	ULTRANET	abcd@gmail.com	9594102688	NA	ict_50Mbps_270days	onecick_zone		
+112	10420174	un_umeshji	PPPoE	Residential	other	Umesh Jaiswal	Vimalkrupa bldg near Pandey brother office,	kalyan	kalyan	101	Kalyan	ULTRANET	abcd@gmail.com	7021772415	NA	ict_50Mbps_30days	onecick_zone		
+113	10183477	nishad301	PPPoE	Residential	other	Nishad Jj	Triveni tower 301 hanuman nagar katemanevali kalyan east,	kalyan	kalyan	20301	Kalyan	ULTRANET	pmore@gmail.com	9870224205	NA	ict_200Mbps_30days	onecick_zone		
+114	10116422	kishor01_tp	PPPoE	Residential	other	Kishor Bhawari	Ramanuj Apt, C/1, Near Saket College, Chinchpada Road, Katemanivali, Kalyan East-421306..,	kalyan	kalyan	1	Kalyan	ULTRANET	abcd@gmail.com	8879266101	NA	ict_50Mbps_30days	onecick_zone		
+115	10303990	anand501_tp	PPPoE	Residential	other	Anand Kumar	A 501 saket hourmony chinchpada,	kalyan	kalyan	501	Kalyan	ULTRANET	Abcd@gmail.com	8928771519	NA	ict_70Mbps_30days	onecick_zone		
+116	10246462	dineshtiwari_tp	PPPoE	Residential	other	Dinesh Tiwari	504/5 b wing saket hourmony chinchpada road near saket college,	kalyan	kalyan	504	Kalyan	ULTRANET	abcd@gmail.com	9870276192	NA	ict_50Mbps_30days	onecick_zone		
+117	10127325	bibin_tp	PPPoE	Residential	other	Bibin Benny	501/a wing Parvati apartment Sai Baba nagar kailash nagar,	kalyan	kalyan	501	Kalyan	ULTRANET	abcd@gmail.com	7045224892	NA	ict_50Mbps_30days	onecick_zone		
+118	10116802	aniket004_tp	PPPoE	Residential	other	Aniket Bhosle	Ma sarswati building b wing g4 near angel school,	kalyan	kalyan	4	Kalyan	ULTRANET	abcd@gmail.com	987043626	NA	ict_25Mbps_30days	onecick_zone		
+119	10518405	vaishnavi305_tp	PPPoE	Residential	other	Vaishnavi Harsh Shishupal	305/B wing shraddha mahal chinchpada road above Kalyan janta sahakari Bank Kalyan east,	kalyan	kalyan	305	Kalyan	ULTRANET	abcd@gmail.com	773828693	NA	ict_50Mbps_30days	onecick_zone		
+120	10206909	anand_pal	PPPoE	Residential	other	Anand Pal	F cabin,	kalyan	kalyan	0	Kalyan	ULTRANET	abcd@gmail.com	865240016	NA	ict_100Mbps_180days	onecick_zone		
+121	10588502	purnima301_tp	PPPoE	Residential	other	Purnima Gaveskar	akshta apt. A wing 301 near Pandey brother office,	kalyan	kalyan	301	Kalyan	ULTRANET	abcd@gmail.com	9321994489	NA	ict_30Mbps_30days	onecick_zone		
+122	10227904	rahul305_tp	PPPoE	Residential	other	Rahul Shah	gajanan Krupa near model college b wing 3rd floor room no 305,	kalyan	kalyan	303	Kalyan	ULTRANET	abcd@gmail.com	8433797023	NA	ict_75mbps_30days	onecick_zone		
+123	10460248	chotu_un	PPPoE	Residential	other	Chotu G	kalyan,	kalyan	kalyan	1	Kalyan	ULTRANET	abcd@gmail.com	808080800	NA	ict_40Mbps_30days	onecick_zone		
+124	10539792	vaibhavjadhav_tp	PPPoE	Residential	other	Vaibhav Jadhav	new sanjay b wing 24 near jalpari shani mandir road,	kalyan	kalyan	NA	Kalyan	ULTRANET	abcd@gmail.com	9920748303	NA	ict_20Mbps_30days	onecick_zone		
+125	19380	rishi302_click	PPPoE	Residential	other	Rishi Tiwari	mangeshi,	kalyan	kalyan	302	Kalyan	ULTRANET	abcd@gmail.com	7506405539	NA	ict_100Mbps_30days	onecick_zone		
+126	19332	poojajadhav_tp	PPPoE	Residential	other	Pooja G Jadhav	chandralok apt, 3rd floor room no 7 manipuram gold,	kalyan	kalyan	NA	Kalyan	ULTRANET	poojajjjadhav194@gmail.com	8369177982	NA	ict_50Mbps_90days	onecick_zone		
+127	19318	jayant_tp	PPPoE	Residential	other	Jayant Kulkarni	Astrologer old post near, katemanevali naka Vithal hotel,	kalyan	kalyan	NA	Kalyan	ULTRANET	abcd@gmail.com	9821561616	NA	ict_25Mbps_30days	onecick_zone		
+128	19073	anildubey_tp	PPPoE	Residential	other	Anil Dubey	Krupa 403 a,	kalyan	kalyan	NA	Kalyan	ULTRANET	abcd@gmail.com	80808989	NA	ict_100Mbps_30days	onecick_zone		
+129	18783	un_preetigupta	PPPoE	Residential	other	Preeti Gupta	new ajay apt. 2nd floor room no 9 hanuman nagar opposite tai nan,	kalyan	kalyan	9	Kalyan	ULTRANET	abcd@gmail.com	8104815868	NA	ict_25Mbps_30days	onecick_zone		
+130	18534	vaishnavi_tp1	PPPoE	Residential	other	Vaishnavi Pawar	Lambodar chwl bhagwan nagar,	kalyan	kalyan	NA	Kalyan	ULTRANET	abcd@gmail.com	8080808080	NA	ict_25Mbps_180days	onecick_zone		
+131	18533	shrutika_tp	PPPoE	Residential	other	Shrutika Brid	Lambodar chwl no 3 room no 6 near gajanan park bldg bhagwan naga,	kalyan	kalyan	6	Kalyan	ULTRANET	abcd@gmail.com	8655628108	NA	ict_25Mbps_90days	onecick_zone		
+132	18467	manjusha_tp	PPPoE	Residential	other	Manjusha Gaikwad	Room no 5, A wing om shree mangal chs, above d mart ready oppo f,	kalyan	kalyan	5	Kalyan	ULTRANET	abcd@gmail.com	9702945474	NA	ict_30Mbps_30days	onecick_zone		
+133	18329	utekar_tp	PPPoE	Residential	other	Santosh Utekar	Ma saraswati apt, b wing 402 near vijay nagar fountain,	kalyan	kalyan	NA	Kalyan	ULTRANET	abcd@gmail.com	9757063795	NA	ict_40Mbps_30days	onecick_zone		
+134	18317	mahendra_click	PPPoE	Residential	other	Mahendra Kamble	2nd floor Om Shree siddhivinayak co-op near saibaba nagar kailas,	kalyan	kalyan	NA	Kalyan	ULTRANET	abcd@gmail.com	8850282501	NA	ict_100Mbps_360days	onecick_zone		
+135	18305	rajeshpal_tp	PPPoE	Residential	other	Rajesh Pal	puja colony near shubham paradise sai baba nagar kailash nagar,	kalyan	kalyan	NA	Kalyan	ULTRANET	abcd@gmail.com	9820358809	NA	ict_50Mbps_30days	onecick_zone		
+136	18300	kadam502_tp	PPPoE	Residential	other	Anjali Ganesh Kadam	502/A,aayush heights,near dutta mandir,, Tisgaon pada,kalyan E	kalyan	kalyan	502	Kalyan	ULTRANET	abcd@gmail.com	7045602885	NA	ict_50Mbps_30days	onecick_zone		
+137	18287	tusharpandit_tp	PPPoE	Residential	other	Tushar Pandit	rai valley 1009 sai baba nagar gas company road,	kalyan	kalyan	1009	Kalyan	ULTRANET	abcd@gmail.com	9594906891	NA	ict_25Mbps_30days	onecick_zone		
+138	18162	shivamshaw_tp	PPPoE	Residential	other	Shivam Shaw	shree sidhvinayak bldg 3rd floor room no 21 satish jadhav office,	kalyan	kalyan	21	Kalyan	ULTRANET	abcd@gmail.com	9820097240	NA	ict_50Mbps_30days	onecick_zone		
+139	18149	bhagwat_tp	PPPoE	Residential	other	Bhagwat Bhoirkar	gajanan samridhi 7th floor a wing 701 khadegalawli near mangesh ,	kalyan	kalyan	701	Kalyan	ULTRANET	abcd@gmail.com	8850477057	NA	ict_70Mbps_30days	onecick_zone		
+140	15371	jaswant_tp	PPPoE	Residential	other	Jaswant Ashok Singh	Gajanan icon b wing room no 706 khadegalawli near mangeshi sansk,	kalyan	kalyan	706	Kalyan	ULTRANET	abcd@gmail.com	9076174267	NA	ict_100Mbps_30days	onecick_zone		
+141	15362	dhanashree_tp	PPPoE	Residential	other	Dhanashree Shivram Parabh	Sai Samarth chowl b said shubham paradise Sai baba nagar kailsh,	kalyan	kalyan	Room no10	Kalyan	ULTRANET	abcd@gmail.com	8356060364	NA	ict_50Mbps_30days	onecick_zone		
+142	15331	shivamsingh_tp	PPPoE	Residential	other	Shivam Singh	ganjananapt. 4th floor room no 402 satish jadhav office building,	kalyan	kalyan	402	Kalyan	ULTRANET	abcd@gmail.com	9321588781	NA	ict_50Mbps_30days	onecick_zone		
+143	15319	saimudra_tp	PPPoE	Residential	other	Sushant Chougule	samidha coprative housing society 4th floor 403 near love deep b,	kalyan	kalyan	403	Kalyan	ULTRANET	abcd@gmail.com	7977211775	NA	ict_70Mbps_30days	onecick_zone		
+144	15290	shree_tp	PPPoE	Residential	other	Shree Pawar	saptsrungi apt. A wing room no 13 1st floor,	kalyan	kalyan	NA	Kalyan	ULTRANET	abcd@gmail.com	7977295570	NA	ict_40Mbps_180days	onecick_zone		
+145	15174	prashant11_tp	PPPoE	Residential	other	Prashant Varude	om siddhivinayak apt 2nd floor 11 opposite satish jadhav office ,	kalyan	kalyan	11	Kalyan	ULTRANET	abcd@gmail.com	9137263907	NA	ict_30Mbps_30days	onecick_zone		
+146	15142	rupeshwaghmare_tp	PPPoE	Residential	other	Rupesh Waghmare	Rajbhar nagar be side chwl shubham tower back side chwl chinchpa,	kalyan	kalyan	NA	Kalyan	ULTRANET	abcd@gmail.com	8779498200	NA	ict_25Mbps_30days	onecick_zone		
+147	15099	thomas_tp	PPPoE	Residential	other	Elzezabath Thomas	New datt krupa bldg ground floor room no 001,	kalyan	kalyan	001	Kalyan	ULTRANET	abcd@gmail.com	8691850404	NA	ict_100Mbps_30days	onecick_zone		
+148	15072	ganesh303_tp	PPPoE	Residential	other	Ganesh Chabukswar	Saket hourmoney a wing 303 chinchpada road,	kalyan	kalyan	303	Kalyan	ULTRANET	abcd@gmail.com	9321523389	NA	ict_100Mbps_180days	onecick_zone		
+149	15062	akashdey	PPPoE	Residential	other	Akash Dey	jvaishnavi park b wing 002 vijay nagar,	kalyan	kalyan	002	Kalyan	ULTRANET	abcd@gmail.com	7977614625	NA	ict_40Mbps_30days	onecick_zone		
+150	15056	sumitk_tp	PPPoE	Residential	other	Sumit Kanojiya	Jai jagdamba colony krishna kunj back side shopping bhagwan naga,	kalyan	kalyan	NA	Kalyan	ULTRANET	abcd@gmail.com	8169559905	NA	ict_50Mbps_30days	onecick_zone		
+151	14985	sulakshan_tp	PPPoE	Residential	other	Sulakshan K	hanuman nagar paddy,	kalyan	kalyan	201	Kalyan	ULTRANET	abcd@gmail.com	8286737316	NA	ict_50Mbps_30days	onecick_zone		
+152	14970	kirankadu_tp	PPPoE	Residential	other	Kiran Kadu	Parivartan chwl no 1 room 4,	kalyan	kalyan	4	Kalyan	ULTRANET	abcd@gmail.com	8806800408	NA	ict_30Mbps_30days	onecick_zone		
+153	14955	rahul302_tp	PPPoE	Residential	other	Rahul Mahure	Sai durga apt. 302 chinchpada road opposite anugraha tower,	kalyan	kalyan	302	Kalyan	ULTRANET	abcd@gmail.com	7208713189	NA	ict_60Mbps_90days	onecick_zone		
+154	14922	sanket302_tp	PPPoE	Residential	other	Sanket Shilwant	fear deal socity 3rd floor room no 302 be side vijay nagar fount,	kalyan	kalyan	302	Kalyan	ULTRANET	abcd@gmail.com	8928177104	NA	ict_30Mbps_30days	onecick_zone		
+155	14902	eut_tp	PPPoE	Residential	other	Anil Sir	104 shri dattu apt. Pandurang pawshe nagar gate katemanevali nak,	kalyan	kalyan	104	Kalyan	ULTRANET	abcd@gmail.com	9323883677	NA	ict_25Mbps_30days	onecick_zone		
+156	14893	sachin21_tp	PPPoE	Residential	other	Sachin Acharya	bhagyoday 3rd floor room no 21 vijay nagar,	kalyan	kalyan	21	Kalyan	ULTRANET	abcd@gmail.com	9920177557	NA	ict_50Mbps_30days	onecick_zone		
+157	14886	sameer313_tp	PPPoE	Residential	other	Sameer Bale	om siddhivinayak colony chwl 1 room no 10 chetan book depo Parva,	kalyan	kalyan	10	Kalyan	ULTRANET	abcd@gmail.com	9768651313	NA	ict_80Mbps_30days	onecick_zone		
+158	14868	tushar15_tp	PPPoE	Residential	other	Tushar Shah	B- 15 OMAHIV darashan Sagar nagar shani mandir road,	kalyan	kalyan	15	Kalyan	ULTRANET	abcd@gmail.com	8898268808	NA	ict_70Mbps_30days	onecick_zone		
+159	14851	deepak601_tp	PPPoE	Residential	other	Deepak Pandey	mangeshi sanskar A wing 601,	kalyan	kalyan	601	Kalyan	ULTRANET	abcd@gmail.com	9004224822	NA	ict_70Mbps_180days	onecick_zone		
+160	14829	mahima_tp	PPPoE	Residential	other	Mahima Mishra	Radhe krishna apt. Ground floor room no 001 Gk mart beside maht,	kalyan	kalyan	001	Kalyan	ULTRANET	abcd@gmail.com	9619225570	NA	ict_30Mbps_30days	onecick_zone		
+161	14815	rameshnadar_tp	PPPoE	Residential	other	Ramesh Nadar	gajanan icon b wing 708 atam nagar khadegwali near mangesh sans,	kalyan	kalyan	708	Kalyan	ULTRANET	abcd@gmail.com	8657000416	NA	ict_100Mbps_30days	onecick_zone		
+162	14797	vijay703_tp	PPPoE	Residential	other	Vijay Mandhare	gajanan samridhi c wing phase 2 703 near mangeshi,	kalyan	kalyan	703	Kalyan	ULTRANET	abcd@gmail.com	8879639597	NA	ict_25Mbps_30days	onecick_zone		
+163	14781	ekta_tp	PPPoE	Residential	other	Ekta Ahir	Vasant park a wing 104 near rajaram tower,	kalyan	kalyan	104	Kalyan	ULTRANET	abcd@gmail.com	9967827563	NA	ict_50Mbps_90days	onecick_zone		
+164	14746	jayram_tp	PPPoE	Residential	other	T V Ramakrishnan	Rajaram tower 401 chinchpada road,	kalyan	kalyan	401	Kalyan	ULTRANET	Jithu.warrier@gmail.com	9923850839	NA	ict_50Mbps_180days	onecick_zone		
+165	14743	tushar306_tp	PPPoE	Residential	other	Tushar Naidu	3rd floor 306 Hari complex phase 2 a wing tisgao pada,	chikanghar	kalyan	306	Kalyan	ULTRANET	abcd@gmail.com	8655260854	NA	ict_30Mbps_360days	onecick_zone		
+166	14728	hitendra_tp	PPPoE	Residential	other	Hitendra Beldar	Pragya apt 3rd floor Hanuman nagar,	kalyan	kalyan	NA	Kalyan	ULTRANET	abcd@gmail.com	8268573140	NA	ict_25Mbps_30days	onecick_zone		
+167	14476	shivam_tp	PPPoE	Residential	other	Shivam Chaurasia	trimurti bldg no 2 203 near saket college,	kalyan	kalyan	203	Kalyan	ULTRANET	abcd@gmail.com	7208366492	NA	ict_50Mbps_30days	onecick_zone		
+168	14471	sanjaymishra_tp	PPPoE	Residential	other	Sanjay Kumar Mishra	Shri ram dham A wing 706 chinchpada road near saket college,	kalyan	kalyan	706	Kalyan	ULTRANET	abcd@gmail.com	9820646178	NA	ict_30Mbps_360days	onecick_zone		
+169	14455	liladhar_tp	PPPoE	Residential	other	Liladhar Vinayak Koyande	Gauri vinayak park , ayush height back side near samrat school t,	kalyan	kalyan	NA	Kalyan	ULTRANET	abcd@gmail.com	8898187060	NA	ict_30Mbps_90days	onecick_zone		
+170	14437	maheshom_tp	PPPoE	Residential	other	Mahesh Mo	504/ triventi tower hanuman nagar,	kalyan	kalyan	504	Kalyan	ULTRANET	abcd@gmail.com	9004049737	NA	ict_100Mbps_30days	onecick_zone		
+171	14422	pravin203_tp	PPPoE	Residential	other	Pravin Kumar	Laxmidham A wing 203 parmeshwar back side,	kalyan	kalyan	NA	Kalyan	ULTRANET	abcd@gmail.com	7004118549	NA	ict_50Mbps_90days	onecick_zone		
+172	14416	sanchita_tp	PPPoE	Residential	other	Sanchita Samadder	Jay ma jagdamba A wing 002 near khadan chinchpada road,	kalyan	kalyan	002	Kalyan	ULTRANET	abcd@gmail.com	9083561810	NA	ict_50Mbps_90days	onecick_zone		
+173	14029	rudresh_tp	PPPoE	Residential	other	Rudresh Pandey	vaishnavi park A7 503,	kalyan	kalyan	503	Kalyan	ULTRANET	abcd@gmail.com	9936610699	NA	ict_30Mbps_180days	onecick_zone	Copper	
+174	13910	manoj_tp	PPPoE	Residential	other	manoj mohan	,	katemanivali	abc	108	Kalyan	ULTRANET	abc@gmail.com	7738738142	NA	ict_50Mbps_30days	onecick_zone		
+175	13877	pratappatil_tp	PPPoE	Residential	other	pratap patil	,	katemanivali	abc	108	Kalyan	ULTRANET	abc@gmail.com	8080808080	NA	ict_30Mbps_30days	onecick_zone		
+176	13869	ashishkamble_tp	PPPoE	Residential	other	ashish kamble	,	katemanivali	abc	108	Kalyan	ULTRANET	abc@gmail.com	8080808080	NA	ict_100Mbps_180days	onecick_zone		
+177	13856	sunnysingh_tp	PPPoE	Residential	other	sunny singh	,	katemanivali	abc	108	Kalyan	ULTRANET	abc@gmail.com	8080808080	NA	ict_30Mbps_30days	onecick_zone		
+178	13841	akashgaikwad_tp	PPPoE	Residential	other	akash gaikwad	,	katemanivali	abc	108	Kalyan	ULTRANET	abc@gmail.com	9167057084	NA	ict_20Mbps_30days	onecick_zone		
+179	13837	sureshtiwari_tp	PPPoE	Residential	other	suresh tiwari	,	katemanivali	abc	108	Kalyan	ULTRANET	abc@gmail.com	7977199064	NA	ict_20Mbps_180days	onecick_zone		
+180	13836	demo_tp	PPPoE	Residential	other	krishna s	A, A	katemanivali	abc	108	Kalyan	ULTRANET	abc@gmail.com	7506404999	NA	ict_100Mbps_30days	onecick_zone		
+181	13834	umeshtiwari_tp	PPPoE	Residential	other	umesh tiwari	,	katemanivali	abc	108	Kalyan	ULTRANET	abc@gmail.com	8369555310	NA	ict_20Mbps_180days	onecick_zone		
+182	13833	pravinsutar_tp	PPPoE	Residential	other	pravin sutar	,	katemanivali	abc	108	Kalyan	ULTRANET	abc@gmail.com	7045322676	NA	ict_25Mbps_30days	onecick_zone		
+183	13830	amitshit_tp	PPPoE	Residential	other	amit shit	,	katemanivali	abc	108	Kalyan	ULTRANET	abc@gmail.com	9768074976	NA	ict_20Mbps_30days	onecick_zone		
+184	13829	sahil_tp	PPPoE	Residential	other	sahil chaurasiya	,	katemanivali	abc	108	Kalyan	ULTRANET	abc@gmail.com	8097339879	NA	ict_50Mbps_30days	onecick_zone		
+185	13827	maruti_tp	PPPoE	Residential	other	maruti dwivedi	,	katemanivali	abc	108	Kalyan	ULTRANET	abc@gmail.com	9867132873	NA	ict_100Mbps_30days	onecick_zone		
+186	13825	vinaypandey491_tp	PPPoE	Residential	other	vinay pandey	,	katemanivali	abc	108	Kalyan	ULTRANET	abc@gmail.com	7021920791	NA	ict_50Mbps_30days	onecick_zone		
+187	13823	diksha_tp	PPPoE	Residential	other	diksha kinlekar	,	katemanivali	abc	108	Kalyan	ULTRANET	abc@gmail.com	9768716683	NA	ict_30Mbps_30days	onecick_zone		
+188	13822	neelima_tp	PPPoE	Residential	other	neelima dhavle	,	katemanivali	abc	108	Kalyan	ULTRANET	abc@gmail.com	8879737284	NA	ict_100Mbps_30days	onecick_zone		
+189	13821	rajeshmaurya_tp	PPPoE	Residential	other	rajeshkumar maurya	,	katemanivali	abc	108	Kalyan	ULTRANET	abc@gmail.com	9004307390	NA	ict_30Mbps_30days	onecick_zone		
+190	13817	vijayghadge_tp	PPPoE	Residential	other	vijay ghadge	,	katemanivali	abc	108	Kalyan	ULTRANET	abc@gmail.com	9594726461	NA	ict_70Mbps_30days	onecick_zone		
+191	13816	nirzartiware_tp	PPPoE	Residential	other	Nirzar tiware	,	katemanivali	abc	108	Kalyan	ULTRANET	abc@gmail.com	9867908165	NA	ict_100Mbps_30days	onecick_zone		
+192	13815	kesharim_tp	PPPoE	Residential	other	keshari more	,	katemanivali	abc	108	Kalyan	ULTRANET	abc@gmail.com	9967684554	NA	ict_20Mbps_30days	onecick_zone		
+193	13814	deepakpatil_tp	PPPoE	Residential	other	deepak patil	,	katemanivali	abc	108	Kalyan	ULTRANET	abc@gmail.com	9819195660	NA	ict_20Mbps_30days	onecick_zone		
+194	13812	rahuls_tp	PPPoE	Residential	other	rahul sonawane	,	katemanivali	abc	108	Kalyan	ULTRANET	abc@gmail.com	8080808080	NA	ict_30Mbps_30days	onecick_zone		
+195	13810	manoharkadam_tp	PPPoE	Residential	other	manohar kadam	,	katemanivali	abc	108	Kalyan	ULTRANET	abc@gmail.com	9890474886	NA	ict_30Mbps_30days	onecick_zone		
+196	13808	teja_tp	PPPoE	Residential	other	tejas waidande	,	katemanivali	abc	108	Kalyan	ULTRANET	abc@gmail.com	8080808080	NA	ict_30Mbps_30days	onecick_zone		
+197	13807	poojashetty_tp	PPPoE	Residential	other	pooja Shetty	,	katemanivali	abc	108	Kalyan	ULTRANET	abc@gmail.com	8080808080	NA	ict_30Mbps_30days	onecick_zone		
+198	13806	sanskar_tp	PPPoE	Residential	other	sanskar sanskar	,	katemanivali	abc	108	Kalyan	ULTRANET	abc@gmail.com	9820098200	NA	ict_25Mbps_90days	onecick_zone		
+199	13804	dhananjay1991_tp	PPPoE	Residential	other	dhananjay khanvilkar	,	katemanivali	abc	108	Kalyan	ULTRANET	abc@gmail.com	8433752685	NA	ict_50Mbps_30days	onecick_zone		
+200	13757	sarathi_tp	PPPoE	Residential	other	Sarathi Shalla	2/5 Karuna houseing society, Chatrapati sahu nagar,near shree ha,	kalyan	kalyan	2.5	Kalyan	ULTRANET	abcd@gmail.com	9594036727	NA	ict_25Mbps_360days	onecick_zone		
+201	13637	swapnil_tp	PPPoE	Residential	other	SWAPNIL PADALE	dutt krupa a wing 201 ganesh back side,	kalyan	kalyan	201	Kalyan	ULTRANET	ABCD@GMAIL.COM	8454019095	NA	ict_50Mbps_30days	onecick_zone		
+202	13626	aakash_tp	PPPoE	Residential	other	Aakash Prajapati	ashok pawshe chwl room no 5 chetan book depo oposite,	kalyan	kalyan	NA	Kalyan	ULTRANET	abcd@gmail.com	8451868869	NA	ict_25Mbps_180days	onecick_zone		
+203	13601	rahulthakare_tp	PPPoE	Residential	other	Rahul Thakare	happy home society chwl no 1 room no 1 near krish bar,	kalyan	kalyan	NA	Kalyan	ULTRANET	Abcd@gmail.com	7977341770	NA	ict_20Mbps_30days	onecick_zone		
+204	13521	nikhils_tp	PPPoE	Residential	other	Nikhil Sonawane	Saket hourmony 201 b wing,	kalyan	kalyan	201	Kalyan	ULTRANET	abcd@gmail.com	9029911338	NA	ict_100Mbps_30days	onecick_zone		
+205	13475	rishi_tp	PPPoE	Residential	other	Rishi Kumar	dev rishi tower phase 1,	kalyan	kalyan	603	Kalyan	ULTRANET	adcp@gmail.com	8080808080	NA	ict_70Mbps_30days	onecick_zone		
+206	13471	a2tech_tp	PPPoE	Residential	other	Avinash Avinash Choudhary	mumbai, mumbai-, mumbai, Maharashtra, India,	kalyan	kalyan	NA	Kalyan	ULTRANET	abc@gmail.com	8080808080	NA	ict_100Mbps_30days	onecick_zone		
+207	13450	sahil_tp12	PPPoE	Residential	other	Sahil Chaurasiya	jay ma ambe 1st floor,	kalyan	kalyan	NA	Kalyan	ULTRANET	abc@gmail.com	8097339879	NA	ict_50Mbps_30days	onecick_zone		
+208	13448	shravan12_tp	PPPoE	Residential	other	Shravan Sonar	saket haromoni wingh A room,	kalyan	kalyan	NA	Kalyan	ULTRANET	abc@gmail.com	7400203116	NA	ict_20Mbps_30days	onecick_zone		
+209	13446	nitin12_tp	PPPoE	Residential	other	Nitin Kate	saket harmoni wingh A room no,	kalyan	kalyan	NA	Kalyan	ULTRANET	abc@gmail.com	8080808080	NA	ict_25Mbps_30days	onecick_zone		
+210	13443	yogesh_tp	PPPoE	Residential	other	yogesh tatavdekar .	,	katemanivali	abc building	1	Kalyan	ULTRANET	abc@gmail.com	8080808080	NA	ict_50Mbps_30days	onecick_zone		
+211	13442	yash_tp	PPPoE	Residential	other	yash .	,	katemanivali	abc building	1	Kalyan	ULTRANET	abc@gmail.com	7021811106	NA	ict_20Mbps_30days	onecick_zone		
+212	13441	vishwnath_tp	PPPoE	Residential	other	vishwnath .	,	katemanivali	abc building	1	Kalyan	ULTRANET	abc@gmail.com	8080808080	NA	ict_30Mbps_30days	onecick_zone		
+213	13439	shubham_tp	PPPoE	Residential	other	shubham wuike .	,	katemanivali	abc building	1	Kalyan	ULTRANET	abc@gmail.com	8080808080	NA	ict_25Mbps_90days	onecick_zone		
+214	13438	sila_tp	PPPoE	Residential	other	sila .	,	katemanivali	abc building	1	Kalyan	ULTRANET	abc@gmail.com	8080808080	NA	ict_50Mbps_30days	onecick_zone		
+215	13437	shyamborkar_tp	PPPoE	Residential	other	shyam borkar .	,	katemanivali	abc building	1	Kalyan	ULTRANET	abc@gmail.com	8080808080	NA	ict_30Mbps_30days	onecick_zone		
+216	13436	surajdsouza_tp	PPPoE	Residential	other	suraj dsouza .	,	katemanivali	abc building	1	Kalyan	ULTRANET	abc@gmail.com	8080808080	NA	ict_100Mbps_30days	onecick_zone		
+217	13435	sunil_tp	PPPoE	Residential	other	sunil Prajapati .	,	katemanivali	abc building	1	Kalyan	ULTRANET	abc@gmail.com	8080808080	NA	ict_20Mbps_30days	onecick_zone		
+218	13434	sourabh_tp	PPPoE	Residential	other	Sourabh shinde .	,	katemanivali	abc building	1	Kalyan	ULTRANET	abc@gmail.com	8286270047	NA	ict_50Mbps_30days	onecick_zone		
+219	13433	umesh_tp	PPPoE	Residential	other	umesh mahtre .	,	katemanivali	abc building	1	Kalyan	ULTRANET	abc@gmail.com	8080808080	NA	ict_70Mbps_30days	onecick_zone		
+220	13431	suzan_tp	PPPoE	Residential	other	Suzan george lobo .	,	katemanivali	abc building	1	Kalyan	ULTRANET	abc@gmail.com	8080808080	NA	ict_25Mbps_180days	onecick_zone		
+221	13430	suraj702_tp	PPPoE	Residential	other	Suraj rai .	,	katemanivali	abc building	1	Kalyan	ULTRANET	abc@gmail.com	8080808080	NA	ict_30Mbps_30days	onecick_zone		
+222	13429	vijay_tp	PPPoE	Residential	other	vijay .	,	katemanivali	abc building	1	Kalyan	ULTRANET	abc@gmail.com	7710978909	NA	ict_50Mbps_30days	onecick_zone		
+223	13428	vignesh_tp	PPPoE	Residential	other	vignesh nadar .	,	katemanivali	abc building	1	Kalyan	ULTRANET	abc@gmail.com	8080808080	NA	ict_30Mbps_30days	onecick_zone		
+224	13427	satish_tp	PPPoE	Residential	other	satish .	,	katemanivali	abc building	1	Kalyan	ULTRANET	abc@gmail.com	8080808080	NA	ict_25Mbps_30days	onecick_zone		
+225	13426	sarojani_tp	PPPoE	Residential	other	sarojaniyadav .	,	katemanivali	abc building	1	Kalyan	ULTRANET	abc@gmail.com	8080808080	NA	ict_30Mbps_30days	onecick_zone		
+226	13424	satyawan_tp	PPPoE	Residential	other	satyawan .	,	katemanivali	abc building	1	Kalyan	ULTRANET	abc@gmail.com	8080808080	NA	ict_50Mbps_30days	onecick_zone		
+227	13423	santosh_tp	PPPoE	Residential	other	santosh kurhade .	,	katemanivali	abc building	1	Kalyan	ULTRANET	abc@gmail.com	8108258357	NA	ict_30Mbps_30days	onecick_zone		
+228	13421	samir_tp	PPPoE	Residential	other	Samir Mahadik .	,	katemanivali	abc building	1	Kalyan	ULTRANET	abc@gmail.com	8080808080	NA	ict_30Mbps_30days	onecick_zone		
+229	13420	sachinnarayanker_tp	PPPoE	Residential	other	sachin narayanker .	,	katemanivali	abc building	1	Kalyan	ULTRANET	abc@gmail.com	8080808080	NA	ict_30Mbps_30days	onecick_zone		
+230	13418	sameer_tp	PPPoE	Residential	other	sameer ghanekar .	,	katemanivali	abc building	1	Kalyan	ULTRANET	abc@gmail.com	8080808080	NA	ict_200Mbps_30days	onecick_zone		
+231	13417	samjose_tp	PPPoE	Residential	other	sam jose .	,	katemanivali	abc building	1	Kalyan	ULTRANET	abc@gmail.com	8080808080	NA	ict_50Mbps_360days	onecick_zone		
+232	13416	sai_tp	PPPoE	Residential	other	sainath ashok mahtre .	,	katemanivali	abc building	1	Kalyan	ULTRANET	abc@gmail.com	8080808080	NA	ict_30Mbps_30days	onecick_zone		
+233	13415	sagars_tp	PPPoE	Residential	other	sagar sore .	,	katemanivali	abc building	1	Kalyan	ULTRANET	abc@gmail.com	8080808080	NA	ict_30Mbps_30days	onecick_zone		
+234	13414	rohan_tp	PPPoE	Residential	other	rohan mane .	,	katemanivali	abc building	1	Kalyan	ULTRANET	abc@gmail.com	8080808080	NA	ict_20Mbps_30days	onecick_zone		
+235	13413	ritesh_tp	PPPoE	Residential	other	ritesh dubey .	,	katemanivali	abc building	1	Kalyan	ULTRANET	abc@gmail.com	8080808080	NA	ict_20Mbps_30days	onecick_zone		
+236	13412	ravikumar_tp	PPPoE	Residential	other	ravi kumar kushwaha .	,	katemanivali	abc building	1	Kalyan	ULTRANET	abc@gmail.com	8355956739	NA	ict_100Mbps_30days	onecick_zone		
+237	13411	rakesh_tp	PPPoE	Residential	other	rakesh ravindranathan .	,	katemanivali	abc building	1	Kalyan	ULTRANET	abc@gmail.com	8080808080	NA	ict_100Mbps_30days	onecick_zone		
+238	13410	rajnish_tp	PPPoE	Residential	other	rajnish .	,	katemanivali	abc building	1	Kalyan	ULTRANET	abc@gmail.com	7400356879	NA	ict_30Mbps_360days	onecick_zone		
+239	13409	rajesh_tp	PPPoE	Residential	other	rajesh panchal .	,	katemanivali	abc building	1	Kalyan	ULTRANET	abc@gmail.com	8080808080	NA	ict_25Mbps_30days	onecick_zone		
+240	13408	nileshdanej_tp	PPPoE	Residential	other	nilesh danej .	,	katemanivali	abc building	1	Kalyan	ULTRANET	abc@gmail.com	8080808080	NA	ict_30Mbps_30days	onecick_zone		
+241	13407	nilesh505_tp	PPPoE	Residential	other	nilesh .	,	katemanivali	abc building	1	Kalyan	ULTRANET	abc@gmail.com	9920918898	NA	ict_25Mbps_30days	onecick_zone		
+242	13406	neha_tp	PPPoE	Residential	other	neha dhone .	,	katemanivali	abc building	1	Kalyan	ULTRANET	abc@gmail.com	7039627085	NA	ict_25Mbps_30days	onecick_zone		
+243	13405	narendra_tp	PPPoE	Residential	other	narendra dols .	,	katemanivali	abc building	1	Kalyan	ULTRANET	abc@gmail.com	8080808080	NA	ict_30Mbps_30days	onecick_zone		
+244	13404	manish_tp	PPPoE	Residential	other	manish pathare .	,	katemanivali	abc building	1	Kalyan	ULTRANET	abc@gmail.com	8080808080	NA	ict_50Mbps_30days	onecick_zone		
+245	13403	murlidhar_tp	PPPoE	Residential	other	murlidhar bande .	,	katemanivali	abc building	1	Kalyan	ULTRANET	abc@gmail.com	8080808080	NA	ict_40Mbps_30days	onecick_zone		
+246	13402	nitin_tp	PPPoE	Residential	other	nitin kate .	,	katemanivali	abc building	1	Kalyan	ULTRANET	abc@gmail.com	8080808080	NA	ict_30Mbps_30days	onecick_zone		
+247	13401	nilsjoy_tp	PPPoE	Residential	other	nils .	,	katemanivali	abc building	1	Kalyan	ULTRANET	abc@gmail.com	9702774092	NA	ict_50Mbps_30days	onecick_zone		
+248	13400	nilesh_tp	PPPoE	Residential	other	nilesh surway .	,	katemanivali	abc building	1	Kalyan	ULTRANET	abc@gmail.com	8080808080	NA	ict_50Mbps_360days	onecick_zone		
+249	13399	pooja702_tp	PPPoE	Residential	other	pooja yadav .	,	katemanivali	abc building	1	Kalyan	ULTRANET	abc@gmail.com	8080808080	NA	ict_50Mbps_30days	onecick_zone		
+250	13398	pankajsingh_tp	PPPoE	Residential	other	pankaj singh .	,	katemanivali	abc building	1	Kalyan	ULTRANET	abc@gmail.com	8080808080	NA	ict_20Mbps_30days	onecick_zone		
+251	13397	pratik_tp	PPPoE	Residential	other	pratik sharma .	,	katemanivali	abc building	1	Kalyan	ULTRANET	abc@gmail.com	8355900103	NA	ict_30Mbps_270days	onecick_zone		
+252	13396	rachnagupta_tp	PPPoE	Residential	other	rachna gupta .	,	katemanivali	abc building	1	Kalyan	ULTRANET	abc@gmail.com	8108590186	NA	ict_30Mbps_30days	onecick_zone		
+253	13395	pramod_tp	PPPoE	Residential	other	pramod mahnde .	,	katemanivali	abc building	1	Kalyan	ULTRANET	abc@gmail.com	8080808080	NA	ict_30Mbps_30days	onecick_zone		
+254	13394	prakash_tp	PPPoE	Residential	other	prakash avhad .	,	katemanivali	abc building	1	Kalyan	ULTRANET	abc@gmail.com	7021236959	NA	ict_50Mbps_30days	onecick_zone		
+255	13393	pradeepraj_tp	PPPoE	Residential	other	pradeepraj nadar .	,	katemanivali	abc building	1	Kalyan	ULTRANET	abc@gmail.com	9920526210	NA	ict_30Mbps_30days	onecick_zone		
+256	13392	chetan_tp	PPPoE	Residential	other	chetan rumde .	,	katemanivali	abc building	1	Kalyan	ULTRANET	abc@gmail.com	9619574636	NA	ict_100Mbps_30days	onecick_zone		
+257	13391	darshan004_tp	PPPoE	Residential	other	Darshan .	,	katemanivali	abc building	1	Kalyan	ULTRANET	abc@gmail.com	8080808080	NA	ict_30Mbps_30days	onecick_zone		
+258	13390	deepak303_tp	PPPoE	Residential	other	deepak jadhav .	,	katemanivali	abc building	1	Kalyan	ULTRANET	abc@gmail.com	9769844797	NA	ict_30Mbps_30days	onecick_zone		
+259	13389	deepak_tp	PPPoE	Residential	other	deepak gavaskar .	,	katemanivali	abc building	1	Kalyan	ULTRANET	abc@gmail.com	8080808080	NA	ict_25Mbps_30days	onecick_zone		
+260	13388	darshan_tp	PPPoE	Residential	other	darshan shinde .	,	katemanivali	abc building	1	Kalyan	ULTRANET	abc@gmail.com	8080808080	NA	ict_40Mbps_30days	onecick_zone		
+261	13387	dixit_tp	PPPoE	Residential	other	dixit .	,	katemanivali	abc building	1	Kalyan	ULTRANET	abc@gmail.com	8080808080	NA	ict_40Mbps_30days	onecick_zone		
+262	13386	dinesh_tp	PPPoE	Residential	other	dinesh mahtre .	,	katemanivali	abc building	1	Kalyan	ULTRANET	abc@gmail.com	8080808080	NA	ict_50Mbps_30days	onecick_zone		
+263	13385	dilip_tp	PPPoE	Residential	other	dilip panigrahi .	,	katemanivali	abc building	1	Kalyan	ULTRANET	abc@gmail.com	8080808080	NA	ict_30Mbps_30days	onecick_zone		
+264	13384	amit_tp	PPPoE	Residential	other	amit singh .	,	katemanivali	abc building	1	Kalyan	ULTRANET	abc@gmail.com	8080808080	NA	ict_50Mbps_30days	onecick_zone		
+265	13383	ankitagupta_tp	PPPoE	Residential	other	ankita gupta .	,	katemanivali	abc building	1	Kalyan	ULTRANET	abc@gmail.com	7977100165	NA	ict_30Mbps_30days	onecick_zone		
+266	13382	aditya_tp	PPPoE	Residential	other	aditya .	,	katemanivali	abc building	1	Kalyan	ULTRANET	abc@gmail.com	8850422108	NA	ict_50Mbps_30days	onecick_zone		
+267	13381	adesh_tp	PPPoE	Residential	other	adesh .	,	katemanivali	abc building	1	Kalyan	ULTRANET	abc@gmail.com	8080808080	NA	ict_100Mbps_180days	onecick_zone		
+268	13380	ajinkya_tp	PPPoE	Residential	other	ajinkya jadhav .	,	katemanivali	abc building	1	Kalyan	ULTRANET	abc@gmail.com	8080808080	NA	ict_30Mbps_30days	onecick_zone		
+269	13379	amar_tp	PPPoE	Residential	other	amar pawar .	,	katemanivali	abc building	1	Kalyan	ULTRANET	abc@gmail.com	9773670871	NA	ict_30Mbps_30days	onecick_zone		
+270	13378	janvi_tp	PPPoE	Residential	other	janvi tiwari .	,	katemanivali	abc building	1	Kalyan	ULTRANET	abc@gmail.com	8080808080	NA	ict_50Mbps_30days	onecick_zone		
+271	13377	jagdish_tp	PPPoE	Residential	other	jagdish koragapp kulal .	,	katemanivali	abc building	1	Kalyan	ULTRANET	abc@gmail.com	8080808080	NA	ict_50Mbps_30days	onecick_zone		
+272	13376	johney_tp	PPPoE	Residential	other	johney .	,	katemanivali	abc building	1	Kalyan	ULTRANET	abc@gmail.com	8080808080	NA	ict_50Mbps_30days	onecick_zone		
+273	13375	jeevan_tp	PPPoE	Residential	other	jeevan .	,	katemanivali	abc building	1	Kalyan	ULTRANET	abc@gmail.com	8080808080	NA	ict_20Mbps_30days	onecick_zone		
+274	13374	hanumand_tp	PPPoE	Residential	other	hanumandas tiwari .	,	katemanivali	abc building	1	Kalyan	ULTRANET	abc@gmail.com	8080808080	NA	ict_50Mbps_30days	onecick_zone		
+275	13373	gaurav_tp	PPPoE	Residential	other	Gaurav Chauhan .	,	katemanivali	abc building	1	Kalyan	ULTRANET	abc@gmail.com	8080808080	NA	ict_100Mbps_90days	onecick_zone		
+276	13372	himanshu_tp	PPPoE	Residential	other	himanshu magare .	,	katemanivali	abc building	1	Kalyan	ULTRANET	abc@gmail.com	8879368261	NA	ict_30Mbps_30days	onecick_zone		
+277	13371	mahesh_tp	PPPoE	Residential	other	mahesh .	,	katemanivali	abc building	1	Kalyan	ULTRANET	abc@gmail.com	9175607665	NA	ict_30Mbps_90days	onecick_zone		
+278	13370	krishna_tp	PPPoE	Residential	other	krishna .	,	katemanivali	abc building	1	Kalyan	ULTRANET	abc@gmail.com	8169740377	NA	ict_30Mbps_30days	onecick_zone		
+279	13368	milind_tp	PPPoE	Residential	other	milind acharekar .	,	katemanivali	abc building	1	Kalyan	ULTRANET	abc@gmail.com	8080808080	NA	ict_75mbps_30days	onecick_zone		
+280	13367	mayur_tp	PPPoE	Residential	other	mayur gawari .	,	katemanivali	abc building	1	Kalyan	ULTRANET	abc@gmail.com	9137220752	NA	ict_30Mbps_30days	onecick_zone		
+281	13366	vishwakarma_tp	PPPoE	Residential	other	Manoj Vishwakarma .	,	katemanivali	abc building	1	Kalyan	ULTRANET	abc@gmail.com	9004208246	NA	ict_30Mbps_30days	onecick_zone		
+282	13365	kiran_tp	PPPoE	Residential	other	kiran patil .	,	katemanivali	abc building	1	Kalyan	ULTRANET	abc@gmail.com	8080808080	NA	ict_30Mbps_180days	onecick_zone		
+283	13364	kiran01_tp	PPPoE	Residential	other	kiran kalmane .	,	katemanivali	abc building	1	Kalyan	ULTRANET	abc@gmail.com	8080808080	NA	ict_40Mbps_30days	onecick_zone		
+284	13361	dilip_502	PPPoE	Residential	other	dilip panigrahi .	,	katemanivali	abc building	1	Kalyan	ULTRANET	abc@gmail.com	9867974595	NA	ict_50Mbps_30days	onecick_zone		
+285	13360	prashant36_tp	PPPoE	Residential	other	prashant chauhan .	,	katemanivali	abc building	1	Kalyan	ULTRANET	abc@gmail.com	7977278277	NA	ict_100Mbps_30days	onecick_zone		
+286	13359	hemant_tp	PPPoE	Residential	other	hemant naringekar .	,	katemanivali	abc building	1	Kalyan	ULTRANET	abc@gmail.com	9867953863	NA	ict_50Mbps_30days	onecick_zone		
+287	13357	purva_tp	PPPoE	Residential	other	purva kedar .	,	katemanivali	abc building	1	Kalyan	ULTRANET	abc@gmail.com	9172476524	NA	ict_30Mbps_30days	onecick_zone		
+288	13356	vijendra_tp	PPPoE	Residential	other	vijendra .	,	katemanivali	abc building	1	Kalyan	ULTRANET	abc@gmail.com	7977106989	NA	ict_100Mbps_30days	onecick_zone		
+289	13354	rupesh_tp	PPPoE	Residential	other	rupesh .	,	katemanivali	abc building	1	Kalyan	ULTRANET	abc@gmail.com	8976226352	NA	ict_200Mbps_30days	onecick_zone		
+290	13353	suraj_tp	PPPoE	Residential	other	suraj kumar .	,	katemanivali	abc building	1	Kalyan	ULTRANET	abc@gmail.com	9140445646	NA	ict_25Mbps_180days	onecick_zone		
+291	13352	darshanparab_tp	PPPoE	Residential	other	darshan parab .	,	katemanivali	abc building	1	Kalyan	ULTRANET	abc@gmail.com	9768336569	NA	ict_50Mbps_30days	onecick_zone		
+292	13351	deepakp_tp	PPPoE	Residential	other	deepak pardeshi .	,	katemanivali	abc building	1	Kalyan	ULTRANET	abc@gmail.com	9869729994	NA	ict_30Mbps_30days	onecick_zone		
+293	13350	harshal_tp	PPPoE	Residential	other	harshal baikar .	krupa complex b wing,	katemanivali	abc building	1	Kalyan	ULTRANET	xharshalbaikar@gmail.com	8097717668	NA	ict_50Mbps_30days	onecick_zone		
+294	13349	ashok_tp	PPPoE	Residential	other	ganesh kamble .	,	katemanivali	abc building	1	Kalyan	ULTRANET	abc@gmail.com	8976148121	NA	ict_50Mbps_30days	onecick_zone		
+295	13347	praveen102_tp	PPPoE	Residential	other	praveen gohar .	,	katemanivali	abc building	1	Kalyan	ULTRANET	abc@gmail.com	9029384803	NA	ict_70Mbps_90days	onecick_zone		
+296	13346	ashokshirsat_tp	PPPoE	Residential	other	ashok shirsat .	,	katemanivali	abc building	1	Kalyan	ULTRANET	abc@gmail.com	7738384381	NA	ict_25Mbps_360days	onecick_zone		
+297	13345	yogeshnavale	PPPoE	Residential	other	yogesh navale .	,	katemanivali	abc building	1	Kalyan	ULTRANET	abc@gmail.com	8097279622	NA	ict_30Mbps_30days	onecick_zone		
+298	13344	rajeshpandey_tp	PPPoE	Residential	other	rajesh pandey .	,	katemanivali	abc building	1	Kalyan	ULTRANET	abc@gmail.com	8976735393	NA	ict_30Mbps_30days	onecick_zone		
+299	13343	naik_tp	PPPoE	Residential	other	hitesh naik .	,	katemanivali	abc building	1	Kalyan	ULTRANET	abc@gmail.com	9819664206	NA	ict_100Mbps_90days	onecick_zone		
+300	13342	bhuvneshwar_tp	PPPoE	Residential	other	bhuvneshwar tiwari .	,	katemanivali	abc building	1	Kalyan	ULTRANET	abc@gmail.com	9324927290	NA	ict_30Mbps_30days	onecick_zone		
+301	13341	tejas_tp	PPPoE	Residential	other	tejas kadam .	,	katemanivali	abc building	1	Kalyan	ULTRANET	abc@gmail.com	7666539076	NA	ict_30Mbps_30days	onecick_zone		
+302	13340	vinodshukla_tp	PPPoE	Residential	other	vinod shukla .	,	katemanivali	abc building	1	Kalyan	ULTRANET	abc@gmail.com	9769845988	NA	ict_50Mbps_30days	onecick_zone		
+303	13338	balram_tp	PPPoE	Residential	other	balram padhi .	,	katemanivali	abc building	1	Kalyan	ULTRANET	abc@gmail.com	9920449668	NA	ict_30Mbps_30days	onecick_zone		
+304	13337	pratikjadhav_tp	PPPoE	Residential	other	pratik jadhav .	,	katemanivali	abc building	1	Kalyan	ULTRANET	abc@gmail.com	7758812367	NA	ict_25Mbps_90days	onecick_zone		
+305	13336	jaywantmalik_tp	PPPoE	Residential	other	jaywant malik .	,	katemanivali	abc building	1	Kalyan	ULTRANET	abc@gmail.com	9967246740	NA	ict_30Mbps_30days	onecick_zone		
+306	13334	ankityadav_tp	PPPoE	Residential	other	ankit yadav .	,	katemanivali	abc building	1	Kalyan	ULTRANET	abc@gmail.com	8108616650	NA	ict_30Mbps_30days	onecick_zone		
+307	13333	djangale_tp	PPPoE	Residential	other	d jangale .	,	katemanivali	abc building	1	Kalyan	ULTRANET	abc@gmail.com	9029107930	NA	ict_200Mbps_30days	onecick_zone		
+308	13332	manojkushwaha_tp	PPPoE	Residential	other	manoj Kushwaha .	,	katemanivali	abc building	1	Kalyan	ULTRANET	abc@gmail.com	9321770062	NA	ict_50Mbps_30days	onecick_zone		
+309	13330	komal303_tp	PPPoE	Residential	other	komal kahandole .	,	katemanivali	abc building	1	Kalyan	ULTRANET	abc@gmail.com	9930644431	NA	ict_50Mbps_30days	onecick_zone		
+310	13328	shoaib_tp	PPPoE	Residential	other	shoaib .	,	katemanivali	abc building	1	Kalyan	ULTRANET	abc@gmail.com	8329535098	NA	ict_25Mbps_30days	onecick_zone		
+311	13327	kalpeshpatil_tp	PPPoE	Residential	other	kalpesh patil .	,	katemanivali	abc building	1	Kalyan	ULTRANET	abc@gmail.com	9136323567	NA	ict_25Mbps_30days	onecick_zone		
+312	13325	vinay_tp	PPPoE	Residential	other	vinay mourya .	,	katemanivali	abc building	1	Kalyan	ULTRANET	abc@gmail.com	7977625404	NA	ict_30Mbps_30days	onecick_zone		
+313	13324	nileshm_tp	PPPoE	Residential	other	nilesh mishra .	,	katemanivali	abc building	1	Kalyan	ULTRANET	abc@gmail.com	8108950956	NA	ict_30Mbps_180days	onecick_zone		
+314	13323	yogeshjadhav_tp	PPPoE	Residential	other	yogesh jadhav .	,	katemanivali	abc building	1	Kalyan	ULTRANET	abc@gmail.com	9022545293	NA	ict_100Mbps_30days	onecick_zone		
+315	13322	prashant402_tp	PPPoE	Residential	other	prashant kokane .	,	katemanivali	abc building	1	Kalyan	ULTRANET	abc@gmail.com	9768445085	NA	ict_20Mbps_30days	onecick_zone		
+316	13321	sohamtambe_tp	PPPoE	Residential	other	soham tambe .	,	katemanivali	abc building	1	Kalyan	ULTRANET	abc@gmail.com	9869729725	NA	ict_20Mbps_30days	onecick_zone		
+317	13320	sayalikadam_tp	PPPoE	Residential	other	sayali kadam .	,	katemanivali	abc building	1	Kalyan	ULTRANET	abc@gmail.com	7208395845	NA	ict_70Mbps_30days	onecick_zone		
+318	13318	sunil3_tp	PPPoE	Residential	other	sunil .	,	katemanivali	abc building	1	Kalyan	ULTRANET	abc@gmail.com	8080808080	NA	ict_30Mbps_30days	onecick_zone		
+319	13317	roshan_oneclick	PPPoE	Residential	other	roshan .	,	katemanivali	abc building	1	Kalyan	ULTRANET	abc@gmail.com	9619267489	NA	ict_200Mbps_30days	onecick_zone		
+320	13316	pranav_tp	PPPoE	Residential	other	pranav diwan .	,	katemanivali	abc building	1	Kalyan	ULTRANET	abc@gmail.com	8080808080	NA	ict_20Mbps_30days	onecick_zone		
+321	13315	mukeshgupta_tp	PPPoE	Residential	other	mukesh gupta .	,	katemanivali	abc building	1	Kalyan	ULTRANET	abc@gmail.com	8976724782	NA	ict_30Mbps_30days	onecick_zone		
+322	13314	varsha_tp	PPPoE	Residential	other	varsha tiwari .	,	katemanivali	abc building	1	Kalyan	ULTRANET	abc@gmail.com	8080808080	NA	ict_20Mbps_30days	onecick_zone		
+323	13313	sudhakar_tp	PPPoE	Residential	other	sudhakar shukla .	,	katemanivali	abc building	1	Kalyan	ULTRANET	abc@gmail.com	7303381773	NA	ict_70Mbps_30days	onecick_zone		
+324	13312	sakshi_tp	PPPoE	Residential	other	sakshi tripathi .	,	katemanivali	abc building	1	Kalyan	ULTRANET	abc@gmail.com	8691973899	NA	ict_25Mbps_30days	onecick_zone		
+325	13311	prachi_tp	PPPoE	Residential	other	prachi banik .	,	katemanivali	abc building	1	Kalyan	ULTRANET	abc@gmail.com	8108979353	NA	ict_30Mbps_30days	onecick_zone		
+326	13310	kaushal_tp	PPPoE	Residential	other	kaushal sharma .	,	katemanivali	abc building	1	Kalyan	ULTRANET	abc@gmail.com	9326830567	NA	ict_20Mbps_30days	onecick_zone		
+327	13309	ankitsingh_tp	PPPoE	Residential	other	ankit singh .	,	katemanivali	abc building	1	Kalyan	ULTRANET	abc@gmail.com	8369555816	NA	ict_20Mbps_180days	onecick_zone		
+328	13308	tanmay_tp	PPPoE	Residential	other	tanmay tari .	,	katemanivali	abc building	1	Kalyan	ULTRANET	abc@gmail.com	8655589745	NA	ict_50Mbps_30days	onecick_zone		
+329	13307	ishwarrawat_tp	PPPoE	Residential	other	ishwar rawat .	,	katemanivali	abc building	1	Kalyan	ULTRANET	abc@gmail.com	9702329703	NA	ict_20Mbps_180days	onecick_zone		
+330	13306	narendrac_tp	PPPoE	Residential	other	narendra chakravarty .	,	katemanivali	abc building	1	Kalyan	ULTRANET	abc@gmail.com	9867741398	NA	ict_20Mbps_180days	onecick_zone		
+331	13305	shwetadhanawade	PPPoE	Residential	other	shweta dhanawade .	,	katemanivali	abc building	1	Kalyan	ULTRANET	abc@gmail.com	8850208791	NA	ict_20Mbps_180days	onecick_zone		
+332	13304	santoshshalla_tp	PPPoE	Residential	other	santosh shalla .	,	katemanivali	abc building	1	Kalyan	ULTRANET	abc@gmail.com	9029740526	NA	ict_20Mbps_180days	onecick_zone		
+333	13303	prasad_tp	PPPoE	Residential	other	prasad dhanawade .	,	katemanivali	abc building	1	Kalyan	ULTRANET	abc@gmail.com	8898864487	NA	ict_100Mbps_30days	onecick_zone		
+334	13302	paroksha_tp	PPPoE	Residential	other	paroksha gauniyal .	,	katemanivali	abc building	1	Kalyan	ULTRANET	abc@gmail.com	9867232583	NA	ict_30Mbps_30days	onecick_zone		
+335	13301	jayeshpatil_tp	PPPoE	Residential	other	jayesh patil .	,	katemanivali	abc building	1	Kalyan	ULTRANET	abc@gmail.com	9324365311	NA	ict_20Mbps_30days	onecick_zone		
+336	13300	ronak_oneclick	PPPoE	Residential	other	Ronak Thakur .	,	katemanivali	abc building	1	Kalyan	ULTRANET	abc@gmail.com	8082061626	NA	ict_30Mbps_30days	onecick_zone		
+337	13299	poonamdas_tp	PPPoE	Residential	other	poonam das .	vaishnavi park A7,	katemanivali	abc building	1	Kalyan	ULTRANET	poonamdasfb@gmail.com	7738045974	NA	ict_30Mbps_30days	onecick_zone	FTTH	
+338	13298	chandrakant_tp	PPPoE	Residential	other	chandrakant dasgavkar .	,	katemanivali	abc building	1	Kalyan	ULTRANET	abc@gmail.com	9326175626	NA	ict_30Mbps_30days	onecick_zone		
+339	13297	shubhamshinge_tp	PPPoE	Residential	other	Shubham shinge .	,	katemanivali	abc building	1	Kalyan	ULTRANET	abc@gmail.com	8422982596	NA	ict_70Mbps_30days	onecick_zone		
+340	13296	pranita_tp	PPPoE	Residential	other	pranita kurtadkar .	,	katemanivali	abc building	1	Kalyan	ULTRANET	abc@gmail.com	9820704754	NA	ict_30Mbps_30days	onecick_zone		
+341	13295	akashay11_tp	PPPoE	Residential	other	akashay sonawane .	,	katemanivali	abc building	1	Kalyan	ULTRANET	abc@gmail.com	8104758889	NA	ict_40Mbps_30days	onecick_zone		
+342	13294	rajushaikh_tp	PPPoE	Residential	other	raju shaikh .	,	katemanivali	abc building	1	Kalyan	ULTRANET	abc@gmail.com	9167374964	NA	ict_20Mbps_30days	onecick_zone		
+343	13293	sanjaygupta_tp	PPPoE	Residential	other	sanjay gupta .	Datt krupa,	katemanivali	abc building	1	Kalyan	ULTRANET	abc@gmail.com	9167334083	NA	ict_50Mbps_30days	onecick_zone	Copper	
+344	13292	siddhant_aws	PPPoE	Residential	other	Siddhant Shirke .	,	katemanivali	abc building	1	Kalyan	ULTRANET	abc@gmail.com	8879231226	NA	ict_20Mbps_180days	onecick_zone		
+345	13291	dev_tp	PPPoE	Residential	other	Dev Irgar .	,	katemanivali	abc building	1	Kalyan	ULTRANET	abc@gmail.com	8286877864	NA	ict_25Mbps_30days	onecick_zone		
+346	13290	jagdishsansare_tp	PPPoE	Residential	other	jagdish sansare .	,	katemanivali	abc building	1	Kalyan	ULTRANET	abc@gmail.com	8793559788	NA	ict_30Mbps_30days	onecick_zone		
+347	13289	pritimishra_tp	PPPoE	Residential	other	priti mishra .	,	katemanivali	abc building	1	Kalyan	ULTRANET	abc@gmail.com	8655563171	NA	ict_200Mbps_30days	onecick_zone		
+348	13288	anandkamble_tp	PPPoE	Residential	other	anand kamble .	,	katemanivali	abc building	1	Kalyan	ULTRANET	abc@gmail.com	9967844914	NA	ict_30Mbps_30days	onecick_zone		
+349	13287	sanjeetkumar_tp	PPPoE	Residential	other	sanjeet kumar .	,	katemanivali	abc building	1	Kalyan	ULTRANET	abc@gmail.com	9025560976	NA	ict_100Mbps_30days	onecick_zone		
+350	13286	ajaysharma_tp	PPPoE	Residential	other	ajay sharma .	,	katemanivali	abc building	1	Kalyan	ULTRANET	abc@gmail.com	9029287149	NA	ict_20Mbps_30days	onecick_zone		
+351	13284	vijaytabib_tp	PPPoE	Residential	other	vijay tabib .	,	katemanivali	abc building	1	Kalyan	ULTRANET	abc@gmail.com	9867186946	NA	ict_70Mbps_30days	onecick_zone		
+352	13283	nagesh_tp	PPPoE	Residential	other	nagesh bangera .	,	katemanivali	abc building	1	Kalyan	ULTRANET	abc@gmail.com	9987988745	NA	ict_30Mbps_30days	onecick_zone		
+353	13282	tusharsaid_tp	PPPoE	Residential	other	Tushar said .	,	katemanivali	abc building	1	Kalyan	ULTRANET	abc@gmail.com	7977534809	NA	ict_30Mbps_30days	onecick_zone		
+354	13281	priyanka_tp	PPPoE	Residential	other	priyanka salunkhe .	,	katemanivali	abc building	1	Kalyan	ULTRANET	abc@gmail.com	9867281877	NA	ict_50Mbps_30days	onecick_zone		
+355	13280	vaibhavshinde_tp	PPPoE	Residential	other	vaibhav shinde .	,	katemanivali	abc building	1	Kalyan	ULTRANET	abc@gmail.com	9167414178	NA	ict_30Mbps_30days	onecick_zone		
+356	13279	maheshbhor_tp	PPPoE	Residential	other	mahesh bhor .	,	katemanivali	abc building	1	Kalyan	ULTRANET	abc@gmail.com	9870462942	NA	ict_30Mbps_30days	onecick_zone		
+357	13278	sameert_tp	PPPoE	Residential	other	sameer t .	,	katemanivali	abc building	1	Kalyan	ULTRANET	abc@gmail.com	7208698899	NA	ict_50Mbps_30days	onecick_zone		
+358	13277	girishnakhate_tp	PPPoE	Residential	other	girish nakhate .	,	katemanivali	abc building	1	Kalyan	ULTRANET	abc@gmail.com	9890750710	NA	ict_100Mbps_30days	onecick_zone		
+359	13276	prashantrane_tp	PPPoE	Residential	other	prashant rane .	,	katemanivali	abc building	1	Kalyan	ULTRANET	abc@gmail.com	7977892160	NA	ict_25Mbps_180days	onecick_zone		
+360	13275	konarclasses_tp	PPPoE	Residential	other	konar classes .	,	katemanivali	abc building	1	Kalyan	ULTRANET	abc@gmail.com	8080808080	NA	ict_30Mbps_30days	onecick_zone		
+361	13274	deepakdubey_tp	PPPoE	Residential	other	deepak dubey .	,	katemanivali	abc building	1	Kalyan	ULTRANET	abc@gmail.com	7718934252	NA	ict_30Mbps_30days	onecick_zone		
+362	13272	sushmita_tp	PPPoE	Residential	other	sushmita pawar .	,	katemanivali	abc building	1	Kalyan	ULTRANET	abc@gmail.com	9819932535	NA	ict_20Mbps_30days	onecick_zone		
+363	13270	akmanna_tp	PPPoE	Residential	other	akmanna .	,	katemanivali	abc building	1	Kalyan	ULTRANET	abc@gmail.com	9619270884	NA	ict_100Mbps_30days	onecick_zone		
+364	13269	anay_tp	PPPoE	Residential	other	anay jitesh .	,	katemanivali	abc building	1	Kalyan	ULTRANET	abc@gmail.com	7710091530	NA	ict_50Mbps_360days	onecick_zone		
+365	13267	vinaymishra_tp	PPPoE	Residential	other	vinay mishra .	,	katemanivali	abc building	1	Kalyan	ULTRANET	abc@gmail.com	7800555656	NA	ict_25Mbps_30days	onecick_zone		
+366	13266	satishkamble_tp	PPPoE	Residential	other	satish kamble .	,	katemanivali	abc building	1	Kalyan	ULTRANET	abc@gmail.com	8369517264	NA	ict_20Mbps_30days	onecick_zone		
+367	13265	kartikiyer_tp	PPPoE	Residential	other	kartik iyer .	,	katemanivali	abc building	1	Kalyan	ULTRANET	abc@gmail.com	8800094417	NA	ict_100Mbps_30days	onecick_zone		
+368	13264	tejaskamble_tp	PPPoE	Residential	other	tejas kamble .	,	katemanivali	abc building	1	Kalyan	ULTRANET	abc@gmail.com	8108334493	NA	ict_50Mbps_30days	onecick_zone		
+369	13263	vinaykangane_tp	PPPoE	Residential	other	vinay kangane .	,	katemanivali	abc building	1	Kalyan	ULTRANET	abc@gmail.com	8080808080	NA	ict_30Mbps_30days	onecick_zone		
+370	13261	vijaypal_tp	PPPoE	Residential	other	vijay pal .	,	katemanivali	abc building	1	Kalyan	ULTRANET	abc@gmail.com	9136713331	NA	ict_50Mbps_30days	onecick_zone		
+371	13260	komal9_tp	PPPoE	Residential	other	komal sonwane .	,	katemanivali	abc building	1	Kalyan	ULTRANET	abc@gmail.com	9004618346	NA	ict_30Mbps_30days	onecick_zone		
+372	13259	sachin906_tp	PPPoE	Residential	other	sachin kadam .	,	katemanivali	abc building	1	Kalyan	ULTRANET	abc@gmail.com	9821508670	NA	ict_100Mbps_30days	onecick_zone		
+373	13258	arvindsingh_tp	PPPoE	Residential	other	arvind singh .	,	katemanivali	abc building	1	Kalyan	ULTRANET	abc@gmail.com	9967801618	NA	ict_25Mbps_90days	onecick_zone		
+374	13257	manish101_tp	PPPoE	Residential	other	manish higade .	,	katemanivali	bkc buildings	11111	Kalyan	ULTRANET	abc@gmail.com	8956240270	NA	ict_25Mbps_30days	onecick_zone		
+375	13256	amit_pathak	PPPoE	Residential	other	Amit Pathak .	,	katemanivali	santacruz buildings	1308	Kalyan	ULTRANET	abc@gmail.com	7678044183	NA	ict_30Mbps_30days	onecick_zone		
+376	13254	sharad_gavit	PPPoE	Residential	other	sharad gavit .	,	katemanivali	kalina buildings	208	Kalyan	ULTRANET	abc@gmail.com	8928195944	NA	ict_30Mbps_30days	onecick_zone		
+377	13253	desire_cloth	PPPoE	Residential	other	monu chaurasia .	,	katemanivali	santacruz buildings	108	Kalyan	ULTRANET	abc@gmail.com	9820098200	NA	ict_30Mbps_30days	onecick_zone	
