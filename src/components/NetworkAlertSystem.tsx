@@ -143,6 +143,23 @@ function getNoticeDisplayStatus(notice: ServiceNoticeRecord): string {
   return notice.status;
 }
 
+const GENERIC_PUSH_BODY_STUBS = new Set([
+  'tap to open oneclick internet for full details.',
+  'tap to view the latest fiber update.',
+  'tap to view the latest fiber service notice.',
+]);
+
+function isGenericOrBlankText(value?: string | null): boolean {
+  const clean = (value || '').trim();
+  if (!clean) return true;
+  return GENERIC_PUSH_BODY_STUBS.has(clean.toLowerCase());
+}
+
+function hasEmptyNoticeBody(notice: ServiceNoticeRecord | null): boolean {
+  if (!notice) return false;
+  return isGenericOrBlankText(notice.message_en) && isGenericOrBlankText(notice.message_mr);
+}
+
 export const NetworkAlertSystem: React.FC<NetworkAlertSystemProps> = ({
   isOperatorPortal,
   isAppMode,
@@ -156,9 +173,11 @@ export const NetworkAlertSystem: React.FC<NetworkAlertSystemProps> = ({
   );
   const [selectedModalNotice, setSelectedModalNotice] = useState<ServiceNoticeRecord | null>(null);
   const [isAutoTriggeredModal, setIsAutoTriggeredModal] = useState(false);
+  const [loadingModalFallback, setLoadingModalFallback] = useState(false);
   const [acknowledgingId, setAcknowledgingId] = useState<string | null>(null);
   const [activeBannerIdx, setActiveBannerIdx] = useState(0);
   const autoOpenedKeysRef = useRef<Set<string>>(new Set());
+  const fallbackFetchedForRef = useRef<Set<string>>(new Set());
 
   // Firebase Cloud Messaging (FCM) Push Permission Bar state
   const [pushPermission, setPushPermission] = useState<BrowserPushPermission>(() =>
@@ -460,12 +479,121 @@ export const NetworkAlertSystem: React.FC<NetworkAlertSystemProps> = ({
     isAutoTriggeredModal,
   ]);
 
+  // Listen for native Android push notification taps ('oneclick:open-alert')
+  useEffect(() => {
+    if (isOperatorPortal) return;
+    const handleOpenAlertFromPush = (ev: Event) => {
+      const detail = (ev as CustomEvent<{
+        noticeId?: string;
+        title?: string;
+        body?: string;
+        isEmergency?: boolean;
+      }>).detail;
+      const incomingId = (detail?.noticeId || '').trim();
+      const incomingTitle = (detail?.title || '').trim();
+      const incomingBody = (detail?.body || '').trim();
+      const isEmergency = Boolean(detail?.isEmergency);
+
+      setIsAutoTriggeredModal(false);
+
+      const existing = incomingId
+        ? notices.find((n) => n.id === incomingId)
+        : undefined;
+      if (existing && !hasEmptyNoticeBody(existing)) {
+        setSelectedModalNotice(existing);
+        return;
+      }
+
+      const nowIso = new Date().toISOString();
+      const synthetic: ServiceNoticeRecord = {
+        id: incomingId || `push_fallback_${Date.now()}`,
+        title_en: incomingTitle || 'OneClick Internet Update',
+        message_en: isGenericOrBlankText(incomingBody) ? '' : incomingBody,
+        title_mr: '',
+        message_mr: '',
+        category: isEmergency ? 'Fiber Cut / Outage' : 'Other Technical Issues',
+        priority: isEmergency ? 'Emergency' : 'Important',
+        target_type: 'all_customers',
+        target_areas: [],
+        target_customer_ids: [],
+        affected_area_label: 'Kalyan East • 421306',
+        status: 'active',
+        start_at: nowIso,
+        estimated_restoration_at: null,
+        expires_at: null,
+        created_at: nowIso,
+      };
+      setSelectedModalNotice(synthetic);
+    };
+
+    window.addEventListener('oneclick:open-alert', handleOpenAlertFromPush);
+    return () => window.removeEventListener('oneclick:open-alert', handleOpenAlertFromPush);
+  }, [isOperatorPortal, notices]);
+
+  // Auto-fetch latest active notice from Firestore (default) DB if a push/alert payload has blank details
+  useEffect(() => {
+    if (!selectedModalNotice || isOperatorPortal) return;
+    if (!hasEmptyNoticeBody(selectedModalNotice)) return;
+    if (fallbackFetchedForRef.current.has(selectedModalNotice.id)) return;
+
+    fallbackFetchedForRef.current.add(selectedModalNotice.id);
+    let cancelled = false;
+    setLoadingModalFallback(true);
+
+    void fetchPublicServiceAlerts(loggedInCustomerRef.current)
+      .then((res) => {
+        if (cancelled) return;
+        const list = Array.isArray(res.notices) ? res.notices : [];
+        if (list.length === 0) return;
+
+        const nowMs = Date.now();
+        const sortedActive = list
+          .filter((n) => isNoticeActiveAt(n, nowMs))
+          .sort((a, b) => (Date.parse(b.created_at) || 0) - (Date.parse(a.created_at) || 0));
+
+        const matchedById = list.find((n) => n.id === selectedModalNotice.id);
+        const bestMatch =
+          (matchedById && !hasEmptyNoticeBody(matchedById) ? matchedById : null) ||
+          sortedActive.find((n) => !hasEmptyNoticeBody(n)) ||
+          list.find((n) => !hasEmptyNoticeBody(n)) ||
+          sortedActive[0] ||
+          list[0];
+
+        if (bestMatch) {
+          setNotices((prev) => (prev.length > 0 ? prev : list));
+          setSelectedModalNotice((prev) => {
+            if (!prev || prev.id !== selectedModalNotice.id) return prev;
+            return {
+              ...bestMatch,
+              title_en: bestMatch.title_en?.trim() || prev.title_en || 'OneClick Internet Update',
+              message_en: bestMatch.message_en?.trim() || prev.message_en || '',
+              title_mr: bestMatch.title_mr?.trim() || prev.title_mr || '',
+              message_mr: bestMatch.message_mr?.trim() || prev.message_mr || '',
+              affected_area_label:
+                bestMatch.affected_area_label?.trim() ||
+                prev.affected_area_label ||
+                'Kalyan East • 421306',
+            };
+          });
+        }
+      })
+      .finally(() => {
+        if (!cancelled) setLoadingModalFallback(false);
+      });
+
+    return () => {
+      cancelled = true;
+    };
+  }, [selectedModalNotice, isOperatorPortal]);
+
   const handleAcknowledge = async (notice: ServiceNoticeRecord) => {
     if (acknowledgingId) return;
     triggerHapticFeedback(10);
     autoOpenedKeysRef.current.add(`${notice.id}:${notice.start_at || ''}`);
     setSelectedModalNotice(null);
     setIsAutoTriggeredModal(false);
+    setLoadingModalFallback(false);
+    if (notice.id.startsWith('push_fallback_')) return;
     setAcknowledgingId(notice.id);
     try {
       await acknowledgeServiceNotice({
@@ -480,6 +608,12 @@ export const NetworkAlertSystem: React.FC<NetworkAlertSystemProps> = ({
   };
 
   const handleCloseModal = (notice: ServiceNoticeRecord) => {
+    if (notice.id.startsWith('push_fallback_')) {
+      setSelectedModalNotice(null);
+      setIsAutoTriggeredModal(false);
+      setLoadingModalFallback(false);
+      return;
+    }
     const alreadyAcked = isNoticeAcknowledgedLocallyOrInDb(
       notice.id,
       subscriberKey,
@@ -493,6 +627,7 @@ export const NetworkAlertSystem: React.FC<NetworkAlertSystemProps> = ({
     }
     setSelectedModalNotice(null);
     setIsAutoTriggeredModal(false);
+    setLoadingModalFallback(false);
   };
 
   const handleChangeLanguage = (nextLang: ServiceAlertLanguage) => {
@@ -756,225 +891,265 @@ export const NetworkAlertSystem: React.FC<NetworkAlertSystemProps> = ({
         </div>
       )}
 
-      {/* 3. FULL-SCREEN CUSTOMER SERVICE ALERT OVERLAY */}
-      {selectedModalNotice && modalTheme && (
-        <div
-          className="fixed inset-0 z-[95] flex items-center justify-center bg-[#020612]/80 backdrop-blur-md p-3 sm:p-6 pb-[calc(0.75rem+env(safe-area-inset-bottom,0px))] sm:pb-6 no-print"
-          role="dialog"
-          aria-modal="true"
-          aria-labelledby="service-alert-modal-title"
-          onClick={() => handleCloseModal(selectedModalNotice)}
-        >
+      {/* 3. FULL-SCREEN CUSTOMER SERVICE ALERT OVERLAY (WebView-safe non-collapsing block card) */}
+      {selectedModalNotice && modalTheme && (() => {
+        const isRestoredNotice =
+          selectedModalNotice.category === 'Service Restored' ||
+          selectedModalNotice.status === 'restored';
+        const isUrgentNotice =
+          !isRestoredNotice &&
+          (selectedModalNotice.priority === 'Emergency' ||
+            selectedModalNotice.priority === 'Important' ||
+            selectedModalNotice.category.toLowerCase().includes('outage') ||
+            selectedModalNotice.category.toLowerCase().includes('cut'));
+        const topBadgeLabel = isUrgentNotice
+          ? '🔔 LIVE SERVICE ALERT'
+          : '📢 ONECLICK NOTICE';
+        const safeTitleEn = selectedModalNotice.title_en?.trim() || '';
+        const safeTitleMr = selectedModalNotice.title_mr?.trim() || '';
+        const safeMsgEn = isGenericOrBlankText(selectedModalNotice.message_en)
+          ? ''
+          : selectedModalNotice.message_en.trim();
+        const safeMsgMr = isGenericOrBlankText(selectedModalNotice.message_mr)
+          ? ''
+          : selectedModalNotice.message_mr.trim();
+        const resolvedHeadline =
+          langPref === 'mr'
+            ? safeTitleMr || safeTitleEn || 'OneClick Internet Update'
+            : safeTitleEn || safeTitleMr || 'OneClick Internet Update';
+        const showEnglishBlock = Boolean(safeMsgEn) && (langPref !== 'mr' || !safeMsgMr);
+        const showMarathiBlock = Boolean(safeMsgMr) && (langPref !== 'en' || !safeMsgEn);
+        const showEmptyFallbackBlock = !showEnglishBlock && !showMarathiBlock;
+        const areaText =
+          selectedModalNotice.affected_area_label?.trim() || 'Kalyan East • 421306';
+        const displayTime = formatAlertTimestampIST(
+          selectedModalNotice.start_at || selectedModalNotice.created_at
+        );
+        const targetTimeLabel = isRestoredNotice
+          ? 'Restored At'
+          : selectedModalNotice.expires_at
+            ? 'Scheduled End'
+            : 'Est. Restoration';
+        const targetTimeValue = isRestoredNotice
+          ? formatAlertTimestampIST(
+              selectedModalNotice.restored_at || selectedModalNotice.start_at
+            )
+          : selectedModalNotice.expires_at
+            ? formatAlertTimestampIST(selectedModalNotice.expires_at)
+            : selectedModalNotice.estimated_restoration_at
+              ? formatAlertTimestampIST(selectedModalNotice.estimated_restoration_at)
+              : 'Until Resolved';
+
+        return (
           <div
-            className={`relative w-[94vw] sm:w-full max-w-xl max-h-[88dvh] sm:max-h-[90dvh] overflow-y-auto rounded-2xl border ${
-              selectedModalNotice.category === 'Service Restored' ||
-              selectedModalNotice.status === 'restored'
-                ? 'border-emerald-400/55'
-                : 'border-amber-500/60'
-            } bg-[#0B152C]/95 backdrop-blur-xl p-4 sm:p-6 pb-[calc(1rem+env(safe-area-inset-bottom,0px))] sm:pb-6 text-white shadow-[0_24px_80px_-16px_rgba(2,6,18,0.92)] flex flex-col gap-2.5 sm:gap-3.5`}
-            onClick={(e) => e.stopPropagation()}
+            className="fixed inset-0 z-[99999] flex items-center justify-center bg-[#020612]/80 backdrop-blur-sm p-4 overflow-y-auto no-print"
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="service-alert-modal-title"
+            onClick={() => handleCloseModal(selectedModalNotice)}
           >
             <div
-              aria-hidden="true"
-              className={`pointer-events-none h-1 w-full shrink-0 rounded-full bg-gradient-to-r ${modalTheme.hairline}`}
-            />
-
-            {/* Header Row 1: Brand Name (left) + Compact X Close Button (right) */}
-            <div className="flex items-center justify-between gap-3">
-              <p className="min-w-0 text-[10px] sm:text-[11px] font-extrabold uppercase tracking-[0.14em] text-amber-300 leading-tight">
-                {NETWORK_ALERT_BRAND_TITLE}
-              </p>
-
-              <button
-                type="button"
-                onClick={() => handleCloseModal(selectedModalNotice)}
-                aria-label="Close service alert"
-                className="w-8 h-8 rounded-full flex items-center justify-center shrink-0 border border-slate-700/90 bg-slate-800/80 text-slate-300 hover:border-amber-400/60 hover:bg-slate-700 hover:text-white transition-all duration-150 cursor-pointer"
-              >
-                <X className="h-4 w-4" />
-              </button>
-            </div>
-
-            {/* Header Row 2: Category/Priority & Status Pills + Language Switcher */}
-            <div className="flex flex-wrap items-center justify-between gap-2">
-              <div className="flex flex-wrap items-center gap-1.5">
-                <span
-                  className={`inline-flex items-center gap-1.5 rounded-md border px-2 py-0.5 sm:px-2.5 sm:py-1 text-[10px] sm:text-[11px] font-extrabold uppercase tracking-wider ${modalTheme.badge}`}
-                >
-                  <ModalIcon className="h-3 w-3 sm:h-3.5 sm:w-3.5 shrink-0" />
-                  <span>
-                    {getNotificationTypeDisplayLabel(selectedModalNotice.category)} • {selectedModalNotice.priority}
-                  </span>
-                </span>
-                <span className="inline-flex items-center rounded-md border border-white/20 bg-white/10 px-2 py-0.5 sm:px-2.5 sm:py-1 text-[10px] sm:text-[11px] font-extrabold uppercase tracking-wider text-white">
-                  STATUS: {getNoticeDisplayStatus(selectedModalNotice)}
-                </span>
-              </div>
-
-              <div
-                className="inline-flex items-center rounded-lg border border-slate-700/80 bg-[#060D1F] p-0.5 text-[10px] sm:text-[11px] font-bold shrink-0"
-                role="group"
-                aria-label="Alert display language"
-              >
-                {(
-                  [
-                    { id: 'both', label: 'EN + मराठी' },
-                    { id: 'en', label: 'EN' },
-                    { id: 'mr', label: 'मराठी' },
-                  ] as const
-                ).map((opt) => (
-                  <button
-                    key={opt.id}
-                    type="button"
-                    onClick={() => handleChangeLanguage(opt.id)}
-                    className={`px-2 py-1 rounded-md transition-colors duration-150 cursor-pointer ${
-                      langPref === opt.id
-                        ? 'bg-amber-500 text-slate-950'
-                        : 'text-slate-300 hover:text-white'
-                    }`}
-                  >
-                    {opt.label}
-                  </button>
-                ))}
-              </div>
-            </div>
-
-            {/* Primary Modal Headline */}
-            <h2
-              id="service-alert-modal-title"
-              className="font-display text-base sm:text-xl font-extrabold tracking-tight text-white leading-snug"
+              className={`relative block w-full max-w-md min-h-[220px] h-auto max-h-[85vh] overflow-y-auto rounded-2xl border ${
+                isRestoredNotice ? 'border-emerald-400/50' : 'border-amber-500/40'
+              } bg-[#0F172A] p-5 text-white shadow-2xl space-y-3.5`}
+              onClick={(e) => e.stopPropagation()}
             >
-              {langPref === 'mr'
-                ? selectedModalNotice.title_mr
-                : selectedModalNotice.title_en}
-            </h2>
+              {/* Top Gradient Accent Bar */}
+              <div
+                aria-hidden="true"
+                className={`h-1 w-full rounded-full bg-gradient-to-r ${modalTheme.hairline}`}
+              />
 
-            {/* Area, Published Date/Time & End/ETR Info Grid */}
-            <div className="grid grid-cols-1 sm:grid-cols-3 gap-2 sm:gap-2.5">
-              <div className="rounded-xl border border-slate-700/80 bg-[#060D1F]/90 px-3 py-2 sm:p-3 flex items-center justify-between gap-2 sm:flex-col sm:items-start sm:justify-start sm:gap-1">
-                <div className="flex items-center gap-1.5 shrink-0">
-                  <MapPin className="h-3.5 w-3.5 text-amber-400 shrink-0" />
-                  <p className="text-[10px] font-bold uppercase tracking-wider text-slate-400">
-                    Affected Area
-                  </p>
+              {/* Header Row: Badge + Accessible Close Button */}
+              <div className="flex items-center justify-between gap-2">
+                <span
+                  className={`inline-flex items-center gap-1.5 rounded-full border px-2.5 py-1 text-[11px] font-extrabold uppercase tracking-wider ${modalTheme.badge}`}
+                >
+                  <span>{topBadgeLabel}</span>
+                </span>
+                <button
+                  type="button"
+                  onClick={() => handleCloseModal(selectedModalNotice)}
+                  aria-label="Close service alert"
+                  className="min-h-[40px] min-w-[40px] rounded-full flex items-center justify-center shrink-0 border border-slate-600/80 bg-slate-800 text-slate-200 hover:border-amber-400/60 hover:bg-slate-700 hover:text-white transition-colors cursor-pointer"
+                >
+                  <X className="h-4 w-4" />
+                </button>
+              </div>
+
+              {/* Status Meta + Language Switcher */}
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <div className="flex flex-wrap items-center gap-1.5">
+                  <span className="inline-flex items-center gap-1 rounded-md border border-white/15 bg-white/10 px-2 py-0.5 text-[10px] font-bold uppercase tracking-wider text-slate-100">
+                    <ModalIcon className="h-3 w-3 shrink-0" />
+                    <span>{getNotificationTypeDisplayLabel(selectedModalNotice.category)}</span>
+                  </span>
+                  <span className="inline-flex items-center rounded-md border border-white/15 bg-slate-800 px-2 py-0.5 text-[10px] font-bold uppercase tracking-wider text-amber-200">
+                    {getNoticeDisplayStatus(selectedModalNotice)}
+                  </span>
                 </div>
-                <p className="text-[11px] sm:text-xs font-bold text-white text-right sm:text-left break-words">
-                  {selectedModalNotice.affected_area_label}
+
+                {(safeMsgEn || safeMsgMr) && (
+                  <div
+                    className="inline-flex items-center rounded-lg border border-slate-700 bg-[#060D1F] p-0.5 text-[10px] font-bold shrink-0"
+                    role="group"
+                    aria-label="Alert display language"
+                  >
+                    {(
+                      [
+                        { id: 'both', label: 'EN + मराठी' },
+                        { id: 'en', label: 'EN' },
+                        { id: 'mr', label: 'मराठी' },
+                      ] as const
+                    ).map((opt) => (
+                      <button
+                        key={opt.id}
+                        type="button"
+                        onClick={() => handleChangeLanguage(opt.id)}
+                        className={`min-h-[30px] px-2 py-1 rounded-md transition-colors cursor-pointer ${
+                          langPref === opt.id
+                            ? 'bg-amber-500 text-slate-950'
+                            : 'text-slate-300 hover:text-white'
+                        }`}
+                      >
+                        {opt.label}
+                      </button>
+                    ))}
+                  </div>
+                )}
+              </div>
+
+              {/* Bold Alert Title */}
+              <h2
+                id="service-alert-modal-title"
+                className="font-display text-lg font-extrabold tracking-tight text-white leading-snug"
+              >
+                {resolvedHeadline}
+              </h2>
+
+              {/* Readable Message Body (Always Guaranteed Visible) */}
+              <div className="space-y-2.5">
+                {showEnglishBlock && (
+                  <div className="rounded-xl border border-cyan-500/35 bg-[#070E24] p-3.5 space-y-1.5">
+                    <p className="text-[10px] font-bold uppercase tracking-wider text-cyan-300 flex items-center gap-1.5">
+                      <Languages className="h-3 w-3 shrink-0" />
+                      <span>English Notice</span>
+                    </p>
+                    {safeTitleEn && safeTitleEn !== resolvedHeadline && (
+                      <h3 className="text-sm font-bold text-white leading-snug">
+                        {safeTitleEn}
+                      </h3>
+                    )}
+                    <p className="whitespace-pre-line text-slate-200 text-sm leading-relaxed">
+                      {safeMsgEn}
+                    </p>
+                  </div>
+                )}
+
+                {showMarathiBlock && (
+                  <div className="rounded-xl border border-amber-400/40 bg-[#070E24] p-3.5 space-y-1.5">
+                    <p className="text-[10px] font-bold uppercase tracking-wider text-amber-300 flex items-center gap-1.5">
+                      <BellRing className="h-3 w-3 shrink-0" />
+                      <span>मराठी सूचना (Marathi)</span>
+                    </p>
+                    {safeTitleMr && safeTitleMr !== resolvedHeadline && (
+                      <h3 className="text-sm font-bold text-amber-200 leading-snug">
+                        {safeTitleMr}
+                      </h3>
+                    )}
+                    <p className="whitespace-pre-line text-slate-200 text-sm leading-relaxed">
+                      {safeMsgMr}
+                    </p>
+                  </div>
+                )}
+
+                {showEmptyFallbackBlock && (
+                  <div className="rounded-xl border border-slate-700 bg-[#070E24] p-3.5">
+                    <p className="whitespace-pre-line text-slate-200 text-sm leading-relaxed">
+                      {loadingModalFallback
+                        ? 'Loading latest alert details for Kalyan East • 421306...'
+                        : 'Live update received from OneClick Internet Broadband Services.\nKalyan East • 421306 network team is monitoring your line. Tap Acknowledge / Close to dismiss or contact support below.'}
+                    </p>
+                  </div>
+                )}
+              </div>
+
+              {/* Compact Area & Timestamp Strip */}
+              <div className="rounded-xl border border-slate-700/80 bg-[#060D1F] p-3 space-y-2 text-xs">
+                <div className="flex items-center justify-between gap-2">
+                  <span className="inline-flex items-center gap-1.5 text-slate-400 font-semibold shrink-0">
+                    <MapPin className="h-3.5 w-3.5 text-amber-400 shrink-0" />
+                    <span>Area</span>
+                  </span>
+                  <span className="font-bold text-white text-right break-words">
+                    {areaText}
+                  </span>
+                </div>
+                <div className="flex items-center justify-between gap-2">
+                  <span className="inline-flex items-center gap-1.5 text-slate-400 font-semibold shrink-0">
+                    <CalendarClock className="h-3.5 w-3.5 text-emerald-400 shrink-0" />
+                    <span>Published</span>
+                  </span>
+                  <span className="font-semibold text-slate-100 text-right tabular-nums">
+                    {displayTime}
+                  </span>
+                </div>
+                <div className="flex items-center justify-between gap-2">
+                  <span className="inline-flex items-center gap-1.5 text-slate-400 font-semibold shrink-0">
+                    <Clock className="h-3.5 w-3.5 text-cyan-400 shrink-0" />
+                    <span>{targetTimeLabel}</span>
+                  </span>
+                  <span className="font-semibold text-cyan-200 text-right tabular-nums">
+                    {targetTimeValue}
+                  </span>
+                </div>
+                <p className="pt-1 border-t border-slate-800 text-[11px] font-medium text-slate-400 text-center">
+                  Kalyan East • 421306
                 </p>
               </div>
 
-              <div className="rounded-xl border border-slate-700/80 bg-[#060D1F]/90 px-3 py-2 sm:p-3 flex items-center justify-between gap-2 sm:flex-col sm:items-start sm:justify-start sm:gap-1 tabular-nums">
-                <div className="flex items-center gap-1.5 shrink-0">
-                  <CalendarClock className="h-3.5 w-3.5 text-emerald-400 shrink-0" />
-                  <p className="text-[10px] font-bold uppercase tracking-wider text-slate-400">
-                    Start Date &amp; Time
-                  </p>
-                </div>
-                <p className="text-[11px] sm:text-xs font-bold text-slate-100 whitespace-nowrap sm:whitespace-normal text-right sm:text-left">
-                  {formatAlertTimestampIST(selectedModalNotice.start_at)}
-                </p>
-              </div>
-
-              <div className="rounded-xl border border-slate-700/80 bg-[#060D1F]/90 px-3 py-2 sm:p-3 flex items-center justify-between gap-2 sm:flex-col sm:items-start sm:justify-start sm:gap-1 tabular-nums">
-                <div className="flex items-center gap-1.5 shrink-0">
-                  <Clock className="h-3.5 w-3.5 text-cyan-400 shrink-0" />
-                  <p className="text-[10px] font-bold uppercase tracking-wider text-slate-400">
-                    {selectedModalNotice.category === 'Service Restored'
-                      ? 'Restored At'
-                      : selectedModalNotice.expires_at
-                        ? 'Scheduled End'
-                        : 'Est. Restoration'}
-                  </p>
-                </div>
-                <p className="text-[11px] sm:text-xs font-bold text-cyan-200 whitespace-nowrap sm:whitespace-normal text-right sm:text-left">
-                  {selectedModalNotice.category === 'Service Restored'
-                    ? formatAlertTimestampIST(
-                        selectedModalNotice.restored_at || selectedModalNotice.start_at
-                      )
-                    : selectedModalNotice.expires_at
-                      ? formatAlertTimestampIST(selectedModalNotice.expires_at)
-                      : selectedModalNotice.estimated_restoration_at
-                        ? formatAlertTimestampIST(selectedModalNotice.estimated_restoration_at)
-                        : 'Until Resolved'}
-                </p>
-              </div>
-            </div>
-
-            {/* Bilingual Message Blocks */}
-            <div className="flex flex-col gap-2 sm:gap-2.5">
-              {(langPref === 'both' || langPref === 'en') && selectedModalNotice.message_en && (
-                <div className="rounded-xl border border-cyan-500/35 bg-[#070E24]/95 p-3 sm:p-3.5 space-y-1">
-                  <p className="text-[10px] font-bold uppercase tracking-wider text-cyan-300 flex items-center gap-1.5">
-                    <Languages className="h-3 w-3 shrink-0" />
-                    <span>English Notice</span>
-                  </p>
-                  <h3 className="text-xs sm:text-sm font-bold text-white leading-snug">
-                    {selectedModalNotice.title_en}
-                  </h3>
-                  <p className="text-xs sm:text-[13px] text-slate-200 leading-relaxed whitespace-pre-line">
-                    {selectedModalNotice.message_en}
-                  </p>
-                </div>
-              )}
-
-              {(langPref === 'both' || langPref === 'mr') && selectedModalNotice.message_mr && (
-                <div className="rounded-xl border border-amber-400/40 bg-[#070E24]/95 p-3 sm:p-3.5 space-y-1">
-                  <p className="text-[10px] font-bold uppercase tracking-wider text-amber-300 flex items-center gap-1.5">
-                    <BellRing className="h-3 w-3 shrink-0" />
-                    <span>मराठी सूचना (Marathi)</span>
-                  </p>
-                  <h3 className="text-xs sm:text-sm font-bold text-amber-200 leading-snug">
-                    {selectedModalNotice.title_mr}
-                  </h3>
-                  <p className="text-xs sm:text-[13px] text-amber-50 leading-relaxed whitespace-pre-line">
-                    {selectedModalNotice.message_mr}
-                  </p>
-                </div>
-              )}
-            </div>
-
-            {/* Footer: Support Contact + Persisted Close / Acknowledge Button */}
-            <div className="flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-2 sm:gap-3 pt-2.5 border-t border-slate-800/90">
-              <div className="flex items-center gap-2">
+              {/* Quick Support Actions */}
+              <div className="grid grid-cols-2 gap-2">
                 <a
                   href={`tel:${COMPANY_INFO.supportPhone.replace(/\s+/g, '')}`}
-                  className="flex-1 sm:flex-none min-h-[40px] sm:min-h-[42px] inline-flex items-center justify-center gap-1.5 rounded-xl border border-slate-700 bg-[#060D1F] hover:border-cyan-400/60 hover:bg-[#0D1A38] hover:text-white px-3 py-2 text-xs font-bold text-slate-200 transition-all duration-150"
+                  className="min-h-[44px] inline-flex items-center justify-center gap-1.5 rounded-xl border border-slate-700 bg-[#060D1F] hover:border-cyan-400/60 hover:bg-[#0D1A38] px-3 py-2 text-xs font-bold text-slate-200 transition-colors"
                 >
                   <Phone className="h-3.5 w-3.5 text-cyan-400 shrink-0" />
-                  <span className="whitespace-nowrap">{COMPANY_INFO.supportPhone}</span>
+                  <span className="truncate">{COMPANY_INFO.supportPhone}</span>
                 </a>
                 <a
                   href={`https://wa.me/917208749934?text=${encodeURIComponent(
-                    `Hello ONECLICK INTERNET BROADBAND SERVICES, checking status for ${selectedModalNotice.affected_area_label}`
+                    `Hello ONECLICK INTERNET BROADBAND SERVICES, checking status for ${areaText}`
                   )}`}
                   target="_blank"
                   rel="noopener noreferrer"
-                  className="flex-1 sm:flex-none min-h-[40px] sm:min-h-[42px] inline-flex items-center justify-center gap-1.5 rounded-xl bg-[#25D366] hover:bg-[#1EBE5D] hover:shadow-md hover:shadow-emerald-500/20 px-3 py-2 text-xs font-bold text-white transition-all duration-150"
+                  className="min-h-[44px] inline-flex items-center justify-center gap-1.5 rounded-xl bg-[#25D366] hover:bg-[#1EBE5D] px-3 py-2 text-xs font-bold text-white transition-colors"
                 >
                   <MessageCircle className="h-3.5 w-3.5 shrink-0" />
-                  <span className="whitespace-nowrap">WhatsApp Support</span>
+                  <span>WhatsApp</span>
                 </a>
               </div>
 
+              {/* Prominent Full-Width Acknowledge / Close Button */}
               <button
                 type="button"
                 disabled={acknowledgingId === selectedModalNotice.id}
                 onClick={() => handleCloseModal(selectedModalNotice)}
-                className="min-h-[42px] sm:min-h-[44px] inline-flex items-center justify-center gap-2 rounded-xl bg-gradient-to-r from-amber-500 to-orange-500 hover:from-amber-400 hover:to-orange-400 hover:shadow-lg hover:shadow-orange-500/35 hover:-translate-y-0.5 active:translate-y-0 active:scale-[0.99] px-5 py-2 text-xs sm:text-sm font-extrabold text-white shadow-md shadow-orange-500/25 transition-all duration-150 cursor-pointer disabled:opacity-60"
+                className="w-full min-h-[48px] inline-flex items-center justify-center gap-2 rounded-xl bg-gradient-to-r from-amber-500 to-orange-500 hover:from-amber-400 hover:to-orange-400 active:scale-[0.99] px-5 py-3 text-sm font-extrabold text-white shadow-lg shadow-orange-500/25 transition-all cursor-pointer disabled:opacity-60"
               >
                 <CheckCircle2 className="h-4 w-4 shrink-0" />
                 <span>
-                  {isModalAcknowledged
-                    ? 'Close'
+                  {isModalAcknowledged || selectedModalNotice.id.startsWith('push_fallback_')
+                    ? 'Acknowledge / Close'
                     : acknowledgingId === selectedModalNotice.id
                       ? 'Closing...'
-                      : 'Close Alert / ठीक आहे'}
+                      : 'Acknowledge / Close'}
                 </span>
               </button>
             </div>
           </div>
-        </div>
-      )}
+        );
+      })()}
     </>
   );
 };

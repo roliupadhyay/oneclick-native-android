@@ -110,8 +110,13 @@ import java.io.ByteArrayInputStream
 import java.io.File
 import java.io.FileOutputStream
 import java.util.Locale
+import org.json.JSONObject
 
 class MainActivity : ComponentActivity() {
+
+    private var pendingNoticeJson: String? = null
+    private var activeWebView: WebView? = null
+    private var isWebPageLoaded: Boolean = false
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -154,12 +159,57 @@ class MainActivity : ComponentActivity() {
         val extras = intent?.extras ?: return
         val apkUrl = extras.getString("apkUrl")
             ?: extras.getString("downloadUrl")
-            ?: return
-        val buildIndex = extras.getString("buildIndex")?.toIntOrNull()
-            ?: extras.getInt("buildIndex", 0)
-        if (apkUrl.startsWith("http", ignoreCase = true) && buildIndex > BuildConfig.INSTALLED_BUILD_INDEX) {
-            launchExternalUrl(this, apkUrl) {}
+        if (!apkUrl.isNullOrBlank()) {
+            val buildIndex = extras.getString("buildIndex")?.toIntOrNull()
+                ?: extras.getInt("buildIndex", 0)
+            if (apkUrl.startsWith("http", ignoreCase = true) && buildIndex > BuildConfig.INSTALLED_BUILD_INDEX) {
+                launchExternalUrl(this, apkUrl) {}
+            }
+            return
         }
+
+        val noticeId = extras.getString("noticeId").orEmpty().trim()
+        val noticeTitle = extras.getString("noticeTitle")
+            ?: extras.getString("title")
+            ?: ""
+        val noticeBody = extras.getString("noticeBody")
+            ?: extras.getString("body")
+            ?: extras.getString("message")
+            ?: ""
+        val isEmergency = extras.getBoolean("isEmergency", false) ||
+            extras.getString("priority").equals("Emergency", ignoreCase = true)
+
+        if (noticeId.isNotBlank() || noticeTitle.isNotBlank() || noticeBody.isNotBlank()) {
+            val payload = JSONObject().apply {
+                put("noticeId", noticeId)
+                put("title", noticeTitle.trim())
+                put("body", noticeBody.trim())
+                put("isEmergency", isEmergency)
+            }.toString()
+            pendingNoticeJson = payload
+            if (isWebPageLoaded) {
+                activeWebView?.let { dispatchPendingNoticeToWebView(it, delayMs = 150L) }
+            }
+        }
+    }
+
+    internal fun onWebViewAttached(webView: WebView) {
+        activeWebView = webView
+    }
+
+    internal fun onWebViewPageFinished(webView: WebView) {
+        activeWebView = webView
+        isWebPageLoaded = true
+        dispatchPendingNoticeToWebView(webView, delayMs = 650L)
+    }
+
+    private fun dispatchPendingNoticeToWebView(webView: WebView, delayMs: Long) {
+        val jsonPayload = pendingNoticeJson ?: return
+        pendingNoticeJson = null
+        val script = "window.dispatchEvent(new CustomEvent('oneclick:open-alert',{detail:$jsonPayload}));"
+        webView.postDelayed({
+            runCatching { webView.evaluateJavascript(script, null) }
+        }, delayMs)
     }
 }
 
@@ -506,9 +556,16 @@ fun AppContent() {
             .fillMaxSize()
             .background(Color(0xFF060D1F))
     ) {
+        val hostActivity = context as? MainActivity
         OneClickWebViewHost(
             viewModel = viewModel,
-            onWebViewReady = { webViewRef = it },
+            onWebViewReady = { wv ->
+                webViewRef = wv
+                hostActivity?.onWebViewAttached(wv)
+            },
+            onPageFinished = { wv ->
+                hostActivity?.onWebViewPageFinished(wv)
+            },
             onHideSplash = { showSplash = false },
             onRequestNotificationPermission = {
                 if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
@@ -541,6 +598,7 @@ fun AppContent() {
 private fun OneClickWebViewHost(
     viewModel: OneClickViewModel,
     onWebViewReady: (WebView) -> Unit,
+    onPageFinished: (WebView) -> Unit,
     onHideSplash: () -> Unit,
     onRequestNotificationPermission: () -> Unit
 ) {
@@ -718,6 +776,7 @@ private fun OneClickWebViewHost(
                             super.onPageFinished(view, url)
                             canGoBack = view.canGoBack()
                             onHideSplash()
+                            onPageFinished(view)
                         }
 
                         override fun onReceivedError(

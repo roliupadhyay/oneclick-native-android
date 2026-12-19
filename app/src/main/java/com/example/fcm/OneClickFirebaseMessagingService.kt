@@ -251,6 +251,10 @@ class OneClickFirebaseMessagingService : FirebaseMessagingService() {
 
             val intent = Intent(appCtx, MainActivity::class.java).apply {
                 flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP
+                putExtra("noticeId", noticeId)
+                putExtra("noticeTitle", title)
+                putExtra("noticeBody", body)
+                putExtra("isEmergency", isEmergency)
             }
             val requestCode = (noticeId.hashCode() and 0x7FFF) + 1000
             val pendingIntent = PendingIntent.getActivity(
