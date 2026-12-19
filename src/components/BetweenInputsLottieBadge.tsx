@@ -10,22 +10,35 @@ interface BetweenInputsLottieBadgeProps {
 
 const ANIMATION_PATHS = {
   scan: '/scan-animation.json',
-  error: '/error-animation.json',
+  error: '/error-animation.lottie',
   success: '/smile-animation.json',
 } as const;
 
+const FALLBACK_PATHS: Partial<Record<keyof typeof ANIMATION_PATHS, string>> = {
+  error: '/error-animation.json',
+};
+
 const animationCache: Partial<Record<keyof typeof ANIMATION_PATHS, unknown>> = {};
 const inflightRequests: Partial<Record<keyof typeof ANIMATION_PATHS, Promise<unknown>>> = {};
+
+async function fetchJsonAnimation(path: string): Promise<unknown> {
+  const res = await fetch(path);
+  if (!res.ok) throw new Error(`HTTP ${res.status}`);
+  return res.json();
+}
 
 function loadAnimationData(key: keyof typeof ANIMATION_PATHS): Promise<unknown> {
   if (animationCache[key]) {
     return Promise.resolve(animationCache[key]);
   }
   if (!inflightRequests[key]) {
-    inflightRequests[key] = fetch(ANIMATION_PATHS[key])
-      .then((res) => {
-        if (!res.ok) throw new Error(`HTTP ${res.status}`);
-        return res.json();
+    inflightRequests[key] = fetchJsonAnimation(ANIMATION_PATHS[key])
+      .catch(async (err) => {
+        const fallback = FALLBACK_PATHS[key];
+        if (fallback) {
+          return fetchJsonAnimation(fallback);
+        }
+        throw err;
       })
       .then((data) => {
         animationCache[key] = data;
@@ -135,8 +148,8 @@ export const BetweenInputsLottieBadge: React.FC<BetweenInputsLottieBadgeProps> =
         }
       `}</style>
       <div
-        style={{ width: 32, height: 32 }}
-        className={`relative flex items-center justify-center rounded-full border shadow-sm overflow-hidden transition-all duration-300 w-8 h-8 shrink-0 ${ringStyle}`}
+        style={{ width: 28, height: 28 }}
+        className={`relative flex items-center justify-center rounded-full border shadow-sm overflow-hidden transition-all duration-300 w-7 h-7 shrink-0 ${ringStyle}`}
       >
         <div
           ref={containerRef}

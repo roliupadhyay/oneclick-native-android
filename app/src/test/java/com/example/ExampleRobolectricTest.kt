@@ -120,6 +120,11 @@ class ExampleRobolectricTest {
       assertNotNull(updateChannel)
       assertEquals(NotificationManager.IMPORTANCE_HIGH, updateChannel.importance)
       assertEquals(Notification.VISIBILITY_PUBLIC, updateChannel.lockscreenVisibility)
+
+      val networkAlertsChannel = mgr.getNotificationChannel(OneClickFirebaseMessagingService.NETWORK_ALERTS_CHANNEL_ID)
+      assertNotNull(networkAlertsChannel)
+      assertEquals(NotificationManager.IMPORTANCE_HIGH, networkAlertsChannel.importance)
+      assertEquals(Notification.VISIBILITY_PUBLIC, networkAlertsChannel.lockscreenVisibility)
     }
   }
 }

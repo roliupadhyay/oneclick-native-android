@@ -5,6 +5,8 @@ export const NATIVE_BACK_BUTTON_EVENT = 'oneclick:native-back-button';
 export const ANDROID_APK_DOWNLOAD_URL =
   'https://github.com/roliupadhyay/oneclick-native-android/releases/latest/download/OneClickInternet-v53.apk';
 
+export const PRODUCTION_WEB_ORIGIN = 'https://oneclickinternetbroadbandservices.com';
+
 interface OneClickAndroidBridgeApi {
   isNativeApp?: () => boolean;
   triggerHaptic?: (style: string) => void;
@@ -17,6 +19,12 @@ interface OneClickAndroidBridgeApi {
   generateNativeInvoicePdf?: (jsonPayload: string) => void;
   openExternalUrl?: (url: string) => void;
   shareText?: (title: string, text: string) => void;
+  showNetworkAlertNotification?: (
+    noticeId: string,
+    title: string,
+    body: string,
+    isEmergency: boolean
+  ) => void;
 }
 
 declare global {
@@ -37,6 +45,52 @@ export function isCapacitorNativePlatform(): boolean {
   if (window.Capacitor?.isNativePlatform?.()) return true;
   const params = new URLSearchParams(window.location.search);
   return params.get('native_app') === '1';
+}
+
+export function resolveApiUrl(path: string): string {
+  const clean = path.trim();
+  if (/^https?:\/\//i.test(clean)) return clean;
+  const normalized = clean.startsWith('/') ? clean : `/${clean}`;
+  if (typeof window === 'undefined') {
+    return `${PRODUCTION_WEB_ORIGIN}${normalized}`;
+  }
+  const origin = window.location?.origin || '';
+  const isLocalShell =
+    isCapacitorNativePlatform() ||
+    origin.startsWith('file:') ||
+    origin.startsWith('capacitor:') ||
+    origin.includes('://localhost') ||
+    origin.includes('://127.0.0.1');
+  return isLocalShell ? `${PRODUCTION_WEB_ORIGIN}${normalized}` : normalized;
+}
+
+export function triggerAndroidNetworkAlertNotification(params: {
+  id: string;
+  title: string;
+  body: string;
+  isEmergency?: boolean;
+}): boolean {
+  try {
+    const bridge = getAndroidBridge();
+    if (bridge?.showNetworkAlertNotification) {
+      bridge.showNetworkAlertNotification(
+        params.id,
+        params.title,
+        params.body,
+        Boolean(params.isEmergency)
+      );
+      return true;
+    }
+    if (typeof Notification !== 'undefined' && Notification.permission === 'granted') {
+      new Notification(params.title || 'OneClick Network Alert', {
+        body: params.body,
+        icon: '/oneclick-logo.png',
+        tag: params.id,
+      });
+      return true;
+    }
+  } catch {}
+  return false;
 }
 
 export function detectIsAppMode(): boolean {

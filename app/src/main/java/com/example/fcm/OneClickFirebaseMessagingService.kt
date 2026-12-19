@@ -99,6 +99,9 @@ class OneClickFirebaseMessagingService : FirebaseMessagingService() {
         const val CHANNEL_ID = "oneclick_alerts"
         private const val CHANNEL_NAME = "OneClick Alerts"
         private const val CHANNEL_DESC = "Important fiber outage updates, renewals, and Kalyan East offers."
+        const val NETWORK_ALERTS_CHANNEL_ID = "network_alerts"
+        private const val NETWORK_ALERTS_CHANNEL_NAME = "Network Alerts"
+        private const val NETWORK_ALERTS_CHANNEL_DESC = "Live broadband outage, maintenance, and restoration lock-screen alerts."
         const val UPDATE_CHANNEL_ID = "app_updates"
         private const val UPDATE_CHANNEL_NAME = "App Updates"
         private const val UPDATE_CHANNEL_DESC = "High-priority alerts when a new OneClick Internet Android APK build is released."
@@ -153,6 +156,19 @@ class OneClickFirebaseMessagingService : FirebaseMessagingService() {
                     setShowBadge(true)
                     setSound(soundUri, audioAttributes)
                 }
+                val networkChannel = NotificationChannel(
+                    NETWORK_ALERTS_CHANNEL_ID,
+                    NETWORK_ALERTS_CHANNEL_NAME,
+                    NotificationManager.IMPORTANCE_HIGH
+                ).apply {
+                    description = NETWORK_ALERTS_CHANNEL_DESC
+                    lockscreenVisibility = Notification.VISIBILITY_PUBLIC
+                    enableVibration(true)
+                    vibrationPattern = VIBRATION_PATTERN
+                    enableLights(true)
+                    setShowBadge(true)
+                    setSound(soundUri, audioAttributes)
+                }
                 val updateChannel = NotificationChannel(
                     UPDATE_CHANNEL_ID,
                     UPDATE_CHANNEL_NAME,
@@ -167,6 +183,7 @@ class OneClickFirebaseMessagingService : FirebaseMessagingService() {
                     setSound(soundUri, audioAttributes)
                 }
                 manager.createNotificationChannel(channel)
+                manager.createNotificationChannel(networkChannel)
                 manager.createNotificationChannel(updateChannel)
             }
         }
@@ -252,7 +269,7 @@ class OneClickFirebaseMessagingService : FirebaseMessagingService() {
                 title
             }
 
-            val notification = NotificationCompat.Builder(appCtx, CHANNEL_ID)
+            val notification = NotificationCompat.Builder(appCtx, NETWORK_ALERTS_CHANNEL_ID)
                 .setSmallIcon(R.drawable.ic_stat_oneclick)
                 .setLargeIcon(largeIcon)
                 .setColor(ContextCompat.getColor(appCtx, R.color.oneclick_orange))

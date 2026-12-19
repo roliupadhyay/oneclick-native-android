@@ -80,6 +80,7 @@ import {
   submitPrePaymentLead,
 } from '../utils/prePaymentLeads';
 import { LiveClockBadge } from './LiveClockBadge';
+import { BetweenInputsLottieBadge } from './BetweenInputsLottieBadge';
 import { CustomerNotificationCenter } from './CustomerNotificationCenter';
 import { ForgotCustomerUserIdModal } from './ForgotCustomerUserIdModal';
 import { ZeroFeeUpiModal } from './ZeroFeeUpiModal';
@@ -365,6 +366,8 @@ export const CustomerApp: React.FC<CustomerAppProps> = ({
   const [msg91OtpBusy, setMsg91OtpBusy] = useState(false);
   const [msg91OtpSuccessNotice, setMsg91OtpSuccessNotice] = useState('');
   const [msg91OtpError, setMsg91OtpError] = useState('');
+  const [loginLottieState, setLoginLottieState] = useState<'default' | 'scan' | 'error' | 'success'>('default');
+  const [isLoginFieldFocused, setIsLoginFieldFocused] = useState(false);
   const [showForgotUserId, setShowForgotUserId] = useState(false);
   const [smsConfirmation, setSmsConfirmation] = useState<PhoneOtpConfirmation | null>(null);
   const [maskedMobile, setMaskedMobile] = useState<string | undefined>(undefined);
@@ -414,6 +417,8 @@ export const CustomerApp: React.FC<CustomerAppProps> = ({
   const [quickSupportSubmitting, setQuickSupportSubmitting] = useState(false);
   const [quickSupportSuccess, setQuickSupportSuccess] = useState('');
   const [quickSupportError, setQuickSupportError] = useState('');
+  const [quickSupportLottieState, setQuickSupportLottieState] = useState<'default' | 'scan' | 'error' | 'success'>('default');
+  const [isQuickSupportFocused, setIsQuickSupportFocused] = useState(false);
 
   const refreshLiveUpiPayments = useCallback(
     async (silentIfCached = false) => {
@@ -520,10 +525,23 @@ export const CustomerApp: React.FC<CustomerAppProps> = ({
   const [cmpPriority, setCmpPriority] = useState<ComplaintPriority>('normal');
   const [cmpSlot, setCmpSlot] = useState(VISIT_SLOTS[0]);
   const [cmpDesc, setCmpDesc] = useState('');
+  const [cmpContactMobile, setCmpContactMobile] = useState('');
+  const [cmpWhatsapp, setCmpWhatsapp] = useState('');
+  const [cmpLottieState, setCmpLottieState] = useState<'default' | 'scan' | 'error' | 'success'>('default');
+  const [cmpLottieStatus, setCmpLottieStatus] = useState('');
+  const [cmpSubmitting, setCmpSubmitting] = useState(false);
+  const [isCmpFieldFocused, setIsCmpFieldFocused] = useState(false);
   const [cmpError, setCmpError] = useState('');
   const [createdTicket, setCreatedTicket] = useState<ComplaintRecord | null>(null);
   const [cmpFilter, setCmpFilter] = useState<'all' | ComplaintStatus>('all');
   const [followUpNotes, setFollowUpNotes] = useState<Record<string, string>>({});
+
+  useEffect(() => {
+    if (!customer) return;
+    const clean = (customer.mobile || '').replace(/\D/g, '').slice(-10);
+    setCmpContactMobile(clean);
+    setCmpWhatsapp(clean);
+  }, [customer?.id, customer?.mobile]);
 
   // Customer bills & payment records
   const customerBills = useMemo(
@@ -691,6 +709,7 @@ export const CustomerApp: React.FC<CustomerAppProps> = ({
     setInlineRegisterEmail('');
     setMsg91OtpSuccessNotice('');
     setMsg91OtpError('');
+    setLoginLottieState('default');
     clearPhoneRecaptchaVerifier();
   };
 
@@ -714,6 +733,7 @@ export const CustomerApp: React.FC<CustomerAppProps> = ({
 
     const trimmedRaw = smartLoginInput.trim();
     if (!trimmedRaw) {
+      setLoginLottieState('error');
       setMsg91OtpError('Please enter your Customer User ID, 10-digit Mobile Number, or Email.');
       return;
     }
@@ -725,11 +745,13 @@ export const CustomerApp: React.FC<CustomerAppProps> = ({
           ? inlineRegisterEmail.trim()
           : '';
 
-    if (needsInlineEmail && !overrideChannel && !emailToRegister) {
-      setMsg91OtpError('Please enter your email address below to receive a 6-digit OTP.');
+    if (needsInlineEmail && !overrideChannel && (!emailToRegister || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(emailToRegister))) {
+      setLoginLottieState('error');
+      setMsg91OtpError('Please enter a valid email address below to receive a 6-digit OTP.');
       return;
     }
 
+    setLoginLottieState('scan');
     setMsg91OtpBusy(true);
 
     try {
@@ -740,6 +762,7 @@ export const CustomerApp: React.FC<CustomerAppProps> = ({
           lookedUpCustomer = lookupRes.customer;
         } else if (lookupRes.fromFirestore) {
           setMsg91OtpBusy(false);
+          setLoginLottieState('error');
           setMsg91OtpError(
             lookupRes.error ||
               'This User ID, Mobile Number, or Email is not registered with OneClick Internet. Please book a new connection or contact 7208749934.'
@@ -775,9 +798,13 @@ export const CustomerApp: React.FC<CustomerAppProps> = ({
         if (dispatchRes.needsInlineEmail) {
           setNeedsInlineEmail(true);
           if (dispatchRes.notice) setMsg91OtpSuccessNotice(dispatchRes.notice);
-          if (dispatchRes.error) setMsg91OtpError(dispatchRes.error);
+          if (dispatchRes.error) {
+            setLoginLottieState('error');
+            setMsg91OtpError(dispatchRes.error);
+          }
           return;
         }
+        setLoginLottieState('error');
         setMsg91OtpError(dispatchRes.error || 'Unable to send OTP right now.');
         return;
       }
@@ -792,10 +819,12 @@ export const CustomerApp: React.FC<CustomerAppProps> = ({
       setNeedsInlineEmail(false);
       setOtpSent(true);
       setOtpCode('');
+      setLoginLottieState('scan');
       setResendCooldownSec(cooldownSec);
       setMsg91OtpSuccessNotice(dispatchRes.notice || 'A 6-digit OTP has been sent.');
     } catch (err) {
       setMsg91OtpBusy(false);
+      setLoginLottieState('error');
       setMsg91OtpError(err instanceof Error ? err.message : 'Network error while sending OTP.');
     }
   };
@@ -808,10 +837,12 @@ export const CustomerApp: React.FC<CustomerAppProps> = ({
     setMsg91OtpError('');
     const cleanOtp = sanitizeOtpCode(otpCode, 6);
     if (cleanOtp.length !== 6) {
+      setLoginLottieState('error');
       setMsg91OtpError('Please enter the 6-digit OTP code.');
       return;
     }
 
+    setLoginLottieState('scan');
     setVerifyingOtp(true);
     try {
       const verifyRes = await verifyDualCustomerOtp({
@@ -825,6 +856,7 @@ export const CustomerApp: React.FC<CustomerAppProps> = ({
       setVerifyingOtp(false);
 
       if (!verifyRes.ok) {
+        setLoginLottieState('error');
         setMsg91OtpError(verifyRes.error || 'Invalid 6-digit OTP. Please try again.');
         return;
       }
@@ -834,6 +866,7 @@ export const CustomerApp: React.FC<CustomerAppProps> = ({
         ? { ...matchedLoginAccount, email: verifyRes.verifiedEmail }
         : matchedLoginAccount;
 
+      setLoginLottieState('success');
       setMsg91OtpSuccessNotice(
         `${viaText} verified for ${finalCustomer.name}! Opening your Customer Dashboard...`
       );
@@ -854,19 +887,22 @@ export const CustomerApp: React.FC<CustomerAppProps> = ({
         page: `Customer App Login (${viaText})`,
       });
 
-      if (onAuthenticatedSession) {
-        onAuthenticatedSession(finalCustomer, verifyRes.authToken);
-      } else {
-        onSelectCustomerId(finalCustomer.id);
-      }
+      window.setTimeout(() => {
+        if (onAuthenticatedSession) {
+          onAuthenticatedSession(finalCustomer, verifyRes.authToken);
+        } else {
+          onSelectCustomerId(finalCustomer.id);
+        }
 
-      setSmartLoginInput('');
-      resetPortalOtpState();
-      setResendCooldownSec(0);
-      setEditingContact(false);
-      setContactSavedNotice('');
+        setSmartLoginInput('');
+        resetPortalOtpState();
+        setResendCooldownSec(0);
+        setEditingContact(false);
+        setContactSavedNotice('');
+      }, 1500);
     } catch (err) {
       setVerifyingOtp(false);
+      setLoginLottieState('error');
       setMsg91OtpError(err instanceof Error ? err.message : 'Network error during OTP verification.');
     }
   };
@@ -972,69 +1008,91 @@ export const CustomerApp: React.FC<CustomerAppProps> = ({
   // Complaint submit & follow-up handlers
   const handleComplaintSubmit = (e: React.FormEvent) => {
     e.preventDefault();
-    if (!customer) return;
+    if (!customer || cmpSubmitting) return;
     setCmpError('');
+    const cleanMob = sanitizeMobile10(cmpContactMobile || customer.mobile);
+    const cleanWa = sanitizeMobile10(cmpWhatsapp);
+    if (cleanMob.length !== 10) {
+      setCmpLottieState('error');
+      setCmpError('Please enter a valid 10-digit Contact Mobile Number.');
+      return;
+    }
+    if (cmpWhatsapp.trim().length > 0 && cleanWa.length !== 10) {
+      setCmpLottieState('error');
+      setCmpError('Please enter a valid 10-digit WhatsApp Number.');
+      return;
+    }
     const cleanCmpDesc = sanitizeFreeText(cmpDesc, 500);
     if (cleanCmpDesc.length < 10) {
       const reason = 'Please describe the issue in at least 10 characters.';
+      setCmpLottieState('error');
       setCmpError(reason);
       logActivity({
         category: 'action',
         level: 'warning',
         eventType: 'complaint_validation_failed',
         title: `Complaint Validation Error (${customer.name})`,
-        message: `${customer.name} (${customer.mobile}) tried submitting an incomplete complaint (${cmpCategory}).`,
+        message: `${customer.name} (${cleanMob}) tried submitting an incomplete complaint (${cmpCategory}).`,
         customerId: customer.id,
         customerUserId: customer.userId,
         customerName: customer.name,
-        customerMobile: customer.mobile,
+        customerMobile: cleanMob,
         failureReason: reason,
         page: 'Customer App · complaints',
       });
       return;
     }
-    const created = onRegisterComplaint({
-      customerId: customer.id,
-      category: cmpCategory,
-      priority: cmpPriority,
-      preferredSlot: cmpSlot,
-      description: cleanCmpDesc,
-    });
-    if (created) {
-      logActivity({
-        category: 'action',
-        level: 'success',
-        eventType: 'complaint_submitted',
-        title: `Complaint Submitted: ${created.ticketNumber} (${cmpCategory})`,
-        message: `${customer.name} (${customer.userId} · ${customer.mobile}) raised ticket ${created.ticketNumber} [${cmpPriority}]: ${cleanCmpDesc.slice(0, 120)}`,
+
+    setCmpSubmitting(true);
+    setCmpLottieState('success');
+    setCmpLottieStatus('Verified! Registering support ticket...');
+
+    window.setTimeout(() => {
+      setCmpSubmitting(false);
+      setCmpLottieStatus('');
+      const created = onRegisterComplaint({
         customerId: customer.id,
-        customerUserId: customer.userId,
-        customerName: customer.name,
-        customerMobile: customer.mobile,
-        trackingNumber: created.ticketNumber,
-        page: 'Customer App · complaints',
-        metadata: {
-          category: cmpCategory,
-          priority: cmpPriority,
-          preferredSlot: cmpSlot,
-          ticketNumber: created.ticketNumber,
-        },
+        category: cmpCategory,
+        priority: cmpPriority,
+        preferredSlot: cmpSlot,
+        description: cleanCmpDesc,
       });
-      void insertFirestoreBooking({
-        customer_name: customer.name,
-        mobile: customer.mobile,
-        address: customer.address || customer.city || 'Kalyan East, Maharashtra',
-        pincode: (customer.city || '').match(/\d{6}/)?.[0] || '421306',
-        plan_name: `[Support: ${cmpCategory}] ${cleanCmpDesc.slice(0, 95)}`,
-        amount: 0,
-        booking_type: 'complaint',
-        transaction_id: created.ticketNumber,
-        payment_status: 'OPEN',
-      });
-      setCreatedTicket(created);
-      setCmpDesc('');
-      setCmpPriority('normal');
-    }
+      if (created) {
+        logActivity({
+          category: 'action',
+          level: 'success',
+          eventType: 'complaint_submitted',
+          title: `Complaint Submitted: ${created.ticketNumber} (${cmpCategory})`,
+          message: `${customer.name} (${customer.userId} · ${cleanMob}${cleanWa ? ` · WA ${cleanWa}` : ''}) raised ticket ${created.ticketNumber} [${cmpPriority}]: ${cleanCmpDesc.slice(0, 120)}`,
+          customerId: customer.id,
+          customerUserId: customer.userId,
+          customerName: customer.name,
+          customerMobile: cleanMob,
+          trackingNumber: created.ticketNumber,
+          page: 'Customer App · complaints',
+          metadata: {
+            category: cmpCategory,
+            priority: cmpPriority,
+            preferredSlot: cmpSlot,
+            ticketNumber: created.ticketNumber,
+          },
+        });
+        void insertFirestoreBooking({
+          customer_name: customer.name,
+          mobile: cleanMob,
+          address: customer.address || customer.city || 'Kalyan East, Maharashtra',
+          pincode: (customer.city || '').match(/\d{6}/)?.[0] || '421306',
+          plan_name: `[Support: ${cmpCategory}] ${cleanCmpDesc.slice(0, 95)}`,
+          amount: 0,
+          booking_type: 'complaint',
+          transaction_id: created.ticketNumber,
+          payment_status: 'OPEN',
+        });
+        setCreatedTicket(created);
+        setCmpDesc('');
+        setCmpPriority('normal');
+      }
+    }, 1500);
   };
 
   const handleQuickSupportSubmit = (e: React.FormEvent) => {
@@ -1044,59 +1102,64 @@ export const CustomerApp: React.FC<CustomerAppProps> = ({
     setQuickSupportSuccess('');
     const cleanMsg = sanitizeFreeText(quickSupportMessage, 500);
     if (cleanMsg.length < 5) {
+      setQuickSupportLottieState('error');
       setQuickSupportError('Please describe your Wi-Fi or shifting request briefly (at least 5 characters).');
       return;
     }
 
-    const created = onRegisterComplaint({
-      customerId: customer.id,
-      category: quickSupportCategory,
-      priority: 'normal',
-      preferredSlot: VISIT_SLOTS[0],
-      description: cleanMsg,
-    });
-    const ticketId = created?.ticketNumber || `SUP-${Date.now().toString().slice(-6)}`;
-    const bookingPayload = {
-      customer_name: customer.name,
-      mobile: customer.mobile,
-      address: customer.address || customer.city || 'Kalyan East, Maharashtra',
-      pincode: (customer.city || '').match(/\d{6}/)?.[0] || '421306',
-      plan_name: `[${quickSupportCategory}] ${cleanMsg.slice(0, 100)}`,
-      amount: 0,
-      booking_type: 'complaint' as const,
-      transaction_id: ticketId,
-      payment_status: 'OPEN',
-    };
+    setQuickSupportSubmitting(true);
+    setQuickSupportLottieState('success');
 
-    // Optimistic UI (0ms): reflect request & show success immediately on screen
-    setLiveFirestoreBookings((prev) => [
-      { ...bookingPayload, id: `local-${ticketId}`, created_at: new Date().toISOString() },
-      ...prev,
-    ]);
-    setQuickSupportMessage('');
-    setQuickSupportSuccess(
-      `Request #${ticketId} (${quickSupportCategory}) submitted! Our OneClick engineer team has received it.`
-    );
-
-    // Sync silently to Firestore & activity log in the background
-    void insertFirestoreBooking(bookingPayload).then(() => {
-      void refreshLiveUpiPayments();
-    });
-    queueMicrotask(() => {
-      logActivity({
-        category: 'action',
-        level: 'success',
-        eventType: 'quick_support_shifting_submitted',
-        title: `Support / Shifting Request: ${ticketId} (${quickSupportCategory})`,
-        message: `${customer.name} (${customer.userId} · ${customer.mobile}) submitted quick request: ${cleanMsg.slice(0, 120)}`,
+    window.setTimeout(() => {
+      setQuickSupportSubmitting(false);
+      const created = onRegisterComplaint({
         customerId: customer.id,
-        customerUserId: customer.userId,
-        customerName: customer.name,
-        customerMobile: customer.mobile,
-        trackingNumber: ticketId,
-        page: 'Customer Dashboard · Quick Support Form',
+        category: quickSupportCategory,
+        priority: 'normal',
+        preferredSlot: VISIT_SLOTS[0],
+        description: cleanMsg,
       });
-    });
+      const ticketId = created?.ticketNumber || `SUP-${Date.now().toString().slice(-6)}`;
+      const bookingPayload = {
+        customer_name: customer.name,
+        mobile: customer.mobile,
+        address: customer.address || customer.city || 'Kalyan East, Maharashtra',
+        pincode: (customer.city || '').match(/\d{6}/)?.[0] || '421306',
+        plan_name: `[${quickSupportCategory}] ${cleanMsg.slice(0, 100)}`,
+        amount: 0,
+        booking_type: 'complaint' as const,
+        transaction_id: ticketId,
+        payment_status: 'OPEN',
+      };
+
+      setLiveFirestoreBookings((prev) => [
+        { ...bookingPayload, id: `local-${ticketId}`, created_at: new Date().toISOString() },
+        ...prev,
+      ]);
+      setQuickSupportMessage('');
+      setQuickSupportSuccess(
+        `Request #${ticketId} (${quickSupportCategory}) submitted! Our OneClick engineer team has received it.`
+      );
+
+      void insertFirestoreBooking(bookingPayload).then(() => {
+        void refreshLiveUpiPayments();
+      });
+      queueMicrotask(() => {
+        logActivity({
+          category: 'action',
+          level: 'success',
+          eventType: 'quick_support_shifting_submitted',
+          title: `Support / Shifting Request: ${ticketId} (${quickSupportCategory})`,
+          message: `${customer.name} (${customer.userId} · ${customer.mobile}) submitted quick request: ${cleanMsg.slice(0, 120)}`,
+          customerId: customer.id,
+          customerUserId: customer.userId,
+          customerName: customer.name,
+          customerMobile: customer.mobile,
+          trackingNumber: ticketId,
+          page: 'Customer Dashboard · Quick Support Form',
+        });
+      });
+    }, 1500);
   };
 
   const handleAddFollowUp = (complaint: ComplaintRecord) => {
@@ -1582,8 +1645,8 @@ export const CustomerApp: React.FC<CustomerAppProps> = ({
               <div className="relative rounded-3xl border border-slate-700/60 bg-[#0F1C3F]/95 backdrop-blur-xl p-6 sm:p-8 space-y-6 shadow-[0_24px_80px_rgba(2,6,23,0.7)]">
                 <div className="text-center space-y-2.5">
                   <div id={PORTAL_RECAPTCHA_ID} className="hidden" />
-                  <div className="mx-auto flex h-14 w-14 items-center justify-center rounded-2xl bg-[#0A1328] border border-cyan-400/45 overflow-hidden shadow-lg shadow-cyan-500/20">
-                    <OneClickLogoIcon variant="dark" className="h-full w-full rounded-2xl" />
+                  <div className="mx-auto flex h-10 w-10 sm:h-11 sm:w-11 items-center justify-center rounded-xl bg-[#0A1328] border border-cyan-400/45 overflow-hidden shadow-md shadow-cyan-500/20">
+                    <OneClickLogoIcon variant="dark" className="h-full w-full rounded-xl object-contain" />
                   </div>
                   <div className="inline-flex items-center gap-1.5 rounded-full border border-cyan-500/30 bg-cyan-500/10 px-3 py-0.5 text-[10px] font-bold uppercase tracking-widest text-cyan-300">
                     <span>OneClick Subscriber Portal</span>
@@ -1681,9 +1744,12 @@ export const CustomerApp: React.FC<CustomerAppProps> = ({
                         type="text"
                         value={smartLoginInput}
                         disabled={otpSent}
+                        onFocus={() => setIsLoginFieldFocused(true)}
+                        onBlur={() => setIsLoginFieldFocused(false)}
                         onChange={(e) => {
                           setSmartLoginInput(e.target.value);
                           setMsg91OtpError('');
+                          setLoginLottieState('default');
                           setMsg91OtpSuccessNotice('');
                           setMatchedLoginAccount(null);
                           setNeedsInlineEmail(false);
@@ -1700,8 +1766,31 @@ export const CustomerApp: React.FC<CustomerAppProps> = ({
                         className="w-full h-11 rounded-xl border border-slate-700/80 bg-[#070E24] disabled:opacity-70 pl-10 pr-3.5 font-mono text-[16px] text-white placeholder:text-slate-500 focus:border-cyan-400 focus:ring-2 focus:ring-cyan-500/20 focus:outline-none transition-all"
                       />
                     </div>
+                    <BetweenInputsLottieBadge
+                      state={
+                        loginLottieState === 'success'
+                          ? 'success'
+                          : loginLottieState === 'error' || Boolean(msg91OtpError)
+                            ? 'error'
+                            : msg91OtpBusy ||
+                                verifyingOtp ||
+                                isLoginFieldFocused ||
+                                smartLoginInput.length > 0 ||
+                                inlineRegisterEmail.length > 0 ||
+                                otpCode.length > 0
+                              ? 'scan'
+                              : 'default'
+                      }
+                      statusText={
+                        loginLottieState === 'success'
+                          ? 'Verified! Opening dashboard...'
+                          : verifyingOtp
+                            ? 'Verifying OTP...'
+                            : undefined
+                      }
+                    />
                     {!otpSent && !needsInlineEmail && (
-                      <p className="mt-1.5 text-xs text-slate-400">
+                      <p className="mt-1 text-xs text-slate-400">
                         Example: <span className="font-mono text-slate-200">roshandemo</span> or{' '}
                         <span className="font-mono text-slate-200">7208749934</span>
                       </p>
@@ -1725,9 +1814,12 @@ export const CustomerApp: React.FC<CustomerAppProps> = ({
                         type="email"
                         value={inlineRegisterEmail}
                         autoFocus
+                        onFocus={() => setIsLoginFieldFocused(true)}
+                        onBlur={() => setIsLoginFieldFocused(false)}
                         onChange={(e) => {
                           setInlineRegisterEmail(e.target.value);
                           setMsg91OtpError('');
+                          setLoginLottieState('default');
                         }}
                         placeholder="Enter your email (e.g. name@gmail.com)"
                         autoComplete="email"
@@ -1803,10 +1895,13 @@ export const CustomerApp: React.FC<CustomerAppProps> = ({
                           autoComplete="one-time-code"
                           autoFocus
                           value={otpCode}
+                          onFocus={() => setIsLoginFieldFocused(true)}
+                          onBlur={() => setIsLoginFieldFocused(false)}
                           onChange={(e) => {
                             const digits = e.target.value.replace(/\D/g, '').slice(0, 6);
                             setOtpCode(digits);
                             setMsg91OtpError('');
+                            setLoginLottieState('default');
                           }}
                           placeholder="• • • • • •"
                           className="w-full min-h-[54px] rounded-xl border-2 border-slate-700 bg-[#0B1736] px-4 py-2.5 text-center font-mono text-2xl font-bold tracking-[0.45em] text-white placeholder:tracking-[0.25em] placeholder:text-slate-600 focus:border-cyan-400 focus:ring-2 focus:ring-cyan-500/20 focus:outline-none tabular-nums transition-all"
@@ -2328,9 +2423,12 @@ export const CustomerApp: React.FC<CustomerAppProps> = ({
                               id="quick-support-message"
                               type="text"
                               value={quickSupportMessage}
+                              onFocus={() => setIsQuickSupportFocused(true)}
+                              onBlur={() => setIsQuickSupportFocused(false)}
                               onChange={(e) => {
                                 setQuickSupportMessage(e.target.value);
                                 setQuickSupportError('');
+                                setQuickSupportLottieState('default');
                               }}
                               placeholder="e.g. Shift Wi-Fi to Flat 304 or Red light blinking"
                               className="w-full h-11 rounded-xl border border-slate-700/80 bg-[#070E24] px-3.5 text-[16px] text-white placeholder:text-slate-500 focus:border-cyan-400 focus:outline-none"
@@ -2338,6 +2436,23 @@ export const CustomerApp: React.FC<CustomerAppProps> = ({
                             />
                           </div>
                         </div>
+
+                        <BetweenInputsLottieBadge
+                          state={
+                            quickSupportLottieState === 'success'
+                              ? 'success'
+                              : quickSupportLottieState === 'error' || Boolean(quickSupportError)
+                                ? 'error'
+                                : isQuickSupportFocused || quickSupportMessage.length > 0
+                                  ? 'scan'
+                                  : 'default'
+                          }
+                          statusText={
+                            quickSupportLottieState === 'success'
+                              ? 'Verified! Submitting request...'
+                              : undefined
+                          }
+                        />
 
                         {quickSupportError && (
                           <p role="alert" className="text-xs font-semibold text-rose-300">
@@ -3881,6 +3996,65 @@ export const CustomerApp: React.FC<CustomerAppProps> = ({
                           </select>
                         </div>
 
+                        <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                          <div>
+                            <label htmlFor="cmp-mobile" className="block text-xs font-semibold text-slate-300 mb-1.5">
+                              Contact Mobile Number *
+                            </label>
+                            <input
+                              id="cmp-mobile"
+                              type="tel"
+                              inputMode="numeric"
+                              maxLength={10}
+                              value={cmpContactMobile}
+                              onFocus={() => setIsCmpFieldFocused(true)}
+                              onBlur={() => setIsCmpFieldFocused(false)}
+                              onChange={(e) => {
+                                setCmpContactMobile(e.target.value.replace(/\D/g, '').slice(0, 10));
+                                setCmpError('');
+                                setCmpLottieState('default');
+                              }}
+                              placeholder="10-digit Mobile"
+                              className="w-full min-h-[46px] rounded-xl border border-slate-700/80 bg-[#070E24] px-3.5 py-2 font-mono text-[16px] sm:text-sm text-white focus:border-cyan-400 focus:outline-none"
+                              required
+                            />
+                          </div>
+                          <div>
+                            <label htmlFor="cmp-whatsapp" className="block text-xs font-semibold text-slate-300 mb-1.5">
+                              WhatsApp Number (Updates)
+                            </label>
+                            <input
+                              id="cmp-whatsapp"
+                              type="tel"
+                              inputMode="numeric"
+                              maxLength={10}
+                              value={cmpWhatsapp}
+                              onFocus={() => setIsCmpFieldFocused(true)}
+                              onBlur={() => setIsCmpFieldFocused(false)}
+                              onChange={(e) => {
+                                setCmpWhatsapp(e.target.value.replace(/\D/g, '').slice(0, 10));
+                                setCmpError('');
+                                setCmpLottieState('default');
+                              }}
+                              placeholder="WhatsApp 10-digit"
+                              className="w-full min-h-[46px] rounded-xl border border-slate-700/80 bg-[#070E24] px-3.5 py-2 font-mono text-[16px] sm:text-sm text-white focus:border-cyan-400 focus:outline-none"
+                            />
+                          </div>
+                        </div>
+
+                        <BetweenInputsLottieBadge
+                          state={
+                            cmpLottieState === 'success'
+                              ? 'success'
+                              : cmpLottieState === 'error' || Boolean(cmpError)
+                                ? 'error'
+                                : isCmpFieldFocused || cmpDesc.length > 0
+                                  ? 'scan'
+                                  : 'default'
+                          }
+                          statusText={cmpLottieState === 'success' ? cmpLottieStatus : undefined}
+                        />
+
                         <div>
                           <label htmlFor="cmp-desc" className="block text-xs font-semibold text-slate-300 mb-1.5">
                             Description
@@ -3889,7 +4063,13 @@ export const CustomerApp: React.FC<CustomerAppProps> = ({
                             id="cmp-desc"
                             rows={3}
                             value={cmpDesc}
-                            onChange={(e) => setCmpDesc(e.target.value)}
+                            onFocus={() => setIsCmpFieldFocused(true)}
+                            onBlur={() => setIsCmpFieldFocused(false)}
+                            onChange={(e) => {
+                              setCmpDesc(e.target.value);
+                              setCmpError('');
+                              setCmpLottieState('default');
+                            }}
                             placeholder="Briefly describe the issue or router indicator lights..."
                             className="w-full rounded-xl border border-slate-700/80 bg-[#070E24] px-3.5 py-2.5 text-[16px] sm:text-sm text-white placeholder:text-slate-500 focus:border-cyan-400 focus:outline-none"
                             required
@@ -3904,9 +4084,10 @@ export const CustomerApp: React.FC<CustomerAppProps> = ({
 
                         <button
                           type="submit"
-                          className="w-full min-h-[48px] rounded-xl bg-gradient-to-r from-orange-500 to-amber-500 hover:from-orange-400 hover:to-amber-400 px-4 py-2.5 text-sm font-bold text-white shadow-lg shadow-orange-500/25 transition-all cursor-pointer"
+                          disabled={cmpSubmitting}
+                          className="w-full min-h-[48px] rounded-xl bg-gradient-to-r from-orange-500 to-amber-500 hover:from-orange-400 hover:to-amber-400 disabled:opacity-60 px-4 py-2.5 text-sm font-bold text-white shadow-lg shadow-orange-500/25 transition-all cursor-pointer"
                         >
-                          Submit Support Ticket
+                          {cmpSubmitting ? 'Registering Ticket...' : 'Submit Support Ticket'}
                         </button>
                       </form>
                     </div>
@@ -4098,7 +4279,7 @@ export const CustomerApp: React.FC<CustomerAppProps> = ({
                         : 'text-slate-400'
                     }`}
                   >
-                    <Icon className="h-4 w-4 shrink-0" />
+                    <Icon className="h-5 w-5 shrink-0" />
                   </span>
                   <span className={`truncate ${active ? 'text-orange-300 font-bold' : ''}`}>
                     {item.label}

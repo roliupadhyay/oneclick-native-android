@@ -26,7 +26,11 @@ import {
 } from '../../shared/serviceAlertsCore';
 import { COMPANY_INFO } from '../data/ispData';
 import type { CustomerAccount } from '../types/isp';
-import { triggerHapticFeedback } from '../utils/nativeAppBridge';
+import {
+  isCapacitorNativePlatform,
+  triggerAndroidNetworkAlertNotification,
+  triggerHapticFeedback,
+} from '../utils/nativeAppBridge';
 import { NETWORK_ALERT_BRAND_TITLE } from '../utils/networkAlertStore';
 import {
   BrowserPushPermission,
@@ -49,6 +53,27 @@ import {
 } from '../utils/serviceAlertsClient';
 
 const PUSH_PROMPT_DISMISSED_KEY = 'oneclick_fcm_prompt_dismissed_v1';
+const SEEN_LOCKSCREEN_NOTICES_KEY = 'oneclick_seen_lockscreen_notices_v1';
+const SEEN_LOCKSCREEN_INIT_KEY = 'oneclick_seen_lockscreen_init_v1';
+
+function readSeenLockScreenIds(): Set<string> {
+  try {
+    const raw = window.localStorage.getItem(SEEN_LOCKSCREEN_NOTICES_KEY);
+    if (!raw) return new Set();
+    const parsed = JSON.parse(raw);
+    return Array.isArray(parsed) ? new Set(parsed.filter((v): v is string => typeof v === 'string')) : new Set();
+  } catch {
+    return new Set();
+  }
+}
+
+function writeSeenLockScreenIds(ids: Set<string>): void {
+  try {
+    const list = Array.from(ids).slice(-100);
+    window.localStorage.setItem(SEEN_LOCKSCREEN_NOTICES_KEY, JSON.stringify(list));
+    window.localStorage.setItem(SEEN_LOCKSCREEN_INIT_KEY, '1');
+  } catch {}
+}
 
 interface NetworkAlertSystemProps {
   isOperatorPortal: boolean;
@@ -172,17 +197,57 @@ export const NetworkAlertSystem: React.FC<NetworkAlertSystemProps> = ({
   const loggedInCustomerAddress = loggedInCustomer?.address || '';
   const loggedInCustomerZone = loggedInCustomer?.zone || '';
 
+  const dispatchLockScreenNotificationsForNewNotices = useCallback(
+    (incomingNotices: ServiceNoticeRecord[]) => {
+      if (!Array.isArray(incomingNotices) || incomingNotices.length === 0) return;
+      const nowMs = Date.now();
+      const activeForUser = incomingNotices.filter(
+        (n) => isNoticeActiveAt(n, nowMs) && doesNoticeAffectCustomer(n, loggedInCustomerRef.current)
+      );
+      if (activeForUser.length === 0) return;
+
+      const seen = readSeenLockScreenIds();
+      let initialized = false;
+      try {
+        initialized = localStorage.getItem(SEEN_LOCKSCREEN_INIT_KEY) === '1';
+      } catch {}
+
+      let dirty = false;
+      for (const n of activeForUser) {
+        if (!n.id || seen.has(n.id)) continue;
+        const createdMs = Date.parse(n.created_at || n.start_at || '') || 0;
+        const isRecentWithin12h = createdMs > 0 && nowMs - createdMs <= 12 * 3600 * 1000;
+        if (initialized || isRecentWithin12h) {
+          triggerAndroidNetworkAlertNotification({
+            id: n.id,
+            title: n.title_en || 'OneClick Network Alert',
+            body: n.message_en || '',
+            isEmergency: n.priority === 'Emergency',
+          });
+        }
+        seen.add(n.id);
+        dirty = true;
+      }
+      if (dirty || !initialized) {
+        writeSeenLockScreenIds(seen);
+      }
+    },
+    []
+  );
+
   // Sync notifications and acknowledgements directly from Firestore `notices`
   const syncAlertsNow = useCallback(
     async (force = false) => {
       const now = Date.now();
-      if (!force && lastAlertsSyncAtRef.current > 0 && now - lastAlertsSyncAtRef.current < 20_000) {
+      const minGap = isCapacitorNativePlatform() ? 15_000 : 20_000;
+      if (!force && lastAlertsSyncAtRef.current > 0 && now - lastAlertsSyncAtRef.current < minGap) {
         return;
       }
       lastAlertsSyncAtRef.current = now;
       const publicRes = await fetchPublicServiceAlerts(loggedInCustomerRef.current);
       const nextNotices = Array.isArray(publicRes.notices) ? publicRes.notices : [];
       setNotices(nextNotices);
+      dispatchLockScreenNotificationsForNewNotices(nextNotices);
       setAcknowledgements(
         Array.isArray(publicRes.acknowledgements) ? publicRes.acknowledgements : []
       );
@@ -193,7 +258,7 @@ export const NetworkAlertSystem: React.FC<NetworkAlertSystemProps> = ({
       setLangPref(getSavedAlertLanguagePreference());
     },
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [loggedInCustomerId, loggedInCustomerUserId]
+    [loggedInCustomerId, loggedInCustomerUserId, dispatchLockScreenNotificationsForNewNotices]
   );
 
   useEffect(() => {
@@ -203,6 +268,7 @@ export const NetworkAlertSystem: React.FC<NetworkAlertSystemProps> = ({
       if (Array.isArray(liveNotices)) {
         const filtered = liveNotices.filter((n) => publicStatuses.has(n.status));
         setNotices(filtered);
+        dispatchLockScreenNotificationsForNewNotices(filtered);
         const nowMs = Date.now();
         if (!filtered.some((n) => isNoticeActiveAt(n, nowMs))) {
           clearCachedServiceAlertStorage(false);
@@ -233,11 +299,12 @@ export const NetworkAlertSystem: React.FC<NetworkAlertSystemProps> = ({
       void syncAlertsNow(false);
     };
     document.addEventListener('visibilitychange', handleVisibilityChange);
+    const pollMs = isCapacitorNativePlatform() ? 25_000 : 120_000;
     const timer = window.setInterval(() => {
       if (document.visibilityState === 'visible') {
-        void syncAlertsNow(false);
+        void syncAlertsNow(true);
       }
-    }, 120_000);
+    }, pollMs);
     window.addEventListener('focus', handleFocus);
     return () => {
       unsub();
@@ -246,7 +313,7 @@ export const NetworkAlertSystem: React.FC<NetworkAlertSystemProps> = ({
       window.clearInterval(timer);
       window.removeEventListener('focus', handleFocus);
     };
-  }, [syncAlertsNow]);
+  }, [syncAlertsNow, dispatchLockScreenNotificationsForNewNotices]);
 
   // Sync FCM subscriber identity, area/PIN metadata, and Firestore push_subscriptions (deduped)
   useEffect(() => {

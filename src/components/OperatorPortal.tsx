@@ -1,5 +1,4 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { LockFaceStatusLogo, LockFaceState } from './LockFaceStatusLogo';
 import { BetweenInputsLottieBadge } from './BetweenInputsLottieBadge';
 import {
   Activity,
@@ -557,8 +556,8 @@ export const OperatorPortal: React.FC<OperatorPortalProps> = ({
   const [adminSyncVerifySecondsRemaining, setAdminSyncVerifySecondsRemaining] = useState(10);
   const [adminSyncVerifyStatusText, setAdminSyncVerifyStatusText] = useState('');
 
-  const [operatorLockState, setOperatorLockState] = useState<LockFaceState>('default');
-  const [adminSyncLockState, setAdminSyncLockState] = useState<LockFaceState>('default');
+  const [operatorLockState, setOperatorLockState] = useState<'default' | 'scan' | 'error' | 'success'>('default');
+  const [adminSyncLockState, setAdminSyncLockState] = useState<'default' | 'scan' | 'error' | 'success'>('default');
   const [adminSyncConfig, setAdminSyncConfig] = useState<AdminSyncUpdateConfig>({
     versionLabel: 'v2',
     fileName: 'AdminSync.apk',
@@ -1873,6 +1872,7 @@ export const OperatorPortal: React.FC<OperatorPortalProps> = ({
     const cleanedPwd = password.trim();
     if (!cleanedUid || !cleanedPwd) {
       const reason = 'Please enter both Username and Password.';
+      setOperatorLockState('error');
       setAuthError(reason);
       logActivity({
         category: 'auth',
@@ -2440,12 +2440,9 @@ export const OperatorPortal: React.FC<OperatorPortalProps> = ({
             />
 
             {/* Executive Header & Security Badge */}
-            <div className="text-center space-y-3">
-              <div className="flex justify-center mb-1">
-                <LockFaceStatusLogo state={operatorLockState} size={52} />
-              </div>
-              <div className="mx-auto flex h-14 w-14 items-center justify-center rounded-2xl bg-[#0A1328] border border-cyan-400/45 overflow-hidden shadow-lg shadow-cyan-500/20">
-                <OneClickLogoIcon variant="dark" className="h-full w-full rounded-2xl" />
+            <div className="text-center space-y-2.5">
+              <div className="mx-auto flex h-10 w-10 sm:h-11 sm:w-11 items-center justify-center rounded-xl bg-[#0A1328] border border-cyan-400/45 overflow-hidden shadow-md shadow-cyan-500/20">
+                <OneClickLogoIcon variant="dark" className="h-full w-full rounded-xl object-contain" />
               </div>
 
               <div className="inline-flex items-center gap-1.5 rounded-full border border-cyan-400/30 bg-cyan-500/10 px-3 py-1 text-[10px] font-bold uppercase tracking-[0.16em] text-cyan-300">
@@ -2482,6 +2479,8 @@ export const OperatorPortal: React.FC<OperatorPortalProps> = ({
                     id="operator-user-id"
                     type="text"
                     value={operatorUserIdInput}
+                    onFocus={() => setIsPasswordFocused(true)}
+                    onBlur={() => setIsPasswordFocused(false)}
                     onChange={(e) => {
                       setOperatorUserIdInput(e.target.value);
                       setOperatorLockState('default');
@@ -2506,7 +2505,7 @@ export const OperatorPortal: React.FC<OperatorPortalProps> = ({
                     ? 'success'
                     : operatorLockState === 'error' || Boolean(authError)
                       ? 'error'
-                      : operatorVerifying || isPasswordFocused || passwordInput.length > 0
+                      : operatorVerifying || isPasswordFocused || passwordInput.length > 0 || operatorUserIdInput.length > 0
                         ? 'scan'
                         : 'default'
                 }
@@ -2674,10 +2673,7 @@ export const OperatorPortal: React.FC<OperatorPortalProps> = ({
                 ) : (
                   <div className="rounded-2xl border border-cyan-500/40 bg-[#070E24]/95 p-3.5 space-y-2.5">
                     <div className="flex items-center justify-between">
-                      <div className="flex items-center gap-2">
-                        <LockFaceStatusLogo state={adminSyncLockState} size={36} />
-                        <span className="text-xs font-bold text-cyan-300">Enter Password for AdminSync.apk</span>
-                      </div>
+                      <span className="text-xs font-bold text-cyan-300">Enter Password for AdminSync.apk</span>
                       <button
                         type="button"
                         onClick={() => {

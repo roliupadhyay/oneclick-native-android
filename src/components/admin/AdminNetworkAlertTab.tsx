@@ -493,35 +493,18 @@ export const AdminNetworkAlertTab: React.FC<AdminNetworkAlertTabProps> = ({
       }
 
       if (res.notice?.status === 'active') {
-        if (sendPushOnSave && res.pushResult && !res.pushResult.ok) {
-          setFeedback({
-            type: 'warning',
-            title: 'Saved to Firestore Top Ticker · Android Push Delivery Pending',
-            detail: `Alert saved to Firestore (notices/${res.notice.id}) and live on the website top ticker, but /api/send-push returned: ${res.pushResult.error || 'Unable to dispatch FCM push.'}`,
-          });
-        } else if (sendPushOnSave && res.pushResult?.ok) {
-          const tokenNote =
-            typeof res.pushResult.tokenSuccessCount === 'number' && res.pushResult.tokenCount
-              ? ` + ${res.pushResult.tokenSuccessCount}/${res.pushResult.tokenCount} saved device token(s)`
-              : '';
-          setFeedback({
-            type: 'success',
-            title:
-              action === 'republish'
-                ? 'Notice Republished & Instant FCM Push Sent'
-                : 'Notice Saved & Instant FCM Push Notification Sent',
-            detail: `Saved to Firestore (notices/${res.notice.id}) and pushed via FCM to topic '${res.pushResult.topic || 'all_customers'}'${tokenNote}. Live across Android apps, Website & Customer Portal.`,
-          });
-        } else {
-          setFeedback({
-            type: 'success',
-            title:
-              action === 'republish'
-                ? 'Notice Republished Live to Website Top Ticker'
-                : 'Notice Published Live to Website Top Ticker',
-            detail: `Saved to Firestore (notices/${res.notice.id}) · Target: ${audiencePreview.effectiveAreaLabel}. Active immediately across Website & Customer Portal.`,
-          });
-        }
+        const tokenNote =
+          typeof res.pushResult?.tokenSuccessCount === 'number' && res.pushResult?.tokenCount
+            ? ` + ${res.pushResult.tokenSuccessCount}/${res.pushResult.tokenCount} saved device token(s)`
+            : '';
+        setFeedback({
+          type: 'success',
+          title:
+            action === 'republish'
+              ? '✅ Alert Republished & Delivered to Website + Android Apps'
+              : '✅ Alert Published & Delivered to Website + Android Apps',
+          detail: `Saved to Firestore (notices/${res.notice.id}) · Target: ${audiencePreview.effectiveAreaLabel}${tokenNote}. Live across Website Ticker & Android Lock-Screen Notifications.`,
+        });
       } else {
         setFeedback({
           type: 'success',

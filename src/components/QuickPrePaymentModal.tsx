@@ -12,6 +12,7 @@ import {
   FileText,
   Loader2,
   Lock,
+  Mail,
   MapPin,
   MessageCircle,
   Phone,
@@ -56,6 +57,7 @@ import {
   PhonePeOrderType,
 } from '../utils/phonepeCheckout';
 import { ZeroFeeUpiModal } from './ZeroFeeUpiModal';
+import { BetweenInputsLottieBadge } from './BetweenInputsLottieBadge';
 import {
   DEFAULT_ACTION_COOLDOWN_SEC,
   getActionCooldownRemainingSec,
@@ -224,10 +226,15 @@ export const QuickPrePaymentModal: React.FC<QuickPrePaymentModalProps> = ({
   const [selectedPlanKey, setSelectedPlanKey] = useState<string>('plan-100::1m');
   const [fullName, setFullName] = useState('');
   const [mobile, setMobile] = useState('');
+  const [whatsappNumber, setWhatsappNumber] = useState('');
+  const [emailAddress, setEmailAddress] = useState('');
   const [buildingAndArea, setBuildingAndArea] = useState('');
   const [pincode, setPincode] = useState('421306');
   const [userId, setUserId] = useState('');
   const [error, setError] = useState('');
+  const [lottieState, setLottieState] = useState<'default' | 'scan' | 'error' | 'success'>('default');
+  const [lottieStatusText, setLottieStatusText] = useState('');
+  const [isFormFieldFocused, setIsFormFieldFocused] = useState(false);
   const [submitting, setSubmitting] = useState(false);
   const [fallbackOrder, setFallbackOrder] = useState<PhonePeOrderRecord | null>(null);
   const [upiQrOpen, setUpiQrOpen] = useState(false);
@@ -344,7 +351,13 @@ export const QuickPrePaymentModal: React.FC<QuickPrePaymentModalProps> = ({
     setGpsNotice('');
     setOrderType(isBookingMode ? 'new_connection' : 'plan_renewal');
     setFullName(defaultFullName || '');
-    setMobile(defaultMobile ? defaultMobile.replace(/\D/g, '').slice(-10) : '');
+    const initMob = defaultMobile ? defaultMobile.replace(/\D/g, '').slice(-10) : '';
+    setMobile(initMob);
+    setWhatsappNumber(initMob);
+    setEmailAddress('');
+    setLottieState('default');
+    setLottieStatusText('');
+    setIsFormFieldFocused(false);
     setUserId(defaultUserId || '');
     const initialBuildingArea = (prefillArea || prefillAddress || '')
       .replace(/\b\d{6}\b/g, '')
@@ -433,47 +446,68 @@ export const QuickPrePaymentModal: React.FC<QuickPrePaymentModalProps> = ({
     ok: boolean;
     cleanName: string;
     cleanMobile: string;
+    cleanWhatsapp: string;
+    cleanEmail: string;
     cleanBuildingArea: string;
     cleanPin: string;
     cleanUid: string;
   } => {
     const cleanName = sanitizePersonName(fullName, 100);
     const cleanMobile = sanitizeMobile10(mobile);
+    const cleanWhatsapp = sanitizeMobile10(whatsappNumber);
+    const cleanEmail = emailAddress.trim();
     const cleanBuildingArea = sanitizeAddress(buildingAndArea, 240);
     const cleanPin = sanitizePincode6(pincode);
     const cleanUid = sanitizeUserId(userId, 64);
 
     if (orderType === 'new_connection' && cleanPin !== '421306') {
+      setLottieState('error');
       setError(INVALID_PIN_NOTICE);
-      return { ok: false, cleanName, cleanMobile, cleanBuildingArea, cleanPin, cleanUid };
+      return { ok: false, cleanName, cleanMobile, cleanWhatsapp, cleanEmail, cleanBuildingArea, cleanPin, cleanUid };
     }
     if (cleanBuildingArea.length < 3) {
+      setLottieState('error');
       setError('Please enter or auto-detect your Building Name & Area / Locality.');
-      return { ok: false, cleanName, cleanMobile, cleanBuildingArea, cleanPin, cleanUid };
+      return { ok: false, cleanName, cleanMobile, cleanWhatsapp, cleanEmail, cleanBuildingArea, cleanPin, cleanUid };
     }
     if (cleanName.length < 2) {
+      setLottieState('error');
       setError('Please enter your Full Name.');
-      return { ok: false, cleanName, cleanMobile, cleanBuildingArea, cleanPin, cleanUid };
+      return { ok: false, cleanName, cleanMobile, cleanWhatsapp, cleanEmail, cleanBuildingArea, cleanPin, cleanUid };
     }
     if (!isValidIndianMobile10(cleanMobile)) {
+      setLottieState('error');
       setError('Please enter a valid 10-digit Indian Mobile Number.');
-      return { ok: false, cleanName, cleanMobile, cleanBuildingArea, cleanPin, cleanUid };
+      return { ok: false, cleanName, cleanMobile, cleanWhatsapp, cleanEmail, cleanBuildingArea, cleanPin, cleanUid };
+    }
+    if (whatsappNumber.trim().length > 0 && !isValidIndianMobile10(cleanWhatsapp)) {
+      setLottieState('error');
+      setError('Please enter a valid 10-digit WhatsApp Number (or leave blank).');
+      return { ok: false, cleanName, cleanMobile, cleanWhatsapp, cleanEmail, cleanBuildingArea, cleanPin, cleanUid };
+    }
+    if (cleanEmail.length > 0 && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(cleanEmail)) {
+      setLottieState('error');
+      setError('Please enter a valid Email Address (or leave blank).');
+      return { ok: false, cleanName, cleanMobile, cleanWhatsapp, cleanEmail, cleanBuildingArea, cleanPin, cleanUid };
     }
     if (!/^\d{6}$/.test(cleanPin)) {
+      setLottieState('error');
       setError(INVALID_PIN_NOTICE);
-      return { ok: false, cleanName, cleanMobile, cleanBuildingArea, cleanPin, cleanUid };
+      return { ok: false, cleanName, cleanMobile, cleanWhatsapp, cleanEmail, cleanBuildingArea, cleanPin, cleanUid };
     }
 
-    return { ok: true, cleanName, cleanMobile, cleanBuildingArea, cleanPin, cleanUid };
+    return { ok: true, cleanName, cleanMobile, cleanWhatsapp, cleanEmail, cleanBuildingArea, cleanPin, cleanUid };
   };
 
   const handleConfirmDirectBookingSubmit = (e: React.FormEvent) => {
     e.preventDefault();
+    if (submitting) return;
     setError('');
 
     const activeCooldown = getActionCooldownRemainingSec('booking_submit');
     if (activeCooldown > 0) {
       setBookingCooldownSec(activeCooldown);
+      setLottieState('error');
       setError(`Please wait ${activeCooldown} seconds before submitting another request.`);
       return;
     }
@@ -487,49 +521,56 @@ export const QuickPrePaymentModal: React.FC<QuickPrePaymentModalProps> = ({
     if (!v.ok) return;
 
     if (onConfirmDirectBooking) {
-      setBookingCooldownSec(startActionCooldown('booking_submit', DEFAULT_ACTION_COOLDOWN_SEC));
-      const mapsUrl = buildGoogleMapsUrl(gpsCoords.lat, gpsCoords.lng);
-      const gpsLocation: BookingGpsLocation | undefined =
-        typeof gpsCoords.lat === 'number' && typeof gpsCoords.lng === 'number'
-          ? {
-              lat: gpsCoords.lat,
-              lng: gpsCoords.lng,
-              ...(gpsCoords.accuracy !== undefined ? { accuracy: gpsCoords.accuracy } : {}),
-              address: v.cleanBuildingArea,
-            }
-          : undefined;
-      const kycDocs = buildCompactModalKycDocs();
-      const created = onConfirmDirectBooking({
-        fullName: v.cleanName,
-        mobile: v.cleanMobile,
-        buildingAndArea: v.cleanBuildingArea,
-        pincode: v.cleanPin,
-        planName: `${selectedPlan.planName} (${selectedPlan.validityLabel})`,
-        amountInr: selectedPlan.amount,
-        latitude: gpsCoords.lat,
-        longitude: gpsCoords.lng,
-        gpsLocation,
-        mapsUrl,
-        kycDocs,
-      });
-      setConfirmedBooking(created);
-      setCopiedTrackingId(false);
+      setSubmitting(true);
+      setLottieState('success');
+      setLottieStatusText('Details verified! Confirming booking...');
+      window.setTimeout(() => {
+        setSubmitting(false);
+        setLottieStatusText('');
+        setBookingCooldownSec(startActionCooldown('booking_submit', DEFAULT_ACTION_COOLDOWN_SEC));
+        const mapsUrl = buildGoogleMapsUrl(gpsCoords.lat, gpsCoords.lng);
+        const gpsLocation: BookingGpsLocation | undefined =
+          typeof gpsCoords.lat === 'number' && typeof gpsCoords.lng === 'number'
+            ? {
+                lat: gpsCoords.lat,
+                lng: gpsCoords.lng,
+                ...(gpsCoords.accuracy !== undefined ? { accuracy: gpsCoords.accuracy } : {}),
+                address: v.cleanBuildingArea,
+              }
+            : undefined;
+        const kycDocs = buildCompactModalKycDocs();
+        const created = onConfirmDirectBooking({
+          fullName: v.cleanName,
+          mobile: v.cleanMobile,
+          buildingAndArea: v.cleanBuildingArea,
+          pincode: v.cleanPin,
+          planName: `${selectedPlan.planName} (${selectedPlan.validityLabel})`,
+          amountInr: selectedPlan.amount,
+          latitude: gpsCoords.lat,
+          longitude: gpsCoords.lng,
+          gpsLocation,
+          mapsUrl,
+          kycDocs,
+        });
+        setConfirmedBooking(created);
+        setCopiedTrackingId(false);
 
-      logActivity({
-        category: 'booking',
-        level: 'success',
-        eventType: 'booking_300_confirmed_direct',
-        title: `Booking Confirmed: ${v.cleanName} · ${created.trackingNumber || created.bookingRef}`,
-        message: `${v.cleanName} (${v.cleanMobile}) confirmed Book Connection ₹300 for "${v.cleanBuildingArea}" (PIN ${v.cleanPin}). Tracking ID: ${created.trackingNumber}.`,
-        customerName: v.cleanName,
-        customerMobile: v.cleanMobile,
-        locationArea: v.cleanBuildingArea,
-        pincode: v.cleanPin,
-        planName: `${selectedPlan.planName} (${selectedPlan.validityLabel})`,
-        paymentAmount: 300,
-        trackingNumber: created.trackingNumber,
-        page: sourceLabel || 'Book Connection @ ₹300 Modal',
-      });
+        logActivity({
+          category: 'booking',
+          level: 'success',
+          eventType: 'booking_300_confirmed_direct',
+          title: `Booking Confirmed: ${v.cleanName} · ${created.trackingNumber || created.bookingRef}`,
+          message: `${v.cleanName} (${v.cleanMobile}) confirmed Book Connection ₹300 for "${v.cleanBuildingArea}" (PIN ${v.cleanPin}). Tracking ID: ${created.trackingNumber}.`,
+          customerName: v.cleanName,
+          customerMobile: v.cleanMobile,
+          locationArea: v.cleanBuildingArea,
+          pincode: v.cleanPin,
+          planName: `${selectedPlan.planName} (${selectedPlan.validityLabel})`,
+          paymentAmount: 300,
+          trackingNumber: created.trackingNumber,
+          page: sourceLabel || 'Book Connection @ ₹300 Modal',
+        });
+      }, 1500);
       return;
     }
 
@@ -543,6 +584,7 @@ export const QuickPrePaymentModal: React.FC<QuickPrePaymentModalProps> = ({
     const activeCooldown = getActionCooldownRemainingSec('booking_submit');
     if (activeCooldown > 0) {
       setBookingCooldownSec(activeCooldown);
+      setLottieState('error');
       setError(`Please wait ${activeCooldown} seconds before submitting another request.`);
       return;
     }
@@ -552,6 +594,9 @@ export const QuickPrePaymentModal: React.FC<QuickPrePaymentModalProps> = ({
 
     setBookingCooldownSec(startActionCooldown('booking_submit', DEFAULT_ACTION_COOLDOWN_SEC));
     setSubmitting(true);
+    setLottieState('success');
+    setLottieStatusText('Details verified! Launching checkout...');
+    await new Promise((resolve) => window.setTimeout(resolve, 1500));
 
     logActivity({
       category: 'payment',
@@ -993,8 +1038,11 @@ export const QuickPrePaymentModal: React.FC<QuickPrePaymentModalProps> = ({
                     type="text"
                     required
                     value={fullName}
+                    onFocus={() => setIsFormFieldFocused(true)}
+                    onBlur={() => setIsFormFieldFocused(false)}
                     onChange={(e) => {
                       setFullName(e.target.value);
+                      setLottieState('default');
                       if (error) setError('');
                     }}
                     placeholder="Enter your full name"
@@ -1019,8 +1067,12 @@ export const QuickPrePaymentModal: React.FC<QuickPrePaymentModalProps> = ({
                     maxLength={10}
                     required
                     value={mobile}
+                    onFocus={() => setIsFormFieldFocused(true)}
+                    onBlur={() => setIsFormFieldFocused(false)}
                     onChange={(e) => {
-                      setMobile(e.target.value.replace(/\D/g, '').slice(0, 10));
+                      const digits = e.target.value.replace(/\D/g, '').slice(0, 10);
+                      setMobile(digits);
+                      setLottieState('default');
                       if (error) setError('');
                     }}
                     placeholder="9876543210"
@@ -1028,7 +1080,78 @@ export const QuickPrePaymentModal: React.FC<QuickPrePaymentModalProps> = ({
                   />
                 </div>
               </div>
+
+              <div>
+                <label
+                  htmlFor="direct-checkout-whatsapp"
+                  className="block text-xs font-semibold text-slate-300 mb-1"
+                >
+                  WhatsApp Number
+                </label>
+                <div className="relative">
+                  <MessageCircle className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-emerald-400" />
+                  <input
+                    id="direct-checkout-whatsapp"
+                    type="tel"
+                    inputMode="numeric"
+                    maxLength={10}
+                    value={whatsappNumber}
+                    onFocus={() => setIsFormFieldFocused(true)}
+                    onBlur={() => setIsFormFieldFocused(false)}
+                    onChange={(e) => {
+                      setWhatsappNumber(e.target.value.replace(/\D/g, '').slice(0, 10));
+                      setLottieState('default');
+                      if (error) setError('');
+                    }}
+                    placeholder="WhatsApp 10-digit no."
+                    className="w-full min-h-[46px] rounded-xl border border-slate-700/70 bg-[#070E24] pl-9 pr-3 py-2 font-mono text-[16px] text-white placeholder:text-slate-400 focus:border-cyan-400 focus:outline-none tabular-nums"
+                  />
+                </div>
+              </div>
+
+              <div>
+                <label
+                  htmlFor="direct-checkout-email"
+                  className="block text-xs font-semibold text-slate-300 mb-1"
+                >
+                  Email Address (For Receipt)
+                </label>
+                <div className="relative">
+                  <Mail className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-cyan-400" />
+                  <input
+                    id="direct-checkout-email"
+                    type="email"
+                    value={emailAddress}
+                    onFocus={() => setIsFormFieldFocused(true)}
+                    onBlur={() => setIsFormFieldFocused(false)}
+                    onChange={(e) => {
+                      setEmailAddress(e.target.value);
+                      setLottieState('default');
+                      if (error) setError('');
+                    }}
+                    placeholder="name@example.com"
+                    className="w-full min-h-[46px] rounded-xl border border-slate-700/70 bg-[#070E24] pl-9 pr-3 py-2 text-[16px] text-white placeholder:text-slate-400 focus:border-cyan-400 focus:outline-none"
+                  />
+                </div>
+              </div>
             </div>
+
+            <BetweenInputsLottieBadge
+              state={
+                lottieState === 'success'
+                  ? 'success'
+                  : lottieState === 'error' || Boolean(error)
+                    ? 'error'
+                    : isFormFieldFocused ||
+                        mobile.length > 0 ||
+                        whatsappNumber.length > 0 ||
+                        emailAddress.length > 0 ||
+                        userId.length > 0
+                      ? 'scan'
+                      : 'default'
+              }
+              statusText={lottieState === 'success' ? lottieStatusText : undefined}
+            />
 
             {/* Renewal extra address + pin or New Connection editable PIN */}
             {orderType === 'plan_renewal' ? (
@@ -1047,8 +1170,11 @@ export const QuickPrePaymentModal: React.FC<QuickPrePaymentModalProps> = ({
                       type="text"
                       required
                       value={buildingAndArea}
+                      onFocus={() => setIsFormFieldFocused(true)}
+                      onBlur={() => setIsFormFieldFocused(false)}
                       onChange={(e) => {
                         setBuildingAndArea(e.target.value);
+                        setLottieState('default');
                         if (error) setError('');
                       }}
                       placeholder="Building / Society Name, Area"
@@ -1067,7 +1193,13 @@ export const QuickPrePaymentModal: React.FC<QuickPrePaymentModalProps> = ({
                     id="direct-checkout-userid"
                     type="text"
                     value={userId}
-                    onChange={(e) => setUserId(e.target.value)}
+                    onFocus={() => setIsFormFieldFocused(true)}
+                    onBlur={() => setIsFormFieldFocused(false)}
+                    onChange={(e) => {
+                      setUserId(e.target.value);
+                      setLottieState('default');
+                      if (error) setError('');
+                    }}
                     placeholder="e.g. nokia_click"
                     className="w-full min-h-[46px] rounded-xl border border-slate-700/70 bg-[#070E24] px-3 py-2 font-mono text-[16px] text-white placeholder:text-slate-400 focus:border-cyan-400 focus:outline-none"
                   />
@@ -1136,9 +1268,12 @@ export const QuickPrePaymentModal: React.FC<QuickPrePaymentModalProps> = ({
                     maxLength={6}
                     required
                     value={pincode}
+                    onFocus={() => setIsFormFieldFocused(true)}
+                    onBlur={() => setIsFormFieldFocused(false)}
                     onChange={(e) => {
                       const nextPin = e.target.value.replace(/\D/g, '').slice(0, 6);
                       setPincode(nextPin);
+                      setLottieState('default');
                       if (nextPin.length === 6 && nextPin !== '421306') {
                         setError(INVALID_PIN_NOTICE);
                       } else if (error) {

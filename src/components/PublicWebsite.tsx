@@ -4,6 +4,7 @@ import {
   ArrowLeft,
   ArrowRight,
   ArrowUp,
+  Bell,
   BellRing,
   Building2,
   Calendar,
@@ -107,7 +108,12 @@ import {
 } from '../utils/paymentGateway';
 
 import { scanKycDocumentWithServer } from '../utils/kycScanner';
-import { OneClickLogo } from './OneClickLogo';
+import { OneClickLogo, OneClickLogoIcon } from './OneClickLogo';
+import { BetweenInputsLottieBadge } from './BetweenInputsLottieBadge';
+import { MobileAlertsModal } from './MobileAlertsModal';
+import { MobileAppHomeView } from './MobileAppHomeView';
+import { fetchPublicServiceAlerts, subscribePublicServiceAlerts } from '../utils/serviceAlertsClient';
+import type { ServiceNoticeRecord } from '../../shared/serviceAlertsCore';
 import { PWAInstallButton } from './PWAInstallButton';
 import { logActivity, setActivityLoggerGpsLocation, setActivityLoggerPage } from '../utils/activityLogger';
 import { detectUserLocationWithNominatim, getLiveLocationSnapshot } from '../utils/liveLocation';
@@ -863,8 +869,40 @@ export const PublicWebsite: React.FC<PublicWebsiteProps> = ({
     return () => window.removeEventListener('hashchange', syncFromLocation);
   }, []);
 
+  const [mobileAlertsOpen, setMobileAlertsOpen] = useState(false);
+  const [mobileActiveNoticeCount, setMobileActiveNoticeCount] = useState(0);
+  const [latestActiveNotice, setLatestActiveNotice] = useState<ServiceNoticeRecord | null>(null);
+  const lottieTimerRef = useRef<number | null>(null);
+
+  useEffect(() => {
+    let active = true;
+    const syncNotices = (list: ServiceNoticeRecord[]) => {
+      if (!active) return;
+      const activeList = [...list]
+        .filter((n) => n.status === 'active')
+        .sort((a, b) => (Date.parse(b.created_at) || 0) - (Date.parse(a.created_at) || 0));
+      setMobileActiveNoticeCount(activeList.length);
+      setLatestActiveNotice(activeList[0] || null);
+    };
+    void fetchPublicServiceAlerts(loggedInCustomer || null).then((res) => syncNotices(res.notices));
+    const unsub = subscribePublicServiceAlerts(syncNotices);
+    return () => {
+      active = false;
+      unsub();
+    };
+  }, [loggedInCustomer]);
+
+  useEffect(() => {
+    return () => {
+      if (lottieTimerRef.current !== null) {
+        window.clearTimeout(lottieTimerRef.current);
+      }
+    };
+  }, []);
+
   const backNavStateRef = useRef({
     receiptOpen: receiptModalState.isOpen,
+    mobileAlertsOpen,
     activeCompliancePage,
     mobileDrawerOpen,
     moreMenuOpen,
@@ -873,6 +911,7 @@ export const PublicWebsite: React.FC<PublicWebsiteProps> = ({
   });
   backNavStateRef.current = {
     receiptOpen: receiptModalState.isOpen,
+    mobileAlertsOpen,
     activeCompliancePage,
     mobileDrawerOpen,
     moreMenuOpen,
@@ -886,6 +925,11 @@ export const PublicWebsite: React.FC<PublicWebsiteProps> = ({
       if (snap.receiptOpen) {
         e.preventDefault();
         setReceiptModalState({ isOpen: false, orderId: '' });
+        return;
+      }
+      if (snap.mobileAlertsOpen) {
+        e.preventDefault();
+        setMobileAlertsOpen(false);
         return;
       }
       if (snap.activeCompliancePage) {
@@ -953,6 +997,10 @@ export const PublicWebsite: React.FC<PublicWebsiteProps> = ({
   const [quickBillingUserId, setQuickBillingUserId] = useState('');
   const [quickBillingMobile, setQuickBillingMobile] = useState('');
   const [quickBillingError, setQuickBillingError] = useState('');
+  const [quickBillingLottieState, setQuickBillingLottieState] = useState<'default' | 'scan' | 'error' | 'success'>('default');
+  const [quickBillingLottieStatus, setQuickBillingLottieStatus] = useState('');
+  const [isQuickBillingFocused, setIsQuickBillingFocused] = useState(false);
+  const [quickBillingBusy, setQuickBillingBusy] = useState(false);
 
   // Optional One IPTV & OTT Add-on when booking
   const [selectedIptvPackId, setSelectedIptvPackId] = useState<string>('none');
@@ -975,6 +1023,10 @@ export const PublicWebsite: React.FC<PublicWebsiteProps> = ({
   const [lookupMobile, setLookupMobile] = useState('');
   const [lookupError, setLookupError] = useState('');
   const [matchedCustomerId, setMatchedCustomerId] = useState<string | undefined>(undefined);
+  const [lookupLottieState, setLookupLottieState] = useState<'default' | 'scan' | 'error' | 'success'>('default');
+  const [lookupLottieStatus, setLookupLottieStatus] = useState('');
+  const [isLookupFocused, setIsLookupFocused] = useState(false);
+  const [lookupBusy, setLookupBusy] = useState(false);
 
   // Inline Edit Customer Details (Name, Phone, Email & Full Address)
   const [isEditingProfile, setIsEditingProfile] = useState(false);
@@ -984,6 +1036,10 @@ export const PublicWebsite: React.FC<PublicWebsiteProps> = ({
   const [editEmail, setEditEmail] = useState('');
   const [profileSaveMsg, setProfileSaveMsg] = useState('');
   const [profileSaveError, setProfileSaveError] = useState('');
+  const [profileEditLottieState, setProfileEditLottieState] = useState<'default' | 'scan' | 'error' | 'success'>('default');
+  const [profileEditLottieStatus, setProfileEditLottieStatus] = useState('');
+  const [isProfileEditFocused, setIsProfileEditFocused] = useState(false);
+  const [profileEditBusy, setProfileEditBusy] = useState(false);
 
   // Optional renewal plan & duration selector (1, 3, 6, 12, 24 months -> 30 days × months)
   const [renewalPlanOverride, setRenewalPlanOverride] = useState<string>('current');
@@ -994,6 +1050,12 @@ export const PublicWebsite: React.FC<PublicWebsiteProps> = ({
   const [bookingCycle, setBookingCycle] = useState<BillingCycle>('1m');
   const [leadName, setLeadName] = useState('');
   const [leadMobile, setLeadMobile] = useState('');
+  const [leadWhatsapp, setLeadWhatsapp] = useState('');
+  const [leadEmail, setLeadEmail] = useState('');
+  const [bookingLottieState, setBookingLottieState] = useState<'default' | 'scan' | 'error' | 'success'>('default');
+  const [bookingLottieStatus, setBookingLottieStatus] = useState('');
+  const [isBookingFieldFocused, setIsBookingFieldFocused] = useState(false);
+  const [bookingSubmitting, setBookingSubmitting] = useState(false);
   const [leadArea, setLeadArea] = useState('');
   const [customArea, setCustomArea] = useState('');
   const [leadAddress, setLeadAddress] = useState('');
@@ -1070,10 +1132,16 @@ export const PublicWebsite: React.FC<PublicWebsiteProps> = ({
   // Wi-Fi Password & Flat Shifting Quick Form state (no auto-selected customer)
   const [shiftUserId, setShiftUserId] = useState('');
   const [shiftMobile, setShiftMobile] = useState('');
+  const [shiftWhatsapp, setShiftWhatsapp] = useState('');
+  const [shiftEmail, setShiftEmail] = useState('');
   const [shiftError, setShiftError] = useState('');
   const [shiftMode, setShiftMode] = useState<'wifi' | 'shift'>('wifi');
   const [shiftDetails, setShiftDetails] = useState('');
   const [shiftTicket, setShiftTicket] = useState<ComplaintRecord | null>(null);
+  const [shiftLottieState, setShiftLottieState] = useState<'default' | 'scan' | 'error' | 'success'>('default');
+  const [shiftLottieStatus, setShiftLottieStatus] = useState('');
+  const [isShiftFocused, setIsShiftFocused] = useState(false);
+  const [shiftSubmitting, setShiftSubmitting] = useState(false);
 
   // Refer & Earn state (no auto-selected customer)
   const [referUserId, setReferUserId] = useState('');
@@ -1264,6 +1332,7 @@ export const PublicWebsite: React.FC<PublicWebsiteProps> = ({
 
   const handleQuickBillingOpen = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (quickBillingBusy) return;
     setQuickBillingError('');
     const uid = quickBillingUserId.trim();
     const mob = quickBillingMobile.replace(/\D/g, '');
@@ -1281,6 +1350,8 @@ export const PublicWebsite: React.FC<PublicWebsiteProps> = ({
     if (uid && !isValidUserIdFormat(uid)) {
       const reason = 'Only a valid Customer User ID is accepted (letters, numbers, _, ., - only).';
       setQuickBillingError(reason);
+      setQuickBillingLottieState('error');
+      setQuickBillingLottieStatus('Invalid Customer User ID');
       logActivity({
         category: 'action',
         level: 'warning',
@@ -1292,30 +1363,50 @@ export const PublicWebsite: React.FC<PublicWebsiteProps> = ({
       });
       return;
     }
+    if (mob && mob.length !== 10) {
+      const reason = 'Please enter a valid 10-digit Mobile Number.';
+      setQuickBillingError(reason);
+      setQuickBillingLottieState('error');
+      setQuickBillingLottieStatus('Enter 10-digit Mobile Number');
+      return;
+    }
+    setQuickBillingLottieState('scan');
+    setQuickBillingLottieStatus('Checking account...');
     const res = lookupCustomerWithFirestore
       ? await lookupCustomerWithFirestore(uid, mob)
       : findCustomerByCredentials(uid, mob, false);
     if (res.customer) {
-      logActivity({
-        category: 'action',
-        level: 'success',
-        eventType: 'quick_billing_lookup_success',
-        title: `Quick Billing Lookup: ${res.customer.name} (${res.customer.userId})`,
-        message: `Verified billing lookup for ${res.customer.name} · Mobile ${res.customer.mobile}.`,
-        customerId: res.customer.id,
-        customerUserId: res.customer.userId,
-        customerName: res.customer.name,
-        customerMobile: res.customer.mobile,
-      });
-      setLookupUserId(res.customer.userId);
-      setLookupMobile(res.customer.mobile);
-      setMatchedCustomerId(res.customer.id);
-      setLookupError('');
-      onSetRegisteredSession?.(true);
-      switchView('pay');
+      const foundCustomer = res.customer;
+      setQuickBillingBusy(true);
+      setQuickBillingLottieState('success');
+      setQuickBillingLottieStatus('Account Verified!');
+      lottieTimerRef.current = window.setTimeout(() => {
+        setQuickBillingBusy(false);
+        setQuickBillingLottieState('default');
+        setQuickBillingLottieStatus('');
+        logActivity({
+          category: 'action',
+          level: 'success',
+          eventType: 'quick_billing_lookup_success',
+          title: `Quick Billing Lookup: ${foundCustomer.name} (${foundCustomer.userId})`,
+          message: `Verified billing lookup for ${foundCustomer.name} · Mobile ${foundCustomer.mobile}.`,
+          customerId: foundCustomer.id,
+          customerUserId: foundCustomer.userId,
+          customerName: foundCustomer.name,
+          customerMobile: foundCustomer.mobile,
+        });
+        setLookupUserId(foundCustomer.userId);
+        setLookupMobile(foundCustomer.mobile);
+        setMatchedCustomerId(foundCustomer.id);
+        setLookupError('');
+        onSetRegisteredSession?.(true);
+        switchView('pay');
+      }, 1500);
     } else {
       const reason = res.error || 'Please enter a valid Customer User ID or 10-digit Mobile Number.';
       setQuickBillingError(reason);
+      setQuickBillingLottieState('error');
+      setQuickBillingLottieStatus('Account Not Found');
       logActivity({
         category: 'action',
         level: 'warning',
@@ -1465,27 +1556,59 @@ export const PublicWebsite: React.FC<PublicWebsiteProps> = ({
 
   const handleLookup = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (lookupBusy) return;
     setLookupError('');
     setIsEditingProfile(false);
     setProfileSaveMsg('');
-    if (lookupUserId.trim() && !isValidUserIdFormat(lookupUserId.trim())) {
+    const cleanUid = lookupUserId.trim();
+    const cleanMob = lookupMobile.replace(/\D/g, '');
+    if (!cleanUid && !cleanMob) {
       setMatchedCustomerId(undefined);
-      setLookupError('Only a valid Customer User ID is accepted (letters, numbers, _, ., - only).');
+      setLookupError('Please enter your Customer User ID or 10-digit Mobile Number.');
+      setLookupLottieState('error');
+      setLookupLottieStatus('Enter User ID or 10-digit Mobile');
       return;
     }
+    if (cleanUid && !isValidUserIdFormat(cleanUid)) {
+      setMatchedCustomerId(undefined);
+      setLookupError('Only a valid Customer User ID is accepted (letters, numbers, _, ., - only).');
+      setLookupLottieState('error');
+      setLookupLottieStatus('Invalid Customer User ID');
+      return;
+    }
+    if (cleanMob && cleanMob.length !== 10) {
+      setMatchedCustomerId(undefined);
+      setLookupError('Please enter a valid 10-digit Mobile Number.');
+      setLookupLottieState('error');
+      setLookupLottieStatus('Invalid 10-digit Mobile');
+      return;
+    }
+    setLookupLottieState('scan');
+    setLookupLottieStatus('Verifying subscriber...');
     const res = lookupCustomerWithFirestore
-      ? await lookupCustomerWithFirestore(lookupUserId, lookupMobile)
-      : findCustomerByCredentials(lookupUserId, lookupMobile, false);
+      ? await lookupCustomerWithFirestore(cleanUid, cleanMob)
+      : findCustomerByCredentials(cleanUid, cleanMob, false);
     if (!res.customer) {
       setMatchedCustomerId(undefined);
       setLookupError(
         res.error || 'Please enter your Customer User ID or 10-digit Mobile Number to view account details.'
       );
+      setLookupLottieState('error');
+      setLookupLottieStatus('Account Not Found');
       return;
     }
-    setMatchedCustomerId(res.customer.id);
-    setRenewalPlanOverride('current');
-    onSetRegisteredSession?.(true);
+    const verifiedCustomer = res.customer;
+    setLookupBusy(true);
+    setLookupLottieState('success');
+    setLookupLottieStatus('Verified! Loading Bills...');
+    lottieTimerRef.current = window.setTimeout(() => {
+      setLookupBusy(false);
+      setLookupLottieState('default');
+      setLookupLottieStatus('');
+      setMatchedCustomerId(verifiedCustomer.id);
+      setRenewalPlanOverride('current');
+      onSetRegisteredSession?.(true);
+    }, 1500);
   };
 
   const startEditingProfile = () => {
@@ -1496,39 +1619,61 @@ export const PublicWebsite: React.FC<PublicWebsiteProps> = ({
     setEditEmail(matchedCustomer.email || '');
     setProfileSaveError('');
     setProfileSaveMsg('');
+    setProfileEditLottieState('default');
+    setProfileEditLottieStatus('');
     setIsEditingProfile(true);
   };
 
   const handleSaveProfileEdit = (e: React.FormEvent) => {
     e.preventDefault();
-    if (!matchedCustomer) return;
+    if (!matchedCustomer || profileEditBusy) return;
     setProfileSaveError('');
     const digits = editMobile.replace(/\D/g, '');
     if (editName.trim().length < 2) {
       setProfileSaveError('Please enter a valid customer full name.');
+      setProfileEditLottieState('error');
+      setProfileEditLottieStatus('Enter Valid Name');
       return;
     }
-    if (digits.length < 10 || digits.length > 10) {
+    if (digits.length !== 10) {
       setProfileSaveError('Please enter a valid 10-digit mobile number.');
+      setProfileEditLottieState('error');
+      setProfileEditLottieStatus('Enter 10-digit Mobile');
+      return;
+    }
+    if (editEmail.trim() && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(editEmail.trim())) {
+      setProfileSaveError('Please enter a valid Email Address.');
+      setProfileEditLottieState('error');
+      setProfileEditLottieStatus('Invalid Email Address');
       return;
     }
     if (editAddress.trim().length < 5) {
       setProfileSaveError('Please enter your complete flat/building address.');
+      setProfileEditLottieState('error');
+      setProfileEditLottieStatus('Enter Full Address');
       return;
     }
-    const updated = onUpdateCustomerContact(matchedCustomer.id, {
-      name: editName.trim(),
-      address: editAddress.trim(),
-      mobile: digits,
-      email: editEmail.trim(),
-    });
-    if (updated) {
-      setLookupMobile(updated.mobile);
-      setIsEditingProfile(false);
-      setProfileSaveMsg(
-        'Customer details & address updated permanently (synced to all bills & invoices).'
-      );
-    }
+    setProfileEditBusy(true);
+    setProfileEditLottieState('success');
+    setProfileEditLottieStatus('Verified! Saving Details...');
+    lottieTimerRef.current = window.setTimeout(() => {
+      setProfileEditBusy(false);
+      setProfileEditLottieState('default');
+      setProfileEditLottieStatus('');
+      const updated = onUpdateCustomerContact(matchedCustomer.id, {
+        name: editName.trim(),
+        address: editAddress.trim(),
+        mobile: digits,
+        email: editEmail.trim(),
+      });
+      if (updated) {
+        setLookupMobile(updated.mobile);
+        setIsEditingProfile(false);
+        setProfileSaveMsg(
+          'Customer details & address updated permanently (synced to all bills & invoices).'
+        );
+      }
+    }, 1500);
   };
 
   const filteredKalyanAreas = KALYAN_EAST_421306_AREAS.filter((loc) => {
@@ -2687,49 +2832,100 @@ export const PublicWebsite: React.FC<PublicWebsiteProps> = ({
 
   const handleProceedToBookingFee = (e: React.FormEvent) => {
     e.preventDefault();
+    if (bookingSubmitting) return;
     setLeadError('');
-    saveBookingLeadIfDetailsFilled();
-    const cleanMobile = leadMobile.replace(/\D/g, '').slice(-10);
+    const cleanMobile = leadMobile.replace(/\D/g, '');
+    const cleanWhatsapp = leadWhatsapp.replace(/\D/g, '');
+    const cleanEmail = leadEmail.trim();
+    const cleanPin = leadPincode.replace(/\D/g, '');
     const effectiveArea =
       (leadArea === 'Other Area' ? customArea.trim() : leadArea.trim()) ||
       leadAddress.trim() ||
       selectedBuilding.trim();
+
+    if (leadName.trim().length < 2) {
+      setLeadError('Please enter your Full Name.');
+      setBookingLottieState('error');
+      setBookingLottieStatus('Enter Full Name');
+      return;
+    }
+    if (cleanMobile.length !== 10) {
+      setLeadError('Please enter a valid 10-digit Mobile Number.');
+      setBookingLottieState('error');
+      setBookingLottieStatus('Enter 10-digit Mobile');
+      return;
+    }
+    if (cleanWhatsapp && cleanWhatsapp.length !== 10) {
+      setLeadError('Please enter a valid 10-digit WhatsApp Number.');
+      setBookingLottieState('error');
+      setBookingLottieStatus('Invalid 10-digit WhatsApp');
+      return;
+    }
+    if (cleanEmail && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(cleanEmail)) {
+      setLeadError('Please enter a valid Email Address.');
+      setBookingLottieState('error');
+      setBookingLottieStatus('Invalid Email Address');
+      return;
+    }
+    if (leadAddress.trim().length < 4 && selectedBuilding.trim().length < 2) {
+      setLeadError('Please enter your Building / Flat Address.');
+      setBookingLottieState('error');
+      setBookingLottieStatus('Enter Installation Address');
+      return;
+    }
+    if (cleanPin && cleanPin !== '421306') {
+      setLeadError('New Fiber Installation is available only in PIN 421306 (Kalyan East).');
+      setBookingLottieState('error');
+      setBookingLottieStatus('Only PIN 421306 Supported');
+      return;
+    }
+
     const planLabel = getBookingPlanLabel();
-
-    logActivity({
-      category: 'booking',
-      level: 'info',
-      eventType: 'booking_form_proceed_to_pay',
-      title: `Booking Form Proceed to Pay: ${leadName.trim() || 'Visitor'} (${cleanMobile || 'Incomplete'})`,
-      message: `${leadName.trim() || 'Visitor'} (${cleanMobile || 'No Mobile'}) proceeded to ₹300 payment for ${planLabel} in ${effectiveArea || 'Kalyan East'}.`,
-      customerName: leadName.trim() || undefined,
-      customerMobile: cleanMobile || undefined,
-      locationArea: effectiveArea || undefined,
-      planName: planLabel,
-      paymentAmount: 300,
-      paymentStatus: 'started',
-      paymentMethod: 'Paytm Link',
-      page: 'Full Booking Form',
-      metadata: {
-        fullName: leadName.trim(),
-        mobile: cleanMobile,
-        area: leadArea,
-        customArea: customArea.trim(),
-        building: selectedBuilding.trim(),
-        address: leadAddress.trim(),
-        pincode: leadPincode.trim() || '421306',
+    setBookingSubmitting(true);
+    setBookingLottieState('success');
+    setBookingLottieStatus('Verified! Opening ₹300 Checkout...');
+    lottieTimerRef.current = window.setTimeout(() => {
+      setBookingSubmitting(false);
+      setBookingLottieState('default');
+      setBookingLottieStatus('');
+      saveBookingLeadIfDetailsFilled();
+      logActivity({
+        category: 'booking',
+        level: 'info',
+        eventType: 'booking_form_proceed_to_pay',
+        title: `Booking Form Proceed to Pay: ${leadName.trim() || 'Visitor'} (${cleanMobile || 'Incomplete'})`,
+        message: `${leadName.trim() || 'Visitor'} (${cleanMobile || 'No Mobile'}) proceeded to ₹300 payment for ${planLabel} in ${effectiveArea || 'Kalyan East'}.`,
+        customerName: leadName.trim() || undefined,
+        customerMobile: cleanMobile || undefined,
+        locationArea: effectiveArea || undefined,
         planName: planLabel,
-        amount: 300,
-      },
-    });
+        paymentAmount: 300,
+        paymentStatus: 'started',
+        paymentMethod: 'Paytm Link',
+        page: 'Full Booking Form',
+        metadata: {
+          fullName: leadName.trim(),
+          mobile: cleanMobile,
+          whatsapp: cleanWhatsapp,
+          email: cleanEmail,
+          area: leadArea,
+          customArea: customArea.trim(),
+          building: selectedBuilding.trim(),
+          address: leadAddress.trim(),
+          pincode: leadPincode.trim() || '421306',
+          planName: planLabel,
+          amount: 300,
+        },
+      });
 
-    openBooking300Popup({
-      prefillArea: [selectedBuilding.trim(), leadAddress.trim(), effectiveArea]
-        .filter(Boolean)
-        .join(', ') || undefined,
-      sourceLabel: 'New Connection Booking Form',
-      planName: planLabel,
-    });
+      openBooking300Popup({
+        prefillArea: [selectedBuilding.trim(), leadAddress.trim(), effectiveArea]
+          .filter(Boolean)
+          .join(', ') || undefined,
+        sourceLabel: 'New Connection Booking Form',
+        planName: planLabel,
+      });
+    }, 1500);
   };
 
   const getBookingPlanLabel = () =>
@@ -3244,12 +3440,24 @@ export const PublicWebsite: React.FC<PublicWebsiteProps> = ({
 
   const handleShiftSubmit = (e: React.FormEvent) => {
     e.preventDefault();
+    if (shiftSubmitting) return;
     setShiftError('');
     const cleanShiftUid = sanitizeUserId(shiftUserId, 64);
     const cleanShiftMob = sanitizeMobile10(shiftMobile);
+    const cleanShiftWa = shiftWhatsapp.replace(/\D/g, '');
+    const cleanShiftEmail = shiftEmail.trim();
+    if (!loggedInCustomer && !shiftUserId.trim() && !cleanShiftMob) {
+      const reason = 'Please enter your Customer User ID or 10-digit Mobile Number.';
+      setShiftError(reason);
+      setShiftLottieState('error');
+      setShiftLottieStatus('Enter User ID or Mobile');
+      return;
+    }
     if (!loggedInCustomer && shiftUserId.trim() && !isValidUserIdFormat(cleanShiftUid)) {
       const reason = 'Only a valid Customer User ID is accepted (letters, numbers, _, ., - only).';
       setShiftError(reason);
+      setShiftLottieState('error');
+      setShiftLottieStatus('Invalid Customer User ID');
       logActivity({
         category: 'action',
         level: 'warning',
@@ -3262,6 +3470,24 @@ export const PublicWebsite: React.FC<PublicWebsiteProps> = ({
       });
       return;
     }
+    if (cleanShiftMob && cleanShiftMob.length !== 10) {
+      setShiftError('Please enter a valid 10-digit Mobile Number.');
+      setShiftLottieState('error');
+      setShiftLottieStatus('Enter 10-digit Mobile');
+      return;
+    }
+    if (cleanShiftWa && cleanShiftWa.length !== 10) {
+      setShiftError('Please enter a valid 10-digit WhatsApp Number.');
+      setShiftLottieState('error');
+      setShiftLottieStatus('Invalid WhatsApp Number');
+      return;
+    }
+    if (cleanShiftEmail && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(cleanShiftEmail)) {
+      setShiftError('Please enter a valid Email Address.');
+      setShiftLottieState('error');
+      setShiftLottieStatus('Invalid Email Address');
+      return;
+    }
     const lookupRes = loggedInCustomer
       ? { customer: loggedInCustomer }
       : findCustomerByCredentials(cleanShiftUid, cleanShiftMob, false);
@@ -3270,6 +3496,8 @@ export const PublicWebsite: React.FC<PublicWebsiteProps> = ({
       const reason =
         lookupRes.error || 'Please enter your Customer User ID or 10-digit Mobile Number to submit a request.';
       setShiftError(reason);
+      setShiftLottieState('error');
+      setShiftLottieStatus('Account Not Found');
       logActivity({
         category: 'action',
         level: 'warning',
@@ -3283,36 +3511,52 @@ export const PublicWebsite: React.FC<PublicWebsiteProps> = ({
       });
       return;
     }
-    const desc =
+    const contactSuffix = [
+      cleanShiftWa ? `WhatsApp: ${cleanShiftWa}` : '',
+      cleanShiftEmail ? `Email: ${cleanShiftEmail}` : '',
+    ]
+      .filter(Boolean)
+      .join(' · ');
+    const baseDesc =
       sanitizeFreeText(shiftDetails, 400) ||
       (shiftMode === 'wifi'
         ? 'Requesting remote Wi-Fi SSID & password reset assistance.'
         : 'Requesting fiber connection shifting to new flat in Kalyan East 421306.');
-    const created = onRegisterComplaint({
-      customerId: targetCustomer.id,
-      category: shiftMode === 'wifi' ? 'Wi-Fi Router Issue' : 'Connection Shifting',
-      priority: 'normal',
-      preferredSlot: 'Today, 2:00 PM – 4:00 PM',
-      description: desc,
-    });
-    if (created) {
-      logActivity({
-        category: 'action',
-        level: 'success',
-        eventType: 'wifi_shift_submitted',
-        title: `${shiftMode === 'wifi' ? 'Wi-Fi Support' : 'Shifting Request'} Submitted: ${created.ticketNumber}`,
-        message: `${targetCustomer.name} (${targetCustomer.userId} · ${targetCustomer.mobile}) submitted ticket ${created.ticketNumber}: ${desc.slice(0, 120)}`,
+    const desc = contactSuffix ? `${baseDesc} (${contactSuffix})` : baseDesc;
+
+    setShiftSubmitting(true);
+    setShiftLottieState('success');
+    setShiftLottieStatus('Verified! Submitting Request...');
+    lottieTimerRef.current = window.setTimeout(() => {
+      setShiftSubmitting(false);
+      setShiftLottieState('default');
+      setShiftLottieStatus('');
+      const created = onRegisterComplaint({
         customerId: targetCustomer.id,
-        customerUserId: targetCustomer.userId,
-        customerName: targetCustomer.name,
-        customerMobile: targetCustomer.mobile,
-        trackingNumber: created.ticketNumber,
-        page: 'Website · wifi_shift',
+        category: shiftMode === 'wifi' ? 'Wi-Fi Router Issue' : 'Connection Shifting',
+        priority: 'normal',
+        preferredSlot: 'Today, 2:00 PM – 4:00 PM',
+        description: desc,
       });
-      setShiftTicket(created);
-      setShiftDetails('');
-      onSetRegisteredSession?.(true);
-    }
+      if (created) {
+        logActivity({
+          category: 'action',
+          level: 'success',
+          eventType: 'wifi_shift_submitted',
+          title: `${shiftMode === 'wifi' ? 'Wi-Fi Support' : 'Shifting Request'} Submitted: ${created.ticketNumber}`,
+          message: `${targetCustomer.name} (${targetCustomer.userId} · ${targetCustomer.mobile}) submitted ticket ${created.ticketNumber}: ${desc.slice(0, 120)}`,
+          customerId: targetCustomer.id,
+          customerUserId: targetCustomer.userId,
+          customerName: targetCustomer.name,
+          customerMobile: targetCustomer.mobile,
+          trackingNumber: created.ticketNumber,
+          page: 'Website · wifi_shift',
+        });
+        setShiftTicket(created);
+        setShiftDetails('');
+        onSetRegisteredSession?.(true);
+      }
+    }, 1500);
   };
 
   const handleVerifyReferAccount = (e: React.FormEvent) => {
@@ -3509,21 +3753,88 @@ export const PublicWebsite: React.FC<PublicWebsiteProps> = ({
   ];
 
   return (
-    <div className="min-h-[100dvh] bg-[#F5F8FF] text-[#0F172A] flex flex-col overflow-x-clip pb-[calc(4.25rem+env(safe-area-inset-bottom,0px))] md:pb-0">
-      {/* Strict 3-Zone Top Bar Contract (Zero Scroll Tab Switching) */}
-      <header className="sticky top-0 z-40 border-b border-slate-200 bg-white/95 backdrop-blur-sm pt-safe pl-safe pr-safe no-print">
-        <div className="mx-auto flex max-w-6xl items-center justify-between gap-1.5 sm:gap-4 lg:gap-8 px-2 sm:px-6 py-2 sm:py-3">
-          {/* Zone 1: Mobile Hamburger + Single-line OneClick Brand Logo */}
-          <div className="flex items-center gap-1.5 sm:gap-2 min-w-0">
+    <div className="min-h-[100dvh] bg-[#040814] md:bg-[#F5F8FF] text-white md:text-[#0F172A] flex flex-col overflow-x-clip pb-[calc(4.5rem+env(safe-area-inset-bottom,0px))] md:pb-0">
+      {/* Native Mobile App Compact Top App Bar (< md) */}
+      <header className="md:hidden sticky top-0 z-40 border-b border-slate-800/90 bg-[#040814]/95 backdrop-blur-xl text-white pt-safe pl-safe pr-safe no-print">
+        <div className="flex items-center justify-between gap-2 px-3 py-2">
+          <button
+            type="button"
+            onClick={() => {
+              triggerHapticFeedback(6);
+              switchView('overview');
+            }}
+            className="flex items-center gap-2.5 min-w-0 text-left cursor-pointer"
+            aria-label="OneClick Fiber Home"
+          >
+            <OneClickLogoIcon variant="dark" className="w-8 h-8 rounded-lg object-contain shrink-0" />
+            <div className="min-w-0 leading-tight">
+              <p className="font-display text-sm font-extrabold tracking-tight text-white truncate">
+                OneClick Fiber
+              </p>
+              <span className="inline-flex items-center gap-1 text-[10px] font-semibold text-cyan-300 truncate">
+                <span aria-hidden="true">📍</span>
+                <span>Kalyan East • 421306</span>
+              </span>
+            </div>
+          </button>
+
+          <div className="flex items-center gap-0.5 shrink-0">
             <button
               type="button"
-              onClick={() => setMobileDrawerOpen(true)}
-              className="md:hidden inline-flex h-9 w-9 min-[400px]:h-10 min-[400px]:w-10 items-center justify-center rounded-xl border border-slate-200 bg-white text-[#0B1F51] hover:bg-slate-50 transition-colors shrink-0 cursor-pointer"
-              aria-label="Open website navigation menu"
-              aria-expanded={mobileDrawerOpen}
+              onClick={() => {
+                triggerHapticFeedback(8);
+                setMobileAlertsOpen(true);
+              }}
+              aria-label="Network Notifications"
+              className="relative inline-flex h-12 w-12 items-center justify-center rounded-xl text-slate-200 hover:bg-white/10 hover:text-cyan-300 cursor-pointer"
             >
-              <Menu className="h-5 w-5" />
+              <Bell className="w-5 h-5" />
+              {mobileActiveNoticeCount > 0 && (
+                <span className="absolute top-2.5 right-2.5 flex h-4 min-w-[16px] items-center justify-center rounded-full bg-[#F96302] px-1 text-[9px] font-extrabold text-white">
+                  {mobileActiveNoticeCount}
+                </span>
+              )}
             </button>
+
+            <button
+              type="button"
+              onClick={() => {
+                triggerHapticFeedback(8);
+                onOpenOperatorPortal();
+              }}
+              aria-label="Operator Portal Login"
+              title="Operator Portal Login"
+              className="inline-flex h-12 w-12 items-center justify-center rounded-xl text-slate-300 hover:bg-white/10 hover:text-amber-300 cursor-pointer"
+            >
+              <ShieldCheck className="w-5 h-5" />
+            </button>
+
+            <button
+              type="button"
+              onClick={() => {
+                triggerHapticFeedback(8);
+                if (loggedInCustomer) {
+                  onOpenCustomerApp('overview', loggedInCustomer.id);
+                } else if (onOpenLoginModal) {
+                  onOpenLoginModal();
+                } else {
+                  onOpenCustomerApp('overview');
+                }
+              }}
+              aria-label={loggedInCustomer ? 'Open Customer Dashboard' : 'Customer Login'}
+              className="inline-flex h-12 min-w-[48px] items-center justify-center gap-1 rounded-xl px-2 text-xs font-bold text-cyan-300 hover:bg-white/10 cursor-pointer"
+            >
+              {loggedInCustomer ? <UserCheck className="w-5 h-5 text-emerald-300" /> : <User className="w-5 h-5" />}
+            </button>
+          </div>
+        </div>
+      </header>
+
+      {/* Desktop 3-Zone Top Bar (Preserved for Web >= md) */}
+      <header className="hidden md:block sticky top-0 z-40 border-b border-slate-200 bg-white/95 backdrop-blur-sm pt-safe pl-safe pr-safe no-print">
+        <div className="mx-auto flex max-w-6xl items-center justify-between gap-1.5 sm:gap-4 lg:gap-8 px-2 sm:px-6 py-2 sm:py-3">
+          {/* Zone 1: Single-line OneClick Brand Logo */}
+          <div className="flex items-center gap-1.5 sm:gap-2 min-w-0">
             <button
               type="button"
               onClick={() => switchView('overview')}
@@ -3584,7 +3895,7 @@ export const PublicWebsite: React.FC<PublicWebsiteProps> = ({
                 <button
                   type="button"
                   onClick={() => onOpenCustomerApp('overview', loggedInCustomer.id)}
-                  className="inline-flex min-h-[38px] min-[400px]:min-h-[40px] items-center gap-1.5 rounded-lg bg-[#0B1F51] px-2 sm:px-3 py-1.5 text-[11px] sm:text-xs font-semibold text-white hover:bg-[#13337D] transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+                  className="inline-flex min-h-[40px] items-center gap-1.5 rounded-lg bg-[#0B1F51] px-3 py-1.5 text-xs font-semibold text-white hover:bg-[#13337D] transition-colors whitespace-nowrap shrink-0 cursor-pointer"
                   title="Open Customer Dashboard & Private Payment History"
                 >
                   {loggedInCustomer.photoUrl ? (
@@ -3597,19 +3908,19 @@ export const PublicWebsite: React.FC<PublicWebsiteProps> = ({
                   ) : (
                     <UserCheck className="h-3.5 w-3.5 text-[#FF8533]" />
                   )}
-                  <span className="max-w-[68px] sm:max-w-[125px] truncate">{loggedInCustomer.name}</span>
-                  <span className="hidden sm:inline text-blue-200">· Dashboard</span>
+                  <span className="max-w-[125px] truncate">{loggedInCustomer.name}</span>
+                  <span className="text-blue-200">· Dashboard</span>
                 </button>
                 {onLogoutCustomer && (
                   <button
                     type="button"
                     onClick={onLogoutCustomer}
-                    className="inline-flex min-h-[38px] min-[400px]:min-h-[40px] items-center gap-1 rounded-lg border border-slate-300 bg-white px-2 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-100 transition-colors shrink-0 cursor-pointer"
+                    className="inline-flex min-h-[40px] items-center gap-1 rounded-lg border border-slate-300 bg-white px-2 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-100 transition-colors shrink-0 cursor-pointer"
                     title="Logout Account"
                     aria-label="Logout Account"
                   >
-                    <LogOut className="h-4 w-4 sm:h-3.5 sm:w-3.5" />
-                    <span className="hidden sm:inline">Logout</span>
+                    <LogOut className="h-3.5 w-3.5" />
+                    <span>Logout</span>
                   </button>
                 )}
               </>
@@ -3619,7 +3930,7 @@ export const PublicWebsite: React.FC<PublicWebsiteProps> = ({
                 onClick={() =>
                   onOpenLoginModal ? onOpenLoginModal() : onOpenCustomerApp('overview')
                 }
-                className="inline-flex min-h-[38px] min-[400px]:min-h-[40px] items-center justify-center rounded-lg bg-[#F96302] px-2 min-[390px]:px-2.5 sm:px-4 py-1.5 sm:py-2 text-[10.5px] min-[390px]:text-xs sm:text-sm font-semibold text-white hover:bg-[#EA580C] transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+                className="inline-flex min-h-[40px] items-center justify-center rounded-lg bg-[#F96302] px-4 py-2 text-sm font-semibold text-white hover:bg-[#EA580C] transition-colors whitespace-nowrap shrink-0 cursor-pointer"
               >
                 Customer Login
               </button>
@@ -3630,7 +3941,7 @@ export const PublicWebsite: React.FC<PublicWebsiteProps> = ({
               <button
                 type="button"
                 onClick={() => setMoreMenuOpen((prev) => !prev)}
-                className="inline-flex h-9 w-9 min-[400px]:h-10 min-[400px]:w-10 items-center justify-center rounded-lg border border-slate-200 bg-white text-slate-700 hover:bg-slate-100 hover:text-[#0B1F51] transition-colors cursor-pointer"
+                className="inline-flex h-10 w-10 items-center justify-center rounded-lg border border-slate-200 bg-white text-slate-700 hover:bg-slate-100 hover:text-[#0B1F51] transition-colors cursor-pointer"
                 aria-label="More options"
                 aria-haspopup="menu"
                 aria-expanded={moreMenuOpen}
@@ -3678,8 +3989,8 @@ export const PublicWebsite: React.FC<PublicWebsiteProps> = ({
         </div>
       </header>
 
-      {/* Mobile & Tablet Live Clock Strip (non-sticky so sticky header stays compact on small phones) */}
-      <div className="lg:hidden border-b border-slate-200/80 bg-slate-50/95 px-3 sm:px-6 py-1.5 pl-safe pr-safe flex items-center justify-between gap-2 no-print">
+      {/* Tablet Live Clock Strip (Desktop/Tablet only) */}
+      <div className="hidden md:flex lg:hidden border-b border-slate-200/80 bg-slate-50/95 px-6 py-1.5 items-center justify-between gap-2 no-print">
         <span className="text-[11px] font-semibold uppercase tracking-wider text-slate-500 whitespace-nowrap">
           Live Server Time (IST)
         </span>
@@ -3773,10 +4084,40 @@ export const PublicWebsite: React.FC<PublicWebsiteProps> = ({
         </div>
       )}
 
-      <main className="flex-1">
-        {/* VIEW 1: ZERO-SCROLL OVERVIEW WITH 8 COLORFUL QUICK SHORTCUT TILES + HERO + POPULAR PLANS + INLINE BILLING + 12-LOCALITY FOOTPRINT */}
+      <main
+        className={
+          activeView === 'overview'
+            ? 'flex-1 bg-[#040814] md:bg-[#F5F8FF] md:text-[#0F172A]'
+            : 'flex-1 bg-[#F5F8FF] text-[#0F172A]'
+        }
+      >
+        {/* VIEW 1: MOBILE APP HOME (< md) + DESKTOP WEBSITE OVERVIEW (>= md) */}
         {activeView === 'overview' && (
           <>
+            <div className="md:hidden">
+              <MobileAppHomeView
+                broadbandPlans={broadbandPlans}
+                billingCycle={billingCycle}
+                onChangeBillingCycle={setBillingCycle}
+                loggedInCustomer={loggedInCustomer}
+                isAppMode={isAppMode}
+                isRegisteredSession={isRegisteredSession}
+                pinInput={pinInput}
+                onPinInputChange={setPinInput}
+                pinResult={pinResult}
+                onCheckPincode={handleCheckPincode}
+                latestActiveNotice={latestActiveNotice}
+                onOpenAlertsModal={() => setMobileAlertsOpen(true)}
+                onBookNew300={(opts) => openBooking300Popup(opts)}
+                onOpenRenewPopup={(opts) => openPlanRenewPopup(opts)}
+                onSwitchView={(v) => switchView(v)}
+                onOpenCustomerApp={(tab, cid) => onOpenCustomerApp(tab || 'overview', cid)}
+                onOpenLoginModal={onOpenLoginModal}
+                onOpenCompliancePage={openCompliancePage}
+              />
+            </div>
+
+            <div className="hidden md:block">
             <section className="relative overflow-hidden bg-gradient-to-br from-[#0A1A4A] via-[#10296E] to-[#1A43A8] text-white">
               <div
                 aria-hidden="true"
@@ -4174,10 +4515,16 @@ export const PublicWebsite: React.FC<PublicWebsiteProps> = ({
                     <input
                       type="text"
                       value={quickBillingUserId}
+                      onFocus={() => setIsQuickBillingFocused(true)}
+                      onBlur={() => setIsQuickBillingFocused(false)}
                       onChange={(e) => {
                         const { sanitized, error } = validateUserIdInputChange(e.target.value);
                         setQuickBillingUserId(sanitized);
                         setQuickBillingError(error);
+                        if (!error && quickBillingLottieState === 'error') {
+                          setQuickBillingLottieState('default');
+                          setQuickBillingLottieStatus('');
+                        }
                       }}
                       placeholder="Enter User ID"
                       aria-label="Enter Customer User ID"
@@ -4191,14 +4538,21 @@ export const PublicWebsite: React.FC<PublicWebsiteProps> = ({
                       inputMode="numeric"
                       maxLength={10}
                       value={quickBillingMobile}
+                      onFocus={() => setIsQuickBillingFocused(true)}
+                      onBlur={() => setIsQuickBillingFocused(false)}
                       onChange={(e) => {
                         const raw = e.target.value;
                         if (/\D/.test(raw)) {
                           setQuickBillingError(
                             'Only digits (0-9) are allowed in the Mobile Number field. Please enter your Customer User ID in the User ID box.'
                           );
+                          setQuickBillingLottieState('error');
                         } else {
                           setQuickBillingError('');
+                          if (quickBillingLottieState === 'error') {
+                            setQuickBillingLottieState('default');
+                            setQuickBillingLottieStatus('');
+                          }
                         }
                         setQuickBillingMobile(raw.replace(/\D/g, '').slice(0, 10));
                       }}
@@ -4206,11 +4560,32 @@ export const PublicWebsite: React.FC<PublicWebsiteProps> = ({
                       aria-label="Enter 10-digit Mobile Number"
                       className="rounded-lg border border-white/25 bg-white/10 px-3.5 py-2.5 font-mono text-xs sm:text-sm text-white placeholder:text-blue-200 focus:border-[#FF8533] focus:outline-none sm:w-40"
                     />
+                    {(isQuickBillingFocused ||
+                      quickBillingUserId.trim().length > 0 ||
+                      quickBillingMobile.trim().length > 0 ||
+                      quickBillingLottieState !== 'default') && (
+                      <BetweenInputsLottieBadge
+                        state={
+                          quickBillingLottieState === 'error'
+                            ? 'error'
+                            : quickBillingLottieState === 'success'
+                              ? 'success'
+                              : isQuickBillingFocused ||
+                                  quickBillingUserId.trim() ||
+                                  quickBillingMobile.trim()
+                                ? 'scan'
+                                : 'default'
+                        }
+                        statusText={quickBillingLottieStatus || undefined}
+                        className="!my-0 shrink-0"
+                      />
+                    )}
                     <button
                       type="submit"
-                      className="rounded-lg bg-[#F96302] px-4 py-2.5 text-xs sm:text-sm font-semibold text-white hover:bg-[#EA580C] transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+                      disabled={quickBillingBusy}
+                      className="rounded-lg bg-[#F96302] px-4 py-2.5 text-xs sm:text-sm font-semibold text-white hover:bg-[#EA580C] disabled:opacity-60 transition-colors whitespace-nowrap shrink-0 cursor-pointer"
                     >
-                      Open Billing &amp; Invoice
+                      {quickBillingBusy ? 'Verified...' : 'Open Billing & Invoice'}
                     </button>
                   </form>
                 )}
@@ -4428,6 +4803,7 @@ export const PublicWebsite: React.FC<PublicWebsiteProps> = ({
                 />
               </div>
             </section>
+            </div>
           </>
         )}
 
@@ -4829,10 +5205,16 @@ export const PublicWebsite: React.FC<PublicWebsiteProps> = ({
                           id="lookup-userid"
                           type="text"
                           value={lookupUserId}
+                          onFocus={() => setIsLookupFocused(true)}
+                          onBlur={() => setIsLookupFocused(false)}
                           onChange={(e) => {
                             const { sanitized, error } = validateUserIdInputChange(e.target.value);
                             setLookupUserId(sanitized);
                             setLookupError(error);
+                            if (!error && lookupLottieState === 'error') {
+                              setLookupLottieState('default');
+                              setLookupLottieStatus('');
+                            }
                           }}
                           placeholder="Enter User ID"
                           aria-label="Customer User ID"
@@ -4850,14 +5232,21 @@ export const PublicWebsite: React.FC<PublicWebsiteProps> = ({
                           inputMode="numeric"
                           maxLength={10}
                           value={lookupMobile}
+                          onFocus={() => setIsLookupFocused(true)}
+                          onBlur={() => setIsLookupFocused(false)}
                           onChange={(e) => {
                             const raw = e.target.value;
                             if (/\D/.test(raw)) {
                               setLookupError(
                                 'Only digits (0-9) are allowed in the Mobile Number field. Please enter your Customer User ID in the User ID box.'
                               );
+                              setLookupLottieState('error');
                             } else {
                               setLookupError('');
+                              if (lookupLottieState === 'error') {
+                                setLookupLottieState('default');
+                                setLookupLottieStatus('');
+                              }
                             }
                             setLookupMobile(raw.replace(/\D/g, '').slice(0, 10));
                           }}
@@ -4869,13 +5258,32 @@ export const PublicWebsite: React.FC<PublicWebsiteProps> = ({
                       <div className="sm:col-span-3">
                         <button
                           type="submit"
-                          className="w-full inline-flex items-center justify-center gap-1.5 rounded-lg bg-[#0B1F51] px-4 py-2.5 text-sm font-semibold text-white hover:bg-[#13337D] whitespace-nowrap cursor-pointer"
+                          disabled={lookupBusy}
+                          className="w-full inline-flex items-center justify-center gap-1.5 rounded-lg bg-[#0B1F51] px-4 py-2.5 text-sm font-semibold text-white hover:bg-[#13337D] disabled:opacity-60 whitespace-nowrap cursor-pointer"
                         >
                           <Search className="h-4 w-4" />
-                          <span>Find Details</span>
+                          <span>{lookupBusy ? 'Verified...' : 'Find Details'}</span>
                         </button>
                       </div>
                     </div>
+
+                    <BetweenInputsLottieBadge
+                      state={
+                        lookupLottieState === 'error'
+                          ? 'error'
+                          : lookupLottieState === 'success'
+                            ? 'success'
+                            : isLookupFocused || lookupUserId.trim() || lookupMobile.trim()
+                              ? 'scan'
+                              : 'default'
+                      }
+                      statusText={
+                        lookupLottieStatus ||
+                        (isLookupFocused || lookupUserId.trim() || lookupMobile.trim()
+                          ? 'Scanning User ID / Mobile...'
+                          : undefined)
+                      }
+                    />
 
                     {lookupError && (
                       <p
@@ -4995,7 +5403,15 @@ export const PublicWebsite: React.FC<PublicWebsiteProps> = ({
                               id="edit-name"
                               type="text"
                               value={editName}
-                              onChange={(e) => setEditName(e.target.value)}
+                              onFocus={() => setIsProfileEditFocused(true)}
+                              onBlur={() => setIsProfileEditFocused(false)}
+                              onChange={(e) => {
+                                setEditName(e.target.value);
+                                if (profileEditLottieState === 'error') {
+                                  setProfileEditLottieState('default');
+                                  setProfileEditLottieStatus('');
+                                }
+                              }}
                               className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-xs sm:text-sm text-slate-900 focus:border-[#0D63C9] focus:outline-none"
                               required
                             />
@@ -5012,9 +5428,15 @@ export const PublicWebsite: React.FC<PublicWebsiteProps> = ({
                               type="tel"
                               maxLength={10}
                               value={editMobile}
-                              onChange={(e) =>
-                                setEditMobile(e.target.value.replace(/\D/g, '').slice(0, 10))
-                              }
+                              onFocus={() => setIsProfileEditFocused(true)}
+                              onBlur={() => setIsProfileEditFocused(false)}
+                              onChange={(e) => {
+                                setEditMobile(e.target.value.replace(/\D/g, '').slice(0, 10));
+                                if (profileEditLottieState === 'error') {
+                                  setProfileEditLottieState('default');
+                                  setProfileEditLottieStatus('');
+                                }
+                              }}
                               className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 font-mono text-xs sm:text-sm text-slate-900 focus:border-[#0D63C9] focus:outline-none"
                               required
                             />
@@ -5030,7 +5452,15 @@ export const PublicWebsite: React.FC<PublicWebsiteProps> = ({
                               id="edit-email"
                               type="email"
                               value={editEmail}
-                              onChange={(e) => setEditEmail(e.target.value)}
+                              onFocus={() => setIsProfileEditFocused(true)}
+                              onBlur={() => setIsProfileEditFocused(false)}
+                              onChange={(e) => {
+                                setEditEmail(e.target.value);
+                                if (profileEditLottieState === 'error') {
+                                  setProfileEditLottieState('default');
+                                  setProfileEditLottieStatus('');
+                                }
+                              }}
                               placeholder="Enter Email Address"
                               className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-xs sm:text-sm text-slate-900 focus:border-[#0D63C9] focus:outline-none"
                             />
@@ -5047,11 +5477,31 @@ export const PublicWebsite: React.FC<PublicWebsiteProps> = ({
                             id="edit-addr"
                             rows={2}
                             value={editAddress}
-                            onChange={(e) => setEditAddress(e.target.value)}
+                            onFocus={() => setIsProfileEditFocused(true)}
+                            onBlur={() => setIsProfileEditFocused(false)}
+                            onChange={(e) => {
+                              setEditAddress(e.target.value);
+                              if (profileEditLottieState === 'error') {
+                                setProfileEditLottieState('default');
+                                setProfileEditLottieStatus('');
+                              }
+                            }}
                             className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-xs sm:text-sm text-slate-900 focus:border-[#0D63C9] focus:outline-none"
                             required
                           />
                         </div>
+                        <BetweenInputsLottieBadge
+                          state={
+                            profileEditLottieState === 'error'
+                              ? 'error'
+                              : profileEditLottieState === 'success'
+                                ? 'success'
+                                : isProfileEditFocused
+                                  ? 'scan'
+                                  : 'default'
+                          }
+                          statusText={profileEditLottieStatus || undefined}
+                        />
                         {profileSaveError && (
                           <p className="text-xs text-red-700">{profileSaveError}</p>
                         )}
@@ -5065,10 +5515,11 @@ export const PublicWebsite: React.FC<PublicWebsiteProps> = ({
                           </button>
                           <button
                             type="submit"
-                            className="inline-flex items-center gap-1.5 rounded-lg bg-[#0B1F51] px-4 py-2 text-xs font-semibold text-white hover:bg-[#13337D] cursor-pointer"
+                            disabled={profileEditBusy}
+                            className="inline-flex items-center gap-1.5 rounded-lg bg-[#0B1F51] px-4 py-2 text-xs font-semibold text-white hover:bg-[#13337D] disabled:opacity-60 cursor-pointer"
                           >
                             <Save className="h-3.5 w-3.5" />
-                            <span>Update &amp; Save Details</span>
+                            <span>{profileEditBusy ? 'Verified...' : 'Update & Save Details'}</span>
                           </button>
                         </div>
                       </form>
@@ -5489,7 +5940,16 @@ export const PublicWebsite: React.FC<PublicWebsiteProps> = ({
                         id="book-name"
                         type="text"
                         value={leadName}
-                        onChange={(e) => setLeadName(e.target.value)}
+                        onFocus={() => setIsBookingFieldFocused(true)}
+                        onBlur={() => setIsBookingFieldFocused(false)}
+                        onChange={(e) => {
+                          setLeadName(e.target.value);
+                          setLeadError('');
+                          if (bookingLottieState === 'error') {
+                            setBookingLottieState('default');
+                            setBookingLottieStatus('');
+                          }
+                        }}
                         placeholder="Enter Full Name"
                         className="w-full rounded-lg border border-slate-300 px-3.5 py-2.5 text-sm text-slate-900 focus:border-[#0D63C9] focus:outline-none"
                         required
@@ -5502,14 +5962,68 @@ export const PublicWebsite: React.FC<PublicWebsiteProps> = ({
                       <input
                         id="book-mobile"
                         type="tel"
+                        inputMode="numeric"
                         maxLength={10}
                         value={leadMobile}
-                        onChange={(e) =>
-                          setLeadMobile(e.target.value.replace(/\D/g, '').slice(0, 10))
-                        }
+                        onFocus={() => setIsBookingFieldFocused(true)}
+                        onBlur={() => setIsBookingFieldFocused(false)}
+                        onChange={(e) => {
+                          setLeadMobile(e.target.value.replace(/\D/g, '').slice(0, 10));
+                          setLeadError('');
+                          if (bookingLottieState === 'error') {
+                            setBookingLottieState('default');
+                            setBookingLottieStatus('');
+                          }
+                        }}
                         placeholder="Enter 10-digit Mobile Number"
                         className="w-full rounded-lg border border-slate-300 px-3.5 py-2.5 font-mono text-sm text-slate-900 focus:border-[#0D63C9] focus:outline-none"
                         required
+                      />
+                    </div>
+                    <div>
+                      <label htmlFor="book-whatsapp" className="block text-xs font-semibold text-slate-700 mb-1">
+                        WhatsApp Number (Optional)
+                      </label>
+                      <input
+                        id="book-whatsapp"
+                        type="tel"
+                        inputMode="numeric"
+                        maxLength={10}
+                        value={leadWhatsapp}
+                        onFocus={() => setIsBookingFieldFocused(true)}
+                        onBlur={() => setIsBookingFieldFocused(false)}
+                        onChange={(e) => {
+                          setLeadWhatsapp(e.target.value.replace(/\D/g, '').slice(0, 10));
+                          setLeadError('');
+                          if (bookingLottieState === 'error') {
+                            setBookingLottieState('default');
+                            setBookingLottieStatus('');
+                          }
+                        }}
+                        placeholder="10-digit WhatsApp Number"
+                        className="w-full rounded-lg border border-slate-300 px-3.5 py-2.5 font-mono text-sm text-slate-900 focus:border-[#0D63C9] focus:outline-none"
+                      />
+                    </div>
+                    <div>
+                      <label htmlFor="book-email" className="block text-xs font-semibold text-slate-700 mb-1">
+                        Email Address (Optional)
+                      </label>
+                      <input
+                        id="book-email"
+                        type="email"
+                        value={leadEmail}
+                        onFocus={() => setIsBookingFieldFocused(true)}
+                        onBlur={() => setIsBookingFieldFocused(false)}
+                        onChange={(e) => {
+                          setLeadEmail(e.target.value);
+                          setLeadError('');
+                          if (bookingLottieState === 'error') {
+                            setBookingLottieState('default');
+                            setBookingLottieStatus('');
+                          }
+                        }}
+                        placeholder="Enter Email for Receipt"
+                        className="w-full rounded-lg border border-slate-300 px-3.5 py-2.5 text-sm text-slate-900 focus:border-[#0D63C9] focus:outline-none"
                       />
                     </div>
                   </div>
@@ -6655,6 +7169,32 @@ export const PublicWebsite: React.FC<PublicWebsiteProps> = ({
                     </div>
                   </div>
 
+                  <BetweenInputsLottieBadge
+                    state={
+                      bookingLottieState === 'error'
+                        ? 'error'
+                        : bookingLottieState === 'success'
+                          ? 'success'
+                          : isBookingFieldFocused ||
+                              leadName.trim() ||
+                              leadMobile.trim() ||
+                              leadWhatsapp.trim() ||
+                              leadEmail.trim()
+                            ? 'scan'
+                            : 'default'
+                    }
+                    statusText={
+                      bookingLottieStatus ||
+                      (isBookingFieldFocused ||
+                      leadName.trim() ||
+                      leadMobile.trim() ||
+                      leadWhatsapp.trim() ||
+                      leadEmail.trim()
+                        ? 'Validating booking contact details...'
+                        : undefined)
+                    }
+                  />
+
                   {leadError && (
                     <p role="alert" className="text-xs text-red-700">
                       {leadError}
@@ -6713,9 +7253,10 @@ export const PublicWebsite: React.FC<PublicWebsiteProps> = ({
                       </button>
                       <button
                         type="submit"
-                        className="min-h-[44px] inline-flex items-center justify-center gap-2 rounded-lg bg-[#F96302] px-5 py-2.5 text-sm font-semibold text-white hover:bg-[#EA580C] whitespace-nowrap cursor-pointer"
+                        disabled={bookingSubmitting}
+                        className="min-h-[44px] inline-flex items-center justify-center gap-2 rounded-lg bg-[#F96302] px-5 py-2.5 text-sm font-semibold text-white hover:bg-[#EA580C] disabled:opacity-60 whitespace-nowrap cursor-pointer"
                       >
-                        <span>Confirm with ₹300</span>
+                        <span>{bookingSubmitting ? 'Verified...' : 'Confirm with ₹300'}</span>
                         <ArrowRight className="h-4 w-4" />
                       </button>
                     </div>
@@ -7879,10 +8420,16 @@ export const PublicWebsite: React.FC<PublicWebsiteProps> = ({
                           id="shift-uid"
                           type="text"
                           value={shiftUserId}
+                          onFocus={() => setIsShiftFocused(true)}
+                          onBlur={() => setIsShiftFocused(false)}
                           onChange={(e) => {
                             const { sanitized, error } = validateUserIdInputChange(e.target.value);
                             setShiftUserId(sanitized);
                             setShiftError(error);
+                            if (!error && shiftLottieState === 'error') {
+                              setShiftLottieState('default');
+                              setShiftLottieStatus('');
+                            }
                           }}
                           placeholder="Enter User ID"
                           className="w-full rounded-lg border border-slate-300 bg-white px-3.5 py-2.5 font-mono text-sm text-slate-900 focus:border-[#0D63C9] focus:outline-none"
@@ -7901,14 +8448,21 @@ export const PublicWebsite: React.FC<PublicWebsiteProps> = ({
                           inputMode="numeric"
                           maxLength={10}
                           value={shiftMobile}
+                          onFocus={() => setIsShiftFocused(true)}
+                          onBlur={() => setIsShiftFocused(false)}
                           onChange={(e) => {
                             const raw = e.target.value;
                             if (/\D/.test(raw)) {
                               setShiftError(
                                 'Only digits (0-9) are allowed in the Mobile Number field. Please enter your Customer User ID in the User ID box.'
                               );
+                              setShiftLottieState('error');
                             } else {
                               setShiftError('');
+                              if (shiftLottieState === 'error') {
+                                setShiftLottieState('default');
+                                setShiftLottieStatus('');
+                              }
                             }
                             setShiftMobile(raw.replace(/\D/g, '').slice(0, 10));
                           }}
@@ -7919,6 +8473,55 @@ export const PublicWebsite: React.FC<PublicWebsiteProps> = ({
                     </div>
                   </>
                 )}
+
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                  <div>
+                    <label htmlFor="shift-wa" className="block text-xs font-semibold text-slate-700 mb-1">
+                      WhatsApp Number (Optional)
+                    </label>
+                    <input
+                      id="shift-wa"
+                      type="tel"
+                      inputMode="numeric"
+                      maxLength={10}
+                      value={shiftWhatsapp}
+                      onFocus={() => setIsShiftFocused(true)}
+                      onBlur={() => setIsShiftFocused(false)}
+                      onChange={(e) => {
+                        setShiftWhatsapp(e.target.value.replace(/\D/g, '').slice(0, 10));
+                        setShiftError('');
+                        if (shiftLottieState === 'error') {
+                          setShiftLottieState('default');
+                          setShiftLottieStatus('');
+                        }
+                      }}
+                      placeholder="10-digit WhatsApp Number"
+                      className="w-full rounded-lg border border-slate-300 bg-white px-3.5 py-2.5 font-mono text-sm text-slate-900 focus:border-[#0D63C9] focus:outline-none"
+                    />
+                  </div>
+                  <div>
+                    <label htmlFor="shift-email" className="block text-xs font-semibold text-slate-700 mb-1">
+                      Email Address (Optional)
+                    </label>
+                    <input
+                      id="shift-email"
+                      type="email"
+                      value={shiftEmail}
+                      onFocus={() => setIsShiftFocused(true)}
+                      onBlur={() => setIsShiftFocused(false)}
+                      onChange={(e) => {
+                        setShiftEmail(e.target.value);
+                        setShiftError('');
+                        if (shiftLottieState === 'error') {
+                          setShiftLottieState('default');
+                          setShiftLottieStatus('');
+                        }
+                      }}
+                      placeholder="Enter Email for Ticket Copy"
+                      className="w-full rounded-lg border border-slate-300 bg-white px-3.5 py-2.5 text-sm text-slate-900 focus:border-[#0D63C9] focus:outline-none"
+                    />
+                  </div>
+                </div>
 
                 {shiftError && (
                   <p role="alert" className="rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-xs text-red-700">
@@ -7936,7 +8539,15 @@ export const PublicWebsite: React.FC<PublicWebsiteProps> = ({
                     id="shift-note"
                     rows={3}
                     value={shiftDetails}
-                    onChange={(e) => setShiftDetails(e.target.value)}
+                    onFocus={() => setIsShiftFocused(true)}
+                    onBlur={() => setIsShiftFocused(false)}
+                    onChange={(e) => {
+                      setShiftDetails(e.target.value);
+                      if (shiftLottieState === 'error') {
+                        setShiftLottieState('default');
+                        setShiftLottieStatus('');
+                      }
+                    }}
                     placeholder={
                       shiftMode === 'wifi'
                         ? 'Enter new Wi-Fi name (SSID) or password reset request'
@@ -7946,6 +8557,33 @@ export const PublicWebsite: React.FC<PublicWebsiteProps> = ({
                     required
                   />
                 </div>
+
+                <BetweenInputsLottieBadge
+                  state={
+                    shiftLottieState === 'error'
+                      ? 'error'
+                      : shiftLottieState === 'success'
+                        ? 'success'
+                        : isShiftFocused ||
+                            shiftUserId.trim() ||
+                            shiftMobile.trim() ||
+                            shiftWhatsapp.trim() ||
+                            shiftEmail.trim() ||
+                            shiftDetails.trim()
+                          ? 'scan'
+                          : 'default'
+                  }
+                  statusText={
+                    shiftLottieStatus ||
+                    (isShiftFocused ||
+                    shiftUserId.trim() ||
+                    shiftMobile.trim() ||
+                    shiftWhatsapp.trim() ||
+                    shiftEmail.trim()
+                      ? 'Scanning request details...'
+                      : undefined)
+                  }
+                />
 
                 <div className="flex flex-wrap items-center justify-between gap-3">
                   <button
@@ -7957,9 +8595,14 @@ export const PublicWebsite: React.FC<PublicWebsiteProps> = ({
                   </button>
                   <button
                     type="submit"
-                    className="rounded-lg bg-[#F96302] px-5 py-2.5 text-sm font-semibold text-white hover:bg-[#EA580C] cursor-pointer"
+                    disabled={shiftSubmitting}
+                    className="rounded-lg bg-[#F96302] px-5 py-2.5 text-sm font-semibold text-white hover:bg-[#EA580C] disabled:opacity-60 cursor-pointer"
                   >
-                    {shiftMode === 'wifi' ? 'Submit Wi-Fi Request' : 'Schedule Flat Shifting'}
+                    {shiftSubmitting
+                      ? 'Verified...'
+                      : shiftMode === 'wifi'
+                        ? 'Submit Wi-Fi Request'
+                        : 'Schedule Flat Shifting'}
                   </button>
                 </div>
               </form>
@@ -8177,8 +8820,8 @@ export const PublicWebsite: React.FC<PublicWebsiteProps> = ({
         )}
       </main>
 
-      {/* Compliant ISP Footer with Business Identity & All 5 Mandatory Legal Policy Links */}
-      <footer className="bg-[#08163B] text-white py-9 border-t border-white/10 no-print">
+      {/* Compliant ISP Footer with Business Identity & All 5 Mandatory Legal Policy Links (Desktop >= md only; zero footer clutter on mobile app) */}
+      <footer className="hidden md:block bg-[#08163B] text-white py-9 border-t border-white/10 no-print">
         <div className="mx-auto max-w-6xl px-5 sm:px-6 space-y-7">
           <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-12 gap-7 items-start">
             {/* Column 1: Registered Business Details */}
@@ -8731,10 +9374,10 @@ export const PublicWebsite: React.FC<PublicWebsiteProps> = ({
         </button>
       )}
 
-      {/* Native Frosted Dark-Glass Mobile Bottom App Dock (Home, Plans, IPTV, Renew, Account) */}
+      {/* Native Fixed 5-Tab Bottom Navigation Bar (Home, Plans, Renew, IPTV & OTT, Account) */}
       <nav
         aria-label="Mobile app dock"
-        className="md:hidden fixed bottom-0 inset-x-0 z-40 pl-safe pr-safe min-h-[66px] px-1.5 pt-1.5 pb-[calc(0.45rem+env(safe-area-inset-bottom,0px))] border-t border-slate-700/60 bg-[#060D1F]/92 backdrop-blur-xl shadow-[0_-10px_32px_rgba(2,6,23,0.65)] grid grid-cols-5 gap-1 no-print"
+        className="md:hidden fixed bottom-0 inset-x-0 z-40 pl-safe pr-safe min-h-[68px] px-1.5 pt-1.5 pb-[calc(0.45rem+env(safe-area-inset-bottom,0px))] border-t border-slate-800/90 bg-[#040814]/95 backdrop-blur-xl shadow-[0_-10px_32px_rgba(2,6,23,0.75)] grid grid-cols-5 gap-1 no-print"
       >
         <button
           type="button"
@@ -8743,15 +9386,15 @@ export const PublicWebsite: React.FC<PublicWebsiteProps> = ({
             switchView('overview');
           }}
           className={`relative min-h-[50px] flex flex-col items-center justify-center gap-0.5 rounded-2xl px-1 text-[10px] font-semibold transition-all duration-150 active:scale-95 cursor-pointer ${
-            activeView === 'overview'
-              ? 'bg-gradient-to-b from-orange-500/20 to-cyan-500/15 border border-orange-500/40 text-orange-300 shadow-[0_0_16px_rgba(249,115,22,0.22)]'
+            activeView === 'overview' && !(quickPrePayState.isOpen && quickPrePayState.mode === 'plan_renew')
+              ? 'bg-gradient-to-b from-cyan-500/20 to-amber-500/15 border border-cyan-400/45 text-cyan-300 shadow-[0_0_14px_rgba(6,182,212,0.22)]'
               : 'border border-transparent text-slate-400 hover:text-slate-200 hover:bg-white/5'
           }`}
         >
-          {activeView === 'overview' && (
-            <span className="absolute -top-0.5 h-1 w-6 rounded-full bg-gradient-to-r from-orange-400 to-cyan-400 shadow-[0_0_8px_rgba(249,115,22,0.8)]" />
+          {activeView === 'overview' && !(quickPrePayState.isOpen && quickPrePayState.mode === 'plan_renew') && (
+            <span className="absolute -top-0.5 h-1 w-6 rounded-full bg-gradient-to-r from-cyan-400 to-amber-400" />
           )}
-          <Home className="h-4 w-4" />
+          <Home className="h-5 w-5" />
           <span className="truncate">Home</span>
         </button>
 
@@ -8763,34 +9406,15 @@ export const PublicWebsite: React.FC<PublicWebsiteProps> = ({
           }}
           className={`relative min-h-[50px] flex flex-col items-center justify-center gap-0.5 rounded-2xl px-1 text-[10px] font-semibold transition-all duration-150 active:scale-95 cursor-pointer ${
             activeView === 'plans'
-              ? 'bg-gradient-to-b from-orange-500/20 to-cyan-500/15 border border-orange-500/40 text-orange-300 shadow-[0_0_16px_rgba(249,115,22,0.22)]'
+              ? 'bg-gradient-to-b from-cyan-500/20 to-amber-500/15 border border-cyan-400/45 text-cyan-300 shadow-[0_0_14px_rgba(6,182,212,0.22)]'
               : 'border border-transparent text-slate-400 hover:text-slate-200 hover:bg-white/5'
           }`}
         >
           {activeView === 'plans' && (
-            <span className="absolute -top-0.5 h-1 w-6 rounded-full bg-gradient-to-r from-orange-400 to-cyan-400 shadow-[0_0_8px_rgba(249,115,22,0.8)]" />
+            <span className="absolute -top-0.5 h-1 w-6 rounded-full bg-gradient-to-r from-cyan-400 to-amber-400" />
           )}
-          <Wifi className="h-4 w-4" />
+          <Wifi className="h-5 w-5" />
           <span className="truncate">Plans</span>
-        </button>
-
-        <button
-          type="button"
-          onClick={() => {
-            triggerHapticFeedback(10);
-            switchView('iptv');
-          }}
-          className={`relative min-h-[50px] flex flex-col items-center justify-center gap-0.5 rounded-2xl px-1 text-[10px] font-semibold transition-all duration-150 active:scale-95 cursor-pointer ${
-            activeView === 'iptv'
-              ? 'bg-gradient-to-b from-orange-500/20 to-cyan-500/15 border border-orange-500/40 text-orange-300 shadow-[0_0_16px_rgba(249,115,22,0.22)]'
-              : 'border border-transparent text-slate-400 hover:text-slate-200 hover:bg-white/5'
-          }`}
-        >
-          {activeView === 'iptv' && (
-            <span className="absolute -top-0.5 h-1 w-6 rounded-full bg-gradient-to-r from-orange-400 to-cyan-400 shadow-[0_0_8px_rgba(249,115,22,0.8)]" />
-          )}
-          <Tv className="h-4 w-4" />
-          <span className="truncate">IPTV</span>
         </button>
 
         <button
@@ -8802,13 +9426,32 @@ export const PublicWebsite: React.FC<PublicWebsiteProps> = ({
             });
           }}
           className={`relative min-h-[50px] flex flex-col items-center justify-center gap-0.5 rounded-2xl px-1 text-[10px] font-semibold transition-all duration-150 active:scale-95 cursor-pointer ${
-            quickPrePayState.isOpen && quickPrePayState.mode === 'plan_renew'
-              ? 'bg-gradient-to-b from-orange-500/20 to-cyan-500/15 border border-orange-500/40 text-orange-300 shadow-[0_0_16px_rgba(249,115,22,0.22)]'
-              : 'border border-transparent text-slate-400 hover:text-orange-300 hover:bg-white/5'
+            (quickPrePayState.isOpen && quickPrePayState.mode === 'plan_renew') || activeView === 'pay'
+              ? 'bg-gradient-to-b from-amber-500/25 to-cyan-500/15 border border-amber-400/45 text-amber-300 shadow-[0_0_14px_rgba(249,115,22,0.22)]'
+              : 'border border-transparent text-slate-400 hover:text-amber-300 hover:bg-white/5'
           }`}
         >
-          <CreditCard className="h-4 w-4" />
+          <CreditCard className="h-5 w-5" />
           <span className="truncate">Renew</span>
+        </button>
+
+        <button
+          type="button"
+          onClick={() => {
+            triggerHapticFeedback(10);
+            switchView('iptv');
+          }}
+          className={`relative min-h-[50px] flex flex-col items-center justify-center gap-0.5 rounded-2xl px-1 text-[10px] font-semibold transition-all duration-150 active:scale-95 cursor-pointer ${
+            activeView === 'iptv'
+              ? 'bg-gradient-to-b from-cyan-500/20 to-amber-500/15 border border-cyan-400/45 text-cyan-300 shadow-[0_0_14px_rgba(6,182,212,0.22)]'
+              : 'border border-transparent text-slate-400 hover:text-slate-200 hover:bg-white/5'
+          }`}
+        >
+          {activeView === 'iptv' && (
+            <span className="absolute -top-0.5 h-1 w-6 rounded-full bg-gradient-to-r from-cyan-400 to-amber-400" />
+          )}
+          <Tv className="h-5 w-5" />
+          <span className="truncate">IPTV &amp; OTT</span>
         </button>
 
         <button
@@ -8825,10 +9468,21 @@ export const PublicWebsite: React.FC<PublicWebsiteProps> = ({
           }}
           className="relative min-h-[50px] flex flex-col items-center justify-center gap-0.5 rounded-2xl border border-transparent px-1 text-[10px] font-semibold text-cyan-300 hover:bg-white/5 transition-all duration-150 active:scale-95 cursor-pointer"
         >
-          {loggedInCustomer ? <UserCheck className="h-4 w-4" /> : <User className="h-4 w-4" />}
+          {loggedInCustomer ? <UserCheck className="h-5 w-5" /> : <User className="h-5 w-5" />}
           <span className="truncate">Account</span>
         </button>
       </nav>
+
+      {/* Mobile Top Bar Notification Bell Drawer */}
+      <MobileAlertsModal
+        isOpen={mobileAlertsOpen}
+        onClose={() => setMobileAlertsOpen(false)}
+        loggedInCustomer={loggedInCustomer}
+        onNoticesUpdated={(count, latest) => {
+          setMobileActiveNoticeCount(count);
+          if (latest !== undefined) setLatestActiveNotice(latest);
+        }}
+      />
 
       {/* Direct No-Login Building Selection & Checkout Modal for New Connections & Plan Renewals */}
       {quickPrePayState.isOpen && (

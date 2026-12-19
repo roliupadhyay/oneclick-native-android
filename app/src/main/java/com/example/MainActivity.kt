@@ -417,6 +417,31 @@ private class OneClickAndroidBridge(
             }
         }
     }
+
+    @JavascriptInterface
+    fun showNetworkAlertNotification(
+        noticeId: String?,
+        title: String?,
+        body: String?,
+        isEmergency: Boolean
+    ) {
+        val cleanTitle = title.orEmpty().trim().ifBlank { "OneClick Network Alert" }
+        val cleanBody = body.orEmpty().trim().ifBlank { "Tap to view the latest fiber service notice." }
+        val cleanId = noticeId.orEmpty().trim().ifBlank {
+            "notice_${cleanTitle.hashCode()}_${cleanBody.hashCode()}"
+        }
+        val wv = webViewProvider()
+        val task = Runnable {
+            OneClickFirebaseMessagingService.showLockScreenNoticeNotification(
+                context = activity,
+                noticeId = cleanId,
+                title = cleanTitle,
+                body = cleanBody,
+                isEmergency = isEmergency
+            )
+        }
+        wv?.post(task) ?: task.run()
+    }
 }
 
 @Composable

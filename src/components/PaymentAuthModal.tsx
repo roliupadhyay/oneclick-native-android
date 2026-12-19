@@ -20,7 +20,6 @@ import { GoogleAccountProfile } from '../utils/paymentGateway';
 import { logActivity } from '../utils/activityLogger';
 import { LiveClockBadge } from './LiveClockBadge';
 import { OneClickLogo } from './OneClickLogo';
-import { LockFaceStatusLogo, LockFaceState } from './LockFaceStatusLogo';
 import { BetweenInputsLottieBadge } from './BetweenInputsLottieBadge';
 import {
   DEFAULT_ACTION_COOLDOWN_SEC,
@@ -150,7 +149,8 @@ export const PaymentAuthModal: React.FC<PaymentAuthModalProps> = ({
   const [verifiedToken, setVerifiedToken] = useState<string | undefined>(undefined);
   const [verifiedViaLabel, setVerifiedViaLabel] = useState<string>('OTP');
 
-  const [customerLockState, setCustomerLockState] = useState<LockFaceState>('default');
+  const [customerLockState, setCustomerLockState] = useState<'default' | 'scan' | 'error' | 'success'>('default');
+  const [isInputFocused, setIsInputFocused] = useState(false);
 
   useEffect(() => {
     if (error && !verifiedCustomer && customerLockState !== 'success') {
@@ -278,6 +278,7 @@ export const PaymentAuthModal: React.FC<PaymentAuthModalProps> = ({
 
     const trimmedRaw = smartInput.trim();
     if (!trimmedRaw) {
+      setCustomerLockState('error');
       setError(
         activeChannel === 'mobile'
           ? 'Please enter your 10-digit Mobile Number or Customer User ID.'
@@ -586,12 +587,12 @@ export const PaymentAuthModal: React.FC<PaymentAuthModalProps> = ({
         </div>
 
         {/* Header */}
-        <div className="border-b border-slate-800 p-4 sm:p-6 bg-gradient-to-r from-slate-900 to-[#0B132B] flex flex-col sm:flex-row items-center sm:items-start justify-between gap-4">
+        <div className="border-b border-slate-800 p-4 sm:p-6 bg-gradient-to-r from-slate-900 to-[#0B132B] flex flex-col sm:flex-row items-center sm:items-start justify-between gap-3">
           <div className="flex flex-col items-center sm:items-start text-center sm:text-left flex-1">
             <OneClickLogo variant="dark" compact showSubtext />
             <h2
               id="customer-login-modal-title"
-              className="mt-3 font-display text-lg sm:text-xl font-bold tracking-tight text-white"
+              className="mt-2.5 font-display text-lg sm:text-xl font-bold tracking-tight text-white"
             >
               {verifiedCustomer ? 'Confirm Customer Details' : 'Customer Login'}
             </h2>
@@ -600,15 +601,12 @@ export const PaymentAuthModal: React.FC<PaymentAuthModalProps> = ({
                 ? 'Verify your account details below and proceed directly to Final Payment.'
                 : 'Sign in instantly via WhatsApp OTP, Mobile SMS, or Email OTP using your registered User ID, Mobile, or Email.'}
             </p>
-            <div className="mt-3 flex flex-wrap items-center justify-center sm:justify-start gap-2">
+            <div className="mt-2.5 flex flex-wrap items-center justify-center sm:justify-start gap-2">
               <span className="text-[10px] font-semibold uppercase tracking-wider text-slate-400 whitespace-nowrap">
                 Live Server Time (IST)
               </span>
               <LiveClockBadge variant="dark-header" />
             </div>
-          </div>
-          <div className="shrink-0">
-            <LockFaceStatusLogo state={customerLockState} size={52} />
           </div>
         </div>
 
@@ -802,9 +800,12 @@ export const PaymentAuthModal: React.FC<PaymentAuthModalProps> = ({
                       type="text"
                       value={smartInput}
                       disabled={otpSent}
+                      onFocus={() => setIsInputFocused(true)}
+                      onBlur={() => setIsInputFocused(false)}
                       onChange={(e) => {
                         setSmartInput(e.target.value);
                         setError('');
+                        setCustomerLockState('default');
                         setOtpNotice('');
                         setMatchedAccount(null);
                         setNeedsInlineEmail(false);
@@ -823,7 +824,7 @@ export const PaymentAuthModal: React.FC<PaymentAuthModalProps> = ({
                         ? 'success'
                         : customerLockState === 'error' || Boolean(error)
                           ? 'error'
-                          : customerVerifying || smartInput.length > 0
+                          : customerVerifying || isInputFocused || smartInput.length > 0 || inlineEmailInput.length > 0 || otpCode.length > 0
                             ? 'scan'
                             : 'default'
                     }
@@ -865,9 +866,12 @@ export const PaymentAuthModal: React.FC<PaymentAuthModalProps> = ({
                       type="email"
                       value={inlineEmailInput}
                       autoFocus
+                      onFocus={() => setIsInputFocused(true)}
+                      onBlur={() => setIsInputFocused(false)}
                       onChange={(e) => {
                         setInlineEmailInput(e.target.value);
                         setError('');
+                        setCustomerLockState('default');
                       }}
                       placeholder="Enter your email (e.g. name@gmail.com)"
                       autoComplete="email"
@@ -938,6 +942,8 @@ export const PaymentAuthModal: React.FC<PaymentAuthModalProps> = ({
                         autoComplete="one-time-code"
                         autoFocus
                         value={otpCode}
+                        onFocus={() => setIsInputFocused(true)}
+                        onBlur={() => setIsInputFocused(false)}
                         onChange={(e) => {
                           const digits = e.target.value.replace(/\D/g, '').slice(0, 6);
                           setOtpCode(digits);

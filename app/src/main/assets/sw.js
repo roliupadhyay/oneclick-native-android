@@ -87,7 +87,7 @@ define(['./workbox-43e44e5a'], (function (workbox) { 'use strict';
     "revision": "1c6d2cccefaf03e671a12095c21957eb"
   }, {
     "url": "index.html",
-    "revision": "330a944573cc82f44f6c6242e6515993"
+    "revision": "10e2d1c9cd3ddc6d250ac40a3b9cf596"
   }, {
     "url": "icon.svg",
     "revision": "615820d6965d2ddc31e6bf845ba1846c"
@@ -110,34 +110,31 @@ define(['./workbox-43e44e5a'], (function (workbox) { 'use strict';
     "url": "src/assets/images/fiber_router_home_1796659507144.jpg",
     "revision": "5a197a0b3969c4010ecf99c3f9aad1de"
   }, {
-    "url": "assets/key-round-BUcBc7RQ.js",
+    "url": "assets/menu-DMIbHDCz.js",
     "revision": null
   }, {
-    "url": "assets/index-DLCT5QeQ.css",
+    "url": "assets/index-hb3sOqHo.js",
     "revision": null
   }, {
-    "url": "assets/index-8N3qmcnB.js",
+    "url": "assets/index-CNBtw8pQ.css",
     "revision": null
   }, {
-    "url": "assets/dualCustomerOtp-MQRRpyp3.js",
+    "url": "assets/dualCustomerOtp-DJRg8ztf.js",
     "revision": null
   }, {
-    "url": "assets/PaymentModal-B9633g8E.js",
+    "url": "assets/PaymentModal-SlZKsR_i.js",
     "revision": null
   }, {
-    "url": "assets/PaymentAuthModal-B1Rp8ye8.js",
+    "url": "assets/PaymentAuthModal-mOos1JIO.js",
     "revision": null
   }, {
-    "url": "assets/OperatorPortal-BAUlMTdz.js",
+    "url": "assets/OperatorPortal-DS4c20-K.js",
     "revision": null
   }, {
-    "url": "assets/InvoiceModal-tucBnr87.js",
+    "url": "assets/InvoiceModal-CsTCKc0L.js",
     "revision": null
   }, {
-    "url": "assets/CustomerApp-CKh17L4i.js",
-    "revision": null
-  }, {
-    "url": "assets/BetweenInputsLottieBadge-C1di7vmU.js",
+    "url": "assets/CustomerApp-CjMKGnhs.js",
     "revision": null
   }, {
     "url": "assets/aistudio/image_bac30e5f.png",
