@@ -765,6 +765,8 @@ fun NocManualBillAndCollectionModule(
                                     amount = amt,
                                     statusLabel = "PAID ($method)",
                                     utrOrPeriod = utr.ifBlank { "$method Collection" },
+                                    customerId = customerId.trim(),
+                                    customerAddress = "Mobile: $mobile",
                                     onError = onShowMessage
                                 )
                             }
