@@ -112,7 +112,7 @@ export const MobileAlertsModal: React.FC<MobileAlertsModalProps> = ({
 
   return (
     <div
-      className="fixed inset-0 z-[99999] flex items-end sm:items-center justify-center bg-[#020612]/80 backdrop-blur-sm p-0 sm:p-4 no-print"
+      className="fixed inset-0 z-[99999] flex items-center justify-center bg-black/75 backdrop-blur-sm p-4 no-print"
       role="dialog"
       aria-modal="true"
       aria-label="Service Alerts and Network Notices"
@@ -120,7 +120,7 @@ export const MobileAlertsModal: React.FC<MobileAlertsModalProps> = ({
     >
       <div
         onClick={(e) => e.stopPropagation()}
-        className="w-full sm:max-w-lg min-h-[240px] max-h-[85vh] flex flex-col rounded-t-3xl sm:rounded-3xl border border-slate-700/80 bg-[#0F172A] text-white shadow-2xl overflow-hidden"
+        className="w-full max-w-lg min-h-[240px] max-h-[85vh] flex flex-col rounded-2xl border border-slate-700 bg-[#0F172A] text-white shadow-2xl overflow-hidden"
       >
         <div className="shrink-0 flex items-center justify-between gap-3 px-4 py-3.5 border-b border-slate-800 bg-[#040814]">
           <div className="flex items-center gap-2.5 min-w-0">

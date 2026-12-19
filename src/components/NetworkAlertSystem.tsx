@@ -903,8 +903,10 @@ export const NetworkAlertSystem: React.FC<NetworkAlertSystemProps> = ({
             selectedModalNotice.category.toLowerCase().includes('outage') ||
             selectedModalNotice.category.toLowerCase().includes('cut'));
         const topBadgeLabel = isUrgentNotice
-          ? '🔔 LIVE SERVICE ALERT'
-          : '📢 ONECLICK NOTICE';
+          ? 'LIVE NETWORK ALERT'
+          : isRestoredNotice
+            ? 'SERVICE RESTORED'
+            : 'LIVE NETWORK ALERT';
         const safeTitleEn = selectedModalNotice.title_en?.trim() || '';
         const safeTitleMr = selectedModalNotice.title_mr?.trim() || '';
         const safeMsgEn = isGenericOrBlankText(selectedModalNotice.message_en)
@@ -942,16 +944,14 @@ export const NetworkAlertSystem: React.FC<NetworkAlertSystemProps> = ({
 
         return (
           <div
-            className="fixed inset-0 z-[99999] flex items-center justify-center bg-[#020612]/80 backdrop-blur-sm p-4 overflow-y-auto no-print"
+            className="fixed inset-0 z-[99999] flex items-center justify-center bg-black/75 backdrop-blur-sm p-4 overflow-y-auto no-print"
             role="dialog"
             aria-modal="true"
             aria-labelledby="service-alert-modal-title"
             onClick={() => handleCloseModal(selectedModalNotice)}
           >
             <div
-              className={`relative block w-full max-w-md min-h-[220px] h-auto max-h-[85vh] overflow-y-auto rounded-2xl border ${
-                isRestoredNotice ? 'border-emerald-400/50' : 'border-amber-500/40'
-              } bg-[#0F172A] p-5 text-white shadow-2xl space-y-3.5`}
+              className="relative block w-full max-w-lg min-h-[240px] max-h-[85vh] overflow-y-auto bg-[#0F172A] border border-slate-700 rounded-2xl p-6 text-white shadow-2xl space-y-4"
               onClick={(e) => e.stopPropagation()}
             >
               {/* Top Gradient Accent Bar */}
@@ -961,17 +961,18 @@ export const NetworkAlertSystem: React.FC<NetworkAlertSystemProps> = ({
               />
 
               {/* Header Row: Badge + Accessible Close Button */}
-              <div className="flex items-center justify-between gap-2">
+              <div className="flex items-center justify-between gap-3">
                 <span
-                  className={`inline-flex items-center gap-1.5 rounded-full border px-2.5 py-1 text-[11px] font-extrabold uppercase tracking-wider ${modalTheme.badge}`}
+                  className={`inline-flex items-center gap-1.5 rounded-full border px-3 py-1 text-[11px] font-extrabold uppercase tracking-wider ${modalTheme.badge}`}
                 >
+                  <ModalIcon className="h-3.5 w-3.5 shrink-0" />
                   <span>{topBadgeLabel}</span>
                 </span>
                 <button
                   type="button"
                   onClick={() => handleCloseModal(selectedModalNotice)}
                   aria-label="Close service alert"
-                  className="min-h-[40px] min-w-[40px] rounded-full flex items-center justify-center shrink-0 border border-slate-600/80 bg-slate-800 text-slate-200 hover:border-amber-400/60 hover:bg-slate-700 hover:text-white transition-colors cursor-pointer"
+                  className="min-h-[40px] min-w-[40px] rounded-full flex items-center justify-center shrink-0 border border-slate-600 bg-slate-800 text-slate-200 hover:border-slate-400 hover:bg-slate-700 hover:text-white transition-colors cursor-pointer"
                 >
                   <X className="h-4 w-4" />
                 </button>
@@ -980,11 +981,10 @@ export const NetworkAlertSystem: React.FC<NetworkAlertSystemProps> = ({
               {/* Status Meta + Language Switcher */}
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <div className="flex flex-wrap items-center gap-1.5">
-                  <span className="inline-flex items-center gap-1 rounded-md border border-white/15 bg-white/10 px-2 py-0.5 text-[10px] font-bold uppercase tracking-wider text-slate-100">
-                    <ModalIcon className="h-3 w-3 shrink-0" />
-                    <span>{getNotificationTypeDisplayLabel(selectedModalNotice.category)}</span>
+                  <span className="inline-flex items-center rounded-md border border-slate-600/80 bg-slate-800 px-2.5 py-0.5 text-[10px] font-bold uppercase tracking-wider text-slate-100">
+                    {getNotificationTypeDisplayLabel(selectedModalNotice.category)}
                   </span>
-                  <span className="inline-flex items-center rounded-md border border-white/15 bg-slate-800 px-2 py-0.5 text-[10px] font-bold uppercase tracking-wider text-amber-200">
+                  <span className="inline-flex items-center rounded-md border border-white/15 bg-slate-800/80 px-2 py-0.5 text-[10px] font-bold uppercase tracking-wider text-amber-200">
                     {getNoticeDisplayStatus(selectedModalNotice)}
                   </span>
                 </div>
@@ -1022,15 +1022,15 @@ export const NetworkAlertSystem: React.FC<NetworkAlertSystemProps> = ({
               {/* Bold Alert Title */}
               <h2
                 id="service-alert-modal-title"
-                className="font-display text-lg font-extrabold tracking-tight text-white leading-snug"
+                className="font-display text-lg sm:text-xl font-extrabold tracking-tight text-white leading-snug"
               >
                 {resolvedHeadline}
               </h2>
 
               {/* Readable Message Body (Always Guaranteed Visible) */}
-              <div className="space-y-2.5">
+              <div className="space-y-3">
                 {showEnglishBlock && (
-                  <div className="rounded-xl border border-cyan-500/35 bg-[#070E24] p-3.5 space-y-1.5">
+                  <div className="rounded-xl border border-slate-700 bg-[#070E24] p-4 space-y-1.5">
                     <p className="text-[10px] font-bold uppercase tracking-wider text-cyan-300 flex items-center gap-1.5">
                       <Languages className="h-3 w-3 shrink-0" />
                       <span>English Notice</span>
@@ -1047,7 +1047,7 @@ export const NetworkAlertSystem: React.FC<NetworkAlertSystemProps> = ({
                 )}
 
                 {showMarathiBlock && (
-                  <div className="rounded-xl border border-amber-400/40 bg-[#070E24] p-3.5 space-y-1.5">
+                  <div className="rounded-xl border border-slate-700 bg-[#070E24] p-4 space-y-1.5">
                     <p className="text-[10px] font-bold uppercase tracking-wider text-amber-300 flex items-center gap-1.5">
                       <BellRing className="h-3 w-3 shrink-0" />
                       <span>मराठी सूचना (Marathi)</span>
@@ -1064,18 +1064,18 @@ export const NetworkAlertSystem: React.FC<NetworkAlertSystemProps> = ({
                 )}
 
                 {showEmptyFallbackBlock && (
-                  <div className="rounded-xl border border-slate-700 bg-[#070E24] p-3.5">
+                  <div className="rounded-xl border border-slate-700 bg-[#070E24] p-4">
                     <p className="whitespace-pre-line text-slate-200 text-sm leading-relaxed">
                       {loadingModalFallback
                         ? 'Loading latest alert details for Kalyan East • 421306...'
-                        : 'Live update received from OneClick Internet Broadband Services.\nKalyan East • 421306 network team is monitoring your line. Tap Acknowledge / Close to dismiss or contact support below.'}
+                        : 'Live update received from OneClick Internet Broadband Services.\nKalyan East • 421306 network team is monitoring your line. Tap Close to dismiss or contact support below.'}
                     </p>
                   </div>
                 )}
               </div>
 
-              {/* Compact Area & Timestamp Strip */}
-              <div className="rounded-xl border border-slate-700/80 bg-[#060D1F] p-3 space-y-2 text-xs">
+              {/* Area & Timestamp Strip */}
+              <div className="rounded-xl border border-slate-700/80 bg-[#060D1F] p-3.5 space-y-2 text-xs">
                 <div className="flex items-center justify-between gap-2">
                   <span className="inline-flex items-center gap-1.5 text-slate-400 font-semibold shrink-0">
                     <MapPin className="h-3.5 w-3.5 text-amber-400 shrink-0" />
@@ -1103,13 +1103,13 @@ export const NetworkAlertSystem: React.FC<NetworkAlertSystemProps> = ({
                     {targetTimeValue}
                   </span>
                 </div>
-                <p className="pt-1 border-t border-slate-800 text-[11px] font-medium text-slate-400 text-center">
+                <p className="pt-1.5 border-t border-slate-800 text-[11px] font-medium text-slate-400 text-center">
                   Kalyan East • 421306
                 </p>
               </div>
 
               {/* Quick Support Actions */}
-              <div className="grid grid-cols-2 gap-2">
+              <div className="grid grid-cols-2 gap-2.5">
                 <a
                   href={`tel:${COMPANY_INFO.supportPhone.replace(/\s+/g, '')}`}
                   className="min-h-[44px] inline-flex items-center justify-center gap-1.5 rounded-xl border border-slate-700 bg-[#060D1F] hover:border-cyan-400/60 hover:bg-[#0D1A38] px-3 py-2 text-xs font-bold text-slate-200 transition-colors"
@@ -1130,20 +1130,16 @@ export const NetworkAlertSystem: React.FC<NetworkAlertSystemProps> = ({
                 </a>
               </div>
 
-              {/* Prominent Full-Width Acknowledge / Close Button */}
+              {/* Full-Width Close Button */}
               <button
                 type="button"
                 disabled={acknowledgingId === selectedModalNotice.id}
                 onClick={() => handleCloseModal(selectedModalNotice)}
-                className="w-full min-h-[48px] inline-flex items-center justify-center gap-2 rounded-xl bg-gradient-to-r from-amber-500 to-orange-500 hover:from-amber-400 hover:to-orange-400 active:scale-[0.99] px-5 py-3 text-sm font-extrabold text-white shadow-lg shadow-orange-500/25 transition-all cursor-pointer disabled:opacity-60"
+                className="w-full min-h-[48px] inline-flex items-center justify-center gap-2 rounded-xl bg-gradient-to-r from-[#F96302] to-amber-500 hover:from-[#EA580C] hover:to-amber-400 active:scale-[0.99] px-5 py-3 text-sm font-extrabold text-white shadow-lg shadow-orange-500/25 transition-all cursor-pointer disabled:opacity-60"
               >
                 <CheckCircle2 className="h-4 w-4 shrink-0" />
                 <span>
-                  {isModalAcknowledged || selectedModalNotice.id.startsWith('push_fallback_')
-                    ? 'Acknowledge / Close'
-                    : acknowledgingId === selectedModalNotice.id
-                      ? 'Closing...'
-                      : 'Acknowledge / Close'}
+                  {acknowledgingId === selectedModalNotice.id ? 'Closing...' : 'Close'}
                 </span>
               </button>
             </div>

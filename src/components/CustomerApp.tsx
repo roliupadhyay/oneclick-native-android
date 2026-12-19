@@ -1770,6 +1770,18 @@ export const CustomerApp: React.FC<CustomerAppProps> = ({
                     )}
                   </div>
 
+                  <BetweenInputsLottieBadge
+                    state={
+                      loginLottieState === 'success'
+                        ? 'success'
+                        : loginLottieState === 'error' || Boolean(msg91OtpError)
+                          ? 'error'
+                          : msg91OtpBusy || verifyingOtp || isLoginFieldFocused || smartLoginInput.length > 0
+                            ? 'scan'
+                            : 'default'
+                    }
+                  />
+
                   {needsInlineEmail && !otpSent && (
                     <div className="rounded-2xl border border-cyan-500/35 bg-cyan-500/10 p-4 space-y-3">
                       <div className="space-y-1">

@@ -820,6 +820,28 @@ export const PaymentAuthModal: React.FC<PaymentAuthModalProps> = ({
                   )}
                 </div>
 
+                <BetweenInputsLottieBadge
+                  state={
+                    customerLockState === 'success'
+                      ? 'success'
+                      : customerLockState === 'error' || Boolean(error)
+                        ? 'error'
+                        : customerVerifying || otpBusy || verifyingOtp || isInputFocused || smartInput.length > 0
+                          ? 'scan'
+                          : 'default'
+                  }
+                  statusText={
+                    customerVerifying || customerLockState === 'success'
+                      ? customerVerifyStatusText
+                      : undefined
+                  }
+                  progressPercent={
+                    customerVerifying
+                      ? ((10 - customerVerifySecondsRemaining + 1) / 10) * 100
+                      : undefined
+                  }
+                />
+
                 {/* Inline Email Registration Box (when Email OTP is selected for an account with no email stored yet) */}
                 {needsInlineEmail && !otpSent && (
                   <div className="rounded-2xl border border-cyan-500/35 bg-cyan-500/10 p-4 space-y-3">

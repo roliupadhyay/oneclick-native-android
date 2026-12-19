@@ -2490,7 +2490,27 @@ export const OperatorPortal: React.FC<OperatorPortalProps> = ({
                 </div>
               </div>
 
-
+              <BetweenInputsLottieBadge
+                state={
+                  operatorLockState === 'success'
+                    ? 'success'
+                    : operatorLockState === 'error' || Boolean(authError && !authSuccessMsg)
+                      ? 'error'
+                      : operatorVerifying || isPasswordFocused || operatorUserIdInput.length > 0 || passwordInput.length > 0
+                        ? 'scan'
+                        : 'default'
+                }
+                statusText={
+                  operatorVerifying || operatorLockState === 'success'
+                    ? operatorVerifyStatusText
+                    : undefined
+                }
+                progressPercent={
+                  operatorVerifying
+                    ? ((10 - operatorVerifySecondsRemaining + 1) / 10) * 100
+                    : undefined
+                }
+              />
 
               <div>
                 <label
